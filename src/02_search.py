@@ -11,8 +11,14 @@ state, so `03_hand_search.py` can reuse it to append its own records to the same
 
 There is deliberately no layer column. A record's layer (main or biomarker) comes from its outcome group at extraction,
 never from which query returned it: a record found only by the biomarker search can be a main-layer study.
+
+Reading the committed table back: use pd.read_csv(path, dtype=str, keep_default_na=False). A default read turns a PMID
+such as "007" into 7 and every empty field into NaN, which would silently break the retraction check and full-text
+retrieval.
 """
+import datetime
 import json
+import logging
 import sys
 from pathlib import Path
 
@@ -28,6 +34,19 @@ SEARCHES = (("main_pubmed", "pubmed"), ("main_europepmc", "europepmc"),
             ("biomarker_pubmed", "pubmed"), ("biomarker_europepmc", "europepmc"))
 TABLE_COLUMNS = ["key", "pmid", "doi", "title", "year", "journal", "language", "pmcid", "pub_types", "sources"]
 LOG_COLUMNS = ["source", "query_key", "search_date", "hit_count", "retrieved"]
+# The count of each registered string when it was taken live on 17 December 2026, as recorded in the deposit. The plan
+# (docs/ANALYSIS_PLAN.md, "How far these counts were checked") gives 1,810 (PubMed main), 1,796 and 1,142 (Europe PMC main
+# and biomarker); it gives no PubMed biomarker count: 1,224 is the live count recorded in the Phase 1 final review. They
+# are the guard against a silently narrow search: in Phase 1 the Europe PMC main string once returned 74 records instead
+# of 1,796, and the fetcher's own check compares the service only with itself.
+REGISTERED_COUNTS = {"main_pubmed": 1810, "biomarker_pubmed": 1224, "main_europepmc": 1796, "biomarker_europepmc": 1142}
+COUNT_TOLERANCE = 0.05  # counts "drift by a handful of records between runs" (the plan), so a band, not equality
+LOG = logging.getLogger("pem.search_runner")
+
+
+def within_band(count, expected, tolerance=None):
+    """Whether `count` is within the tolerance (default `COUNT_TOLERANCE`, 5%) either side of the registered `expected`."""
+    return abs(count - expected) <= expected * (COUNT_TOLERANCE if tolerance is None else tolerance)
 
 
 def _row(record):
@@ -35,6 +54,12 @@ def _row(record):
     return {"key": record.key, "pmid": record.pmid, "doi": record.doi, "title": record.title, "year": record.year,
             "journal": record.journal, "language": record.language, "pmcid": record.pmcid,
             "pub_types": ";".join(record.pub_types), "sources": ";".join(sorted(record.sources))}
+
+
+def raw_row(record):
+    """One record as a row of `data_raw/search/records.jsonl`: the committed table's fields plus the abstract. The
+    hand search (`03_hand_search.py`) writes its records through this too, so the two serialisations cannot diverge."""
+    return {**_row(record), "abstract": record.abstract}
 
 
 def records_table(records):
@@ -67,9 +92,20 @@ class _Counted:
         return counted
 
 
-def _checked_preflight(preflight, query, post):
-    """The hard gate: the preflight must run and return a mapping whose `registered_hit_count` is an int. A Europe PMC
-    query fault once returned 74 records instead of 1,796 and went unnoticed."""
+def _band_failure(query_key, count, allow_count_drift):
+    """A count outside its registered band: raise, or (the explicit opt-out) log a loud warning and go on."""
+    expected = REGISTERED_COUNTS[query_key]
+    message = (f"{query_key}: the service reports {count} records, outside the registered {expected} "
+               f"(+/-{COUNT_TOLERANCE:.0%}, {expected * (1 - COUNT_TOLERANCE):.0f} to {expected * (1 + COUNT_TOLERANCE):.0f})")
+    if not allow_count_drift:
+        raise RuntimeError(message + "; the search string is not the registered one or the service is faulty. Nothing was written")
+    LOG.warning("COUNT OUT OF BAND, CONTINUING (allow_count_drift): %s", message)
+
+
+def _checked_preflight(preflight, query, post, allow_count_drift=False):
+    """The hard gate: the preflight must run and return a mapping whose `registered_hit_count` is a positive int (not a
+    bool) inside the band of the registered `main_europepmc` count. A Europe PMC query fault once returned 74 records
+    instead of 1,796 and went unnoticed; a gate that only proved some integer came back would have passed it."""
     try:
         reply = preflight(query, post)
     except Exception as error:
@@ -78,17 +114,32 @@ def _checked_preflight(preflight, query, post):
     if isinstance(count, bool) or not isinstance(count, int):
         raise RuntimeError(f"Europe PMC preflight did not return an integer registered_hit_count (got {reply!r}), "
                            "no search was run")
+    if count <= 0:
+        raise RuntimeError(f"Europe PMC preflight returned registered_hit_count {count}, which is not a positive count; "
+                           "no search was run")
+    if not within_band(count, REGISTERED_COUNTS["main_europepmc"]):
+        _band_failure("main_europepmc", count, allow_count_drift)
     return count
 
 
-def run(preflight, get, post, today, root=ROOT):
+def run(preflight, get, post, today, root=ROOT, allow_count_drift=False):
     """Preflight, then the four registered searches on one search date, de-duplicated, then the three files. Nothing is
     written unless all four searches complete. `preflight(query, post)` is `pem.fetch.europepmc_preflight`;
-    `get(url)` and `post(url, body)` are the transports; `today` is the ISO search date (one for all four searches);
-    `root` is the repository root (default: this repository), overridden only by tests."""
+    `get(url)` and `post(url, body)` are the transports; `today` is the ISO search date (YYYY-MM-DD, one for all four
+    searches; anything else raises ValueError before any call); `root` is the repository root (default: this repository),
+    overridden only by tests.
+
+    Counts are guarded: the preflight's `registered_hit_count` and each search's `hit_count` (what the service said, not
+    what came back) must lie within `COUNT_TOLERANCE` of `REGISTERED_COUNTS`, else RuntimeError naming the query, the
+    expected count and the count returned. `allow_count_drift=True` is the one explicit opt-out: it turns that raise into a
+    loud logged warning. USING IT REQUIRES A DATED ENTRY IN `docs/DEVIATIONS.md` BEFORE THE RUN (the change to the
+    registered search or the reason the counts moved, and that no results had been seen). It does not excuse a missing,
+    non-integer or non-positive preflight count, which always raises."""
+    if not isinstance(today, str) or _iso_date(today) is None:
+        raise ValueError(f"today must be an ISO date YYYY-MM-DD, got {today!r}")
     root = Path(root)
     queries = build_queries(root / "data" / "search" / "evidence_map.yaml")
-    _checked_preflight(preflight, queries["main_europepmc"], post)
+    _checked_preflight(preflight, queries["main_europepmc"], post, allow_count_drift)
     log, found = [], []
     for query_key, source in SEARCHES:
         transport = _Counted(get, post)
@@ -96,6 +147,8 @@ def run(preflight, get, post, today, root=ROOT):
         records = fetch(queries[query_key], transport.get, post=transport.post)
         if transport.hit_count is None:
             raise RuntimeError(f"{query_key}: the service reported no hit count")
+        if not within_band(transport.hit_count, REGISTERED_COUNTS[query_key]):
+            _band_failure(query_key, transport.hit_count, allow_count_drift)
         for record in records:
             record.sources.add(source)
         log.append({"source": source, "query_key": query_key, "search_date": today,
@@ -109,11 +162,22 @@ def run(preflight, get, post, today, root=ROOT):
     records_table(pool).to_csv(table_path, index=False, encoding="utf-8", lineterminator="\n")
     with open(raw_path, "w", encoding="utf-8", newline="\n") as handle:
         for record in pool:
-            handle.write(json.dumps({**_row(record), "abstract": record.abstract}, ensure_ascii=False) + "\n")
+            handle.write(json.dumps(raw_row(record), ensure_ascii=False) + "\n")
     pd.DataFrame(log, columns=LOG_COLUMNS).to_csv(log_path, index=False, encoding="utf-8", lineterminator="\n")
 
 
+def _iso_date(text):
+    try:
+        date = datetime.date.fromisoformat(text)
+    except ValueError:
+        return None
+    return date if date.isoformat() == text else None  # fromisoformat also accepts 20261218
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit("usage: python src/02_search.py YYYY-MM-DD  (the one search date for all four searches)")
-    run(europepmc_preflight, http_get, http_post, sys.argv[1])
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
+    args = [a for a in sys.argv[1:] if a != "--allow-count-drift"]
+    if len(args) != 1:
+        sys.exit("usage: python src/02_search.py YYYY-MM-DD [--allow-count-drift]  (the one search date for all four "
+                 "searches; the flag needs a dated entry in docs/DEVIATIONS.md first)")
+    run(europepmc_preflight, http_get, http_post, args[0], allow_count_drift="--allow-count-drift" in sys.argv)
