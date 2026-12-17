@@ -147,3 +147,46 @@ def test_the_smoke_test_posts_one_trivial_query_and_demands_exactly_one_record()
 def test_LIVE_europepmc_post_smoke_test_passes_against_the_real_service():
     from pem.fetch import europepmc_post_smoke_test
     assert europepmc_post_smoke_test() == 1
+
+
+# G-1 (independent check): the short smoke query proves the transport but not that the registered strings (8.9k and 10.2k
+# characters) can be sent. Phase 2's precondition also POSTs the real `main_europepmc` string count-only (pageSize=1) and
+# requires an integer hitCount, which is recorded as the Europe PMC count before any search runs.
+def test_the_registered_europepmc_string_is_counted_by_post_with_page_size_one_and_an_integer_is_required():
+    import json
+    from pem.fetch import EPMC_POST, europepmc_registered_count
+    long_q = "x" * 9000
+    sent = []
+
+    def post(url, body):
+        sent.append((url, body))
+        return json.dumps({"hitCount": 1234, "resultList": {"result": [{"id": "1"}]}})
+    assert europepmc_registered_count(long_q, post) == 1234
+    assert sent[0][0] == EPMC_POST and "pageSize=1&" in sent[0][1] and long_q in sent[0][1]
+    for bad in (json.dumps({"hitCount": "12", "resultList": {"result": []}}),   # a string is not a count
+                json.dumps({"hitCount": True, "resultList": {"result": []}}),
+                json.dumps({"hitCount": -1}),
+                json.dumps({"errCode": 500, "errMsg": "Internal Server Error"}),
+                "<html>504 Gateway Time-out</html>"):
+        with pytest.raises(RuntimeError, match="registered string"):
+            europepmc_registered_count(long_q, lambda u, b, bad=bad: bad)
+
+
+def test_the_preflight_runs_both_checks_and_returns_the_count_to_record():
+    import json
+    from pem.fetch import europepmc_preflight
+    replies = iter([json.dumps({"hitCount": 1, "resultList": {"result": [{"id": "1"}]}}),
+                    json.dumps({"hitCount": 77, "resultList": {"result": []}})])
+    out = europepmc_preflight("q " * 5000, lambda u, b: next(replies))
+    assert out == {"smoke_hit_count": 1, "registered_hit_count": 77}
+
+
+@pytest.mark.skipif(__import__("os").environ.get("PEM_LIVE") != "1", reason="live network test; Phase 2 runs it with PEM_LIVE=1")
+def test_LIVE_europepmc_registered_main_string_posts_and_returns_an_integer_count():
+    from pathlib import Path
+    from pem.fetch import europepmc_preflight
+    from pem.queries import build_queries
+    query = build_queries(Path(__file__).resolve().parents[1] / "data/search/evidence_map.yaml")["main_europepmc"]
+    out = europepmc_preflight(query)
+    print("Europe PMC registered main string hitCount:", out)
+    assert out["smoke_hit_count"] == 1 and isinstance(out["registered_hit_count"], int)

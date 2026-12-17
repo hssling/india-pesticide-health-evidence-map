@@ -113,6 +113,30 @@ def europepmc_post_smoke_test(post=http_post):
     return count
 
 
+def europepmc_registered_count(query, post=http_post):
+    """POST the real registered Europe PMC string count-only (`pageSize=1`) and return its integer `hitCount`, or raise.
+
+    The smoke query proves the transport with a 20-character query; this proves that a registered string (thousands of
+    characters) is accepted and counted. Phase 2 records the number as the Europe PMC count before any search runs. No
+    record beyond the first is read; a non-integer, negative or missing `hitCount`, or a reply that is not JSON, raises.
+    """
+    reply = post(EPMC_POST, f"format=json&resultType=idlist&pageSize=1&cursorMark=%2A&query={quote(query)}")
+    try:
+        count = json.loads(reply)["hitCount"]
+    except (ValueError, KeyError, TypeError) as error:
+        raise RuntimeError(f"Europe PMC registered string: unexpected reply ({error!r}): {reply[:200]!r}") from error
+    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+        raise RuntimeError(f"Europe PMC registered string: hitCount must be a non-negative integer, got {count!r}")
+    return count
+
+
+def europepmc_preflight(query, post=http_post):
+    """Phase 2's precondition: the short smoke test and the count-only POST of the registered `main_europepmc` string, both
+    against the live service. Returns {"smoke_hit_count": 1, "registered_hit_count": n}; record n before any search runs.
+    Phase 2 does not start until both pass."""
+    return {"smoke_hit_count": europepmc_post_smoke_test(post), "registered_hit_count": europepmc_registered_count(query, post)}
+
+
 def search_pubmed(query, get, post=None):
     url = f"{EUTILS}esearch.fcgi?db=pubmed&retmode=json&retmax={PUBMED_LIMIT}&term={quote(query)}"
     if len(url) <= URL_LIMIT:

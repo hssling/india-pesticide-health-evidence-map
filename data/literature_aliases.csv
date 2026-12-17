@@ -262,7 +262,7 @@ Lorsban,molecule,chlorpyrifos,,trade name of a chlorpyrifos formulation,Iowa Sta
 Dursban,molecule,chlorpyrifos,,trade name of a chlorpyrifos formulation,Iowa State Univ. Extension (Corteva); ATSDR Toxicological Profile for chlorpyrifos (tp84); EXTOXNET chlorpyrifos profile
 Sevin,molecule,carbaryl,,trade name of a carbaryl formulation,"US EPA carbaryl labels (Union Carbide trademark, later Bayer, GardenTech); Wikipedia 'Carbaryl'. Judgement call: US consumer Sevin lines were reformulated away from carbaryl; the Indian literature's Sevin is carbaryl"
 Decis,molecule,deltamethrin,,trade name of a deltamethrin formulation,Bayer (bayer.com/en/id/decis); Univ. Hertfordshire Pesticide Formulations Catalogue
-Confidor,molecule,imidacloprid,,trade name of an imidacloprid formulation,Bayer (bayer.com/en/id/confidor); Wikipedia 'Imidacloprid'
+Confidor,molecule,imidacloprid,,trade name of an imidacloprid formulation,"Bayer product page (bayer.com/en/id/confidor), an imidacloprid insecticide; Wikipedia 'Imidacloprid' lists Confidor as a trade name"
 Dithane M-45,molecule,mancozeb,,trade name of a mancozeb formulation,"US EPA Reg. No. 829-286 label (Dow, later Corteva); Corteva product information"
 Dithane M45,molecule,mancozeb,,trade name of a mancozeb formulation,same product as Dithane M-45 (spelling without the hyphen): US EPA Reg. No. 829-286 label; Corteva product information
 Aatrex,molecule,atrazine,,trade name of an atrazine formulation,Syngenta; PNW Pesticide Handbook (atrazine); US EPA Reg. No. 100-497
@@ -298,3 +298,9 @@ Chlorpyrifos ethyl,molecule,chlorpyrifos,,ethyl is the unqualified chlorpyrifos,
 Paraquat dimethyl sulfate,molecule,paraquat,,salt of paraquat,
 Paraquat dimethylsulfate,molecule,paraquat,,salt of paraquat,
 Ripcord Plus,molecule,alpha-cypermethrin,,"trade name of an alpha-cypermethrin formulation, a different product from Ripcord (cypermethrin)",BASF safety data sheet and Kiwicare SDS 2023/2024: 15 g/L alpha-cypermethrin (CAS 67375-30-8). Composition read from the New Zealand SDS; the name is kept as its own row so that it is never taken for Ripcord
+copper sulphate,molecule,copper sulfate,,spelling used across the Indian literature,
+epoxyconazole,molecule,epoxiconazole,,spelling used across the Indian literature,
+profenophos,molecule,profenofos,,spelling used across the Indian literature,
+thiomethoxam,molecule,thiamethoxam,,spelling used across the Indian literature,
+decamethrin,molecule,deltamethrin,,spelling used across the Indian literature,
+benzene hexachloride,molecule,hch,,spelling used across the Indian literature,

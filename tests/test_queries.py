@@ -228,3 +228,19 @@ def test_the_new_cancer_terms_and_the_outcome_mesh_headings_are_in_the_main_quer
         assert f'"{heading}"[Mesh]' in queries["main_pubmed"], heading
         assert f'MESH:"{heading}"' in queries["main_europepmc"], heading
         assert heading not in queries["biomarker_pubmed"] and heading not in queries["biomarker_europepmc"], heading
+
+
+# G-4 (independent check): spellings the Indian literature uses that the arm lacked. BHC and benzene hexachloride are the older
+# Indian organochlorine literature's names for HCH. Each must resolve to the active it spells and sit in all four queries.
+G4 = {"copper sulphate": "copper sulfate", "epoxyconazole": "epoxiconazole", "profenophos": "profenofos",
+      "thiomethoxam": "thiamethoxam", "decamethrin": "deltamethrin", "BHC": "hch", "benzene hexachloride": "hch"}
+
+
+def test_the_spellings_added_after_the_independent_check_are_searched_and_resolve(queries):
+    from pem.names import resolve
+    terms = {str(t).casefold() for t in _spec()["molecules"]} | {str(t).casefold() for t in _spec()["pesticides"]}
+    for spelling, active in G4.items():
+        assert spelling.casefold() in terms, spelling
+        assert resolve(spelling).level == "molecule" and resolve(spelling).active == active, spelling
+        for key, query in queries.items():
+            assert (f'"{spelling}"' if " " in spelling else spelling) in query, (key, spelling)

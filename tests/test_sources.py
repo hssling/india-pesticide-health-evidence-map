@@ -122,3 +122,12 @@ def test_citation_readme_and_zenodo_metadata_agree_on_title_version_date_and_key
     assert "systematic review" not in [k.lower() for k in meta["keywords"]]
     assert {r["doi"] for r in cff["references"]} == {"10.5281/zenodo.25091533", "10.5281/zenodo.25086158",
                                                       "10.5281/zenodo.25126447"}
+
+
+# G-2: "build code for a evidence map" sat in the Zenodo description. The wrong article would be on a permanent record, so
+# the public text files are checked for it, here and in the other places a reader meets the title.
+def test_public_text_has_no_a_before_evidence():
+    import re
+    for name in ("zenodo_meta_v0.1.0.json", "README.md", "CITATION.cff", "docs/ANALYSIS_PLAN.md", "docs/SCREENING_PROTOCOL.md"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        assert not re.search(r"\ba evidence\b", text, re.I), name

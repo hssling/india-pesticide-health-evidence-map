@@ -309,3 +309,35 @@ def test_every_name_that_starts_with_another_name_of_a_different_active_is_liste
         ("pyraclostrobin", "pyraclostrobin al"),
         ("ripcord", "ripcord plus"),
     }
+
+
+# G-5: a row of the alias table either records a source or has one of the closed kinds of note below. A new trade name written
+# with some other note can no longer escape the source test; a new kind of note is a decision, made here.
+PLAIN_NOTES = {
+    "", "metabolite of DDT", "HCH isomer or total HCH; the gamma isomer is lindane and is kept separate",
+    "gamma-HCH is lindane (its own molecule)", "metabolite of heptachlor", "chlordane component or metabolite",
+    "endosulfan isomer or total", "metabolite of endosulfan", "metabolite of endrin", "also a chlorpyrifos-methyl metabolite",
+    "metabolite of chlorpyrifos", "metabolite of malathion", "urinary metabolite shared by organophosphate pesticides",
+    "urinary metabolite shared by pyrethroid pesticides", "register key as printed",
+    "register key as printed; a salt or ester resolves to its parent key", "unspecified amine salt of 2,4-D",
+    "spelling used across the Indian literature", "common abbreviation", "the common name of camphechlor", "spelling",
+    "S-isomer of fenvalerate", "not on India's register; recorded at molecule level", "the common name of the hydrochloride",
+    "ethyl is the unqualified chlorpyrifos", "salt of paraquat",
+}
+
+
+def test_every_alias_row_has_a_source_or_one_of_the_closed_plain_notes():
+    for r in _alias_rows():
+        if r["source"]:
+            assert r["note"].startswith("trade name"), r["as_printed"]   # a source is only for a trade name
+            assert len(r["source"]) >= 60, r["as_printed"]               # an authority, not a stub
+        else:
+            assert r["note"] in PLAIN_NOTES, (r["as_printed"], r["note"])  # anything else needs a source
+            assert not r["note"].startswith("trade name"), r["as_printed"]
+
+
+def test_the_spellings_added_after_the_independent_check_resolve():
+    for spelling, active in {"copper sulphate": "copper sulfate", "epoxyconazole": "epoxiconazole", "profenophos": "profenofos",
+                             "thiomethoxam": "thiamethoxam", "decamethrin": "deltamethrin", "BHC": "hch",
+                             "benzene hexachloride": "hch"}.items():
+        assert resolve(spelling).active == active, spelling

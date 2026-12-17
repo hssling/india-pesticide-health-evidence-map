@@ -329,7 +329,7 @@ def test_the_feasibility_pesticide_block_is_printed_and_the_counts_are_said_not_
     for phrase in ("later widened with `fungicid*[tiab]` and then `carbamate*[tiab]`", "did not come from an identical string",
                    "The India block and the cancer-or-neurological outcome block were not retained",
                    "are **not reproducible**", "nothing in the analysis depends on them",
-                   "The reproducible figures are counts of the registered string", "**1,206**", "**1,795**", "**1,178**"):
+                   "The reproducible figures are counts of the registered string", "**1,206**", "**1,810**", "**1,178**"):
         assert phrase in flat, phrase
     assert "not reconstruct" not in flat.lower()
 
@@ -418,7 +418,7 @@ def test_plan_gives_the_three_counts_each_labelled_and_pins_them_and_says_a_trad
     flat = " ".join(PLAN.split())
     assert "**First form** (generic pesticide words, with the cancer and neurological terms as first written): **1,178**" in flat
     assert "**Second form**" in flat and "**1,206** records" in flat
-    assert "**Registered form**, the one printed in the appendix" in flat and "**1,795** records" in flat
+    assert "**Registered form**, the one printed in the appendix" in flat and "**1,810** records" in flat
     assert flat.count("17 December 2026, on the same day") == 1
     assert "has not been counted" not in flat
     assert "A trade name maps to its active ingredient at molecule level" in flat
@@ -439,7 +439,7 @@ def test_the_register_lists_are_said_to_come_from_study_24_everywhere():
     rows = {r["file"]: r for r in csv.DictReader(open(ROOT / "data/pinned/MANIFEST.csv", encoding="utf-8"))}
     for name in ("registered_pesticides.csv", "banned_pesticides.csv"):
         assert rows[name]["origin_repo"] == "india-pesticide-label-mrl-census" and rows[name]["tag"] == "v1.0.2"
-    assert "study 30 holds identical copies" in flat
+    assert "study 30 holds byte-identical copies" in flat
 
 
 def test_plan_states_the_lower_bound_the_non_english_rule_the_trade_names_and_the_census_status_rule():
@@ -457,16 +457,16 @@ def test_plan_states_the_lower_bound_the_non_english_rule_the_trade_names_and_th
 def test_the_plan_states_the_size_of_the_molecule_arm_it_registers():
     import yaml
     spec = yaml.safe_load((ROOT / "data/search/evidence_map.yaml").read_text(encoding="utf-8"))
-    assert len(spec["molecules"]) == 265 and "(265 names" in " ".join(PLAN.split()) and "265 names added" in " ".join(PLAN.split())
+    assert len(spec["molecules"]) == 272 and "(272 names" in " ".join(PLAN.split()) and "272 names added" in " ".join(PLAN.split())
 
 
 def test_plan_says_how_the_counts_were_obtained_and_that_europepmc_was_never_run_and_gates_phase_2_on_the_smoke_test():
     flat = " ".join(PLAN.split())
-    assert "The PubMed count of 1,795 was obtained live on 17 December 2026" in flat
+    assert "The PubMed count of 1,810 was obtained live on 17 December 2026" in flat
     assert "The Europe PMC **transport** was also verified live on 17 December 2026" in flat
-    assert "The **registered Europe PMC search strings themselves have not been run** and carry no count, unlike PubMed's 1,795" in flat
+    assert "The **registered Europe PMC search strings themselves have not been run** and carry no count, unlike PubMed's 1,810" in flat
     assert "never been run" not in flat.split("How far these counts were checked.")[1].split("- **Reviews found")[0]
-    assert "`pem.fetch.europepmc_post_smoke_test`" in flat and "Phase 2 does not start until it passes" in flat
+    assert "`pem.fetch.europepmc_post_smoke_test`" in flat and "Phase 2 does not start until both pass" in flat
 
 
 def test_plan_says_trade_names_carry_a_source_and_are_matched_whole():
@@ -474,3 +474,25 @@ def test_plan_says_trade_names_carry_a_source_and_are_matched_whole():
     assert "records, in its `source` column, the authority that identifies the active" in flat
     assert "Ripcord is cypermethrin, Ripcord Plus is alpha-cypermethrin and has its own row" in flat
     assert "Roundup is read as glyphosate, a judgement call" in flat
+
+
+def test_plan_gates_phase_2_on_the_registered_europepmc_count_as_well_as_the_smoke_test():
+    flat = " ".join(PLAN.split())
+    assert "also POSTs the real `main_europepmc` string count-only (`pageSize=1`) and requires an integer `hitCount`" in flat
+    assert "records it as the Europe PMC count before any search runs" in flat
+    assert "`pem.fetch.europepmc_preflight`" in flat
+
+
+def test_plan_discloses_the_expected_noise_from_the_molecule_arm():
+    flat = " ".join(PLAN.split())
+    assert "The molecule arm is expected to bring in non-human and non-pesticide records" in flat
+    for term in ("rotenone", "carbon tetrachloride", "`epn`", "ependymoma", "`HCB`", "hot cross bun sign", "copper sulfate"):
+        assert term in flat, term
+    assert "Every term is kept" in flat and "can only add records" in flat
+    assert "PRISMA" in flat.split("The molecule arm is expected")[1][:1200]
+
+
+def test_plan_says_study_30_copies_are_byte_identical():
+    flat = " ".join(PLAN.split())
+    assert "study 30 holds byte-identical copies in its `data/study24/`" in flat
+    assert "once line endings are normalised" not in flat
