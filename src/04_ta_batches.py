@@ -26,7 +26,10 @@ decisions for the batch exist (move that batch's own CSV aside first). `collect`
 The batch index is the only link from a reader id back to the record: `make_batches` mints positional ids that are not the
 record key, so every later stage joins through it.
 
-`collect` reads both pass folders strictly (`pem.screen.collect`: every id once, nothing else, a reason from the code list),
+`collect` first writes a normalised copy of each pass's decisions (data_raw/screening/decisions_normalised/passN; the readers'
+files, read from data_raw/screening/decisions/passN when that holds CSVs and else from beside the batch files, are never
+edited) in which the one word of REASON_ALIASES (DEV-4: `no_pesticide_exposure`) is carried as `out_of_scope_outcome:
+no_pesticide_exposure`, then reads the copies strictly (`pem.screen.collect`: every id once, nothing else, a reason from the code list),
 routes each record (`pem.screen.routes`: full text if either pass keeps it, adjudication for a double exclusion that names
 poisoning, else exclude), then applies the duplicate rule (`resolve_duplicate_routes`) and writes
   data/screening/ta_routes.csv   one row per record: both decisions and reasons, the route, route_note, language status,
@@ -44,6 +47,7 @@ adjudication with route_note `duplicate_text_without_a_kept_record`, so a paper 
 """
 import argparse
 import csv
+import io
 import json
 import random
 import re
@@ -67,13 +71,21 @@ INDEX_COLUMNS = ["batch_id", "key", "batch_file", "pass"]
 USAGE = ("usage: python src/04_ta_batches.py [--max-chars N]  |  python src/04_ta_batches.py --pass N --only B07 "
          "[--max-chars N]  |  python src/04_ta_batches.py collect")
 DUPLICATE_NOTE = "duplicate_text_without_a_kept_record"
+# DEV-4 (docs/DEVIATIONS.md): the second reader wrote `no_pesticide_exposure` for four records that study no pesticide, a
+# word outside the nine frozen codes of `pem.screen.TA_REASONS`. `collect` reads a code followed by a free note, so collection
+# reads a NORMALISED COPY of each pass folder in which that word is carried by the nearest frozen code with the reader's own
+# word kept as the note. This map is not an escape hatch: any other word outside the codes is still refused.
+REASON_ALIASES = {"no_pesticide_exposure": "out_of_scope_outcome: no_pesticide_exposure"}
+CODE_SPLIT = r"[\s:;,(]+"          # the first word of a reason is its code (the rule `pem.screen.collect` applies)
 
 
 def _paths(root):
     root = Path(root)
     return {"table": root / "data" / "search" / "records.csv", "raw": root / "data_raw" / "search" / "records.jsonl",
             "index": root / "data" / "screening" / "batch_index.csv", "screening": root / "data" / "screening",
-            "outputs": root / "outputs", "folders": {n: root / "data_raw" / "screening" / "batches" / f"pass{n}" for n in PASSES}}
+            "outputs": root / "outputs", "folders": {n: root / "data_raw" / "screening" / "batches" / f"pass{n}" for n in PASSES},
+            "decisions": {n: root / "data_raw" / "screening" / "decisions" / f"pass{n}" for n in PASSES},
+            "normalised": {n: root / "data_raw" / "screening" / "decisions_normalised" / f"pass{n}" for n in PASSES}}
 
 
 def load_pool(root):
@@ -293,6 +305,59 @@ def resolve_duplicate_routes(where, decided1, decided2):
     return fixed, changed
 
 
+def _alias_of(reason):
+    """The alias map's key if the first word of an exclusion's reason is an aliased word, else None."""
+    word = re.split(CODE_SPLIT, reason.strip().lower(), maxsplit=1)[0]
+    return word if word in REASON_ALIASES else None
+
+
+def normalise_folder(source, target):
+    """Write a copy of every decision CSV of `source` into `target` (emptied of CSVs first), identical byte for byte except
+    that, on an exclusion whose reason starts with a word of REASON_ALIASES, that word is replaced by its carrier text
+    (code plus note). `source` is never written. Returns the aliases applied, a list of (file name, id, word)."""
+    target = Path(target)
+    target.mkdir(parents=True, exist_ok=True)
+    for old in target.glob("*.csv"):
+        old.unlink()
+    applied = []
+    for path in sorted(Path(source).glob("*.csv")):
+        raw = path.read_bytes()
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            (target / path.name).write_bytes(raw)          # unreadable: the strict reader names the file
+            continue
+        lines = io.StringIO(text, newline="").readlines()       # \n, \r\n or \r kept as written, as csv counts them
+        spans, reader, last, header = [], csv.reader(lines), 0, None
+        for row in reader:
+            first, last = last + 1, reader.line_num
+            if header is None:
+                header = [h.strip().lstrip("\ufeff").lower() for h in row]
+                continue
+            if not {"id", "decision", "reason"} <= set(header) or len(row) != len(header):
+                continue
+            cell = dict(zip(header, row))
+            word = _alias_of(cell["reason"]) if cell["decision"].strip().lower() == "exclude" else None
+            if word:
+                spans.append((first, last, word, cell["id"].strip()))
+        for first, last, word, record_id in spans:
+            block = "".join(lines[first - 1:last])
+            replaced = re.sub(re.escape(word), lambda _m: REASON_ALIASES[word], block, count=1, flags=re.IGNORECASE)
+            if replaced == block:
+                raise RuntimeError(f"{path.name} {record_id}: could not apply the alias {word!r}")
+            lines[first - 1:last] = [replaced] + [""] * (last - first)
+            applied.append((path.name, record_id, word))
+        (target / path.name).write_bytes("".join(lines).encode("utf-8"))
+    return applied
+
+
+def _decision_folder(paths, number):
+    """Where the readers' decisions of a pass are: data_raw/screening/decisions/passN if it holds CSVs (where the Phase 2
+    readers wrote them), else beside the batch files."""
+    own = paths["decisions"][number]
+    return own if own.exists() and any(own.glob("*.csv")) else paths["folders"][number]
+
+
 def collect_passes(root=ROOT):
     """Read both passes strictly, route every record, measure agreement, and only then write the three outputs. Returns a
     summary dict. ValueError/RuntimeError (nothing written) if anything is missing, cut off, extra, doubled or unreasoned;
@@ -301,19 +366,20 @@ def collect_passes(root=ROOT):
     table, abstracts = load_pool(root)
     index = read_index(root, set(table["key"]))
     ids = list(index[index["pass"] == "1"]["batch_id"])
-    problems, shorts = [], []
-    for number in PASSES:
-        lines, short = _problems(number, paths["folders"][number], index)
+    problems, shorts, aliased = [], [], []
+    for number in PASSES:                       # read the normalised copy; the readers' own files are never touched
+        aliased += normalise_folder(_decision_folder(paths, number), paths["normalised"][number])
+        lines, short = _problems(number, paths["normalised"][number], index)
         problems, shorts = problems + lines, shorts + short
     if problems:
         raise ValueError("\n".join(problems) + "\n" + _advice(shorts))
     decided = {}
     for number in PASSES:
         try:
-            decided[number] = collect(paths["folders"][number], ids)
+            decided[number] = collect(paths["normalised"][number], ids)
         except ValueError as err:
             raise ValueError(f"pass {number}: {err}") from err
-    where = routes(paths["folders"][1], paths["folders"][2], ids)
+    where = routes(paths["normalised"][1], paths["normalised"][2], ids)
     where, redone = resolve_duplicate_routes(where, decided[1], decided[2])
     key_of = index[index["pass"] == "1"].set_index("batch_id")["key"].to_dict()
     language = dict(zip(table["key"], table["language"]))
@@ -335,7 +401,8 @@ def collect_passes(root=ROOT):
                                                                   encoding="utf-8", lineterminator="\n", na_rep="nan")
     return {"routes": dict(sorted(Counter(frame["route"]).items())), "agreement": result,
             "by_language": {r: dict(Counter(frame.loc[frame["route"] == r, "language_status"])) for r in sorted(set(frame["route"]))},
-            "no_abstract": int((frame["no_abstract"] == "yes").sum()), "duplicate_adjudications": len(redone)}
+            "no_abstract": int((frame["no_abstract"] == "yes").sum()), "duplicate_adjudications": len(redone),
+            "aliases": {"applied": len(aliased), "by_word": dict(sorted(Counter(word for _, _, word in aliased).items()))}}
 
 
 def main(argv):
@@ -358,6 +425,8 @@ def main(argv):
             result = summary["agreement"]
             print(f"routes {summary['routes']}; by language {summary['by_language']}; title-only {summary['no_abstract']}; "
                   f"duplicate_text sent to adjudication {summary['duplicate_adjudications']}")
+            print(f"reason aliases applied {summary['aliases']['applied']} {summary['aliases']['by_word']} "
+                  "(DEV-4: the reader's word is kept as the note after the carrier code)")
             print(f"agreement {result['percent']:.2f}% (n={result['n']}), Cohen's kappa {result['kappa']:.4f}")
         elif args.only:
             index = split_batch(ROOT, args.number, args.only, args.max_chars)

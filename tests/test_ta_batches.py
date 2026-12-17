@@ -554,3 +554,114 @@ def test_a_duplicate_reason_must_cite_only_records_that_go_on():
         assert fixed["R0001"] == "adjudicate" and changed == {"R0001"}, reason
     ok = {"R0001": ("exclude", "duplicate_text R0002 and R0004"), "R0002": ("include", ""), "R0003": ("exclude", "review")}
     assert ta.resolve_duplicate_routes({**where, "R0004": "adjudicate"}, ok, ok)[0]["R0001"] == "exclude"   # every id kept
+
+
+# --- DEV-4: the reader's word `no_pesticide_exposure`, carried as a note on a frozen code ------------------------------
+ALIASED = "out_of_scope_outcome: no_pesticide_exposure"
+
+
+def _hashes(root):
+    import hashlib
+    return {str(p): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted((root / "data_raw" / "screening").rglob("*.csv")) if "decisions_normalised" not in p.parts}
+
+
+def _alias_rule(number, key):
+    """Pass 2 uses the out-of-vocabulary word on records 3 and 7; pass 1 excludes them with a frozen code."""
+    i = int(key[-3:])
+    if i in (3, 7):
+        return ("exclude", "out_of_scope_outcome") if number == 1 else ("exclude", "no_pesticide_exposure")
+    return ("exclude", "review")
+
+
+def test_a_pass_that_used_no_pesticide_exposure_collects_and_the_reason_is_the_normalised_string(tmp_path):
+    _run_collect(tmp_path, _alias_rule)
+    by_key = pd.read_csv(tmp_path / "data" / "screening" / "ta_routes.csv", dtype=str, keep_default_na=False).set_index("key")
+    for key in ("pmid:9003", "pmid:9007"):
+        assert by_key.loc[key, "reason2"] == ALIASED and by_key.loc[key, "reason1"] == "out_of_scope_outcome"
+    assert by_key.loc["pmid:9001", "reason2"] == "review"            # every other reason is untouched
+
+
+def test_collect_leaves_the_readers_own_decision_files_byte_identical(tmp_path):
+    _pool(tmp_path)
+    ta.write_batches(tmp_path, max_chars=400)
+    _write_decisions(tmp_path, _alias_rule)
+    before = _hashes(tmp_path)
+    ta.collect_passes(tmp_path)
+    assert before and _hashes(tmp_path) == before
+    copy = (tmp_path / "data_raw" / "screening" / "decisions_normalised" / "pass2")
+    text = "".join(p.read_text(encoding="utf-8") for p in sorted(copy.glob("*.csv")))
+    assert text.count(ALIASED) == 2 and "," + "no_pesticide_exposure" not in text.replace(ALIASED, "")
+
+
+def test_the_normalised_copy_differs_from_the_original_only_in_the_aliased_reasons(tmp_path):
+    _pool(tmp_path)
+    ta.write_batches(tmp_path, max_chars=400)
+    _write_decisions(tmp_path, _alias_rule)
+    ta.collect_passes(tmp_path)
+    for number in (1, 2):
+        for original in sorted((tmp_path / "data_raw" / "screening" / "batches" / f"pass{number}").glob("*.csv")):
+            copy = tmp_path / "data_raw" / "screening" / "decisions_normalised" / f"pass{number}" / original.name
+            assert copy.read_bytes() == original.read_bytes().replace(b"no_pesticide_exposure", ALIASED.encode())
+
+
+def test_a_reason_outside_the_codes_and_the_alias_map_still_raises_naming_the_file_and_the_id(tmp_path):
+    _pool(tmp_path)
+    ta.write_batches(tmp_path, max_chars=400)
+    _write_decisions(tmp_path, lambda n, key: ("exclude", "no_such_exposure") if (n == 2 and key.endswith("003"))
+                     else ("exclude", "review"))
+    with pytest.raises(ValueError, match=r"pass 2: B\d+\.csv R\d+: the reason 'no_such_exposure'"):
+        ta.collect_passes(tmp_path)
+    assert not (tmp_path / "data" / "screening" / "ta_routes.csv").exists()
+
+
+def test_the_alias_map_holds_only_the_one_logged_word():
+    assert ta.REASON_ALIASES == {"no_pesticide_exposure": ALIASED}
+
+
+def test_the_alias_changes_neither_the_decision_nor_the_route(tmp_path):
+    def with_word(number, key):
+        return _alias_rule(number, key)
+
+    def with_carrier(number, key):                      # the same readers, the reason already carried on the frozen code
+        decision, reason = _alias_rule(number, key)
+        return decision, ALIASED if reason == "no_pesticide_exposure" else reason
+    first, second = tmp_path / "a", tmp_path / "b"
+    first.mkdir(), second.mkdir()
+    _run_collect(first, with_word)
+    _run_collect(second, with_carrier)
+    one = pd.read_csv(first / "data" / "screening" / "ta_routes.csv", dtype=str, keep_default_na=False)
+    two = pd.read_csv(second / "data" / "screening" / "ta_routes.csv", dtype=str, keep_default_na=False)
+    pd.testing.assert_frame_equal(one, two)
+    assert set(one.loc[one["key"].isin(["pmid:9003", "pmid:9007"]), "pass2"]) == {"exclude"}
+    assert set(one.loc[one["key"].isin(["pmid:9003", "pmid:9007"]), "route"]) == {"exclude"}
+
+
+def test_the_summary_reports_how_many_aliases_were_applied_and_zero_as_zero(tmp_path, monkeypatch, capsys):
+    summary = _run_collect(tmp_path, _alias_rule)
+    assert summary["aliases"] == {"applied": 2, "by_word": {"no_pesticide_exposure": 2}}
+    monkeypatch.setattr(ta, "ROOT", tmp_path)
+    ta.main(["collect"])
+    assert "reason aliases applied 2 {'no_pesticide_exposure': 2}" in capsys.readouterr().out
+    clean = tmp_path / "clean"
+    clean.mkdir()
+    assert _run_collect(clean, lambda n, key: ("exclude", "review"))["aliases"] == {"applied": 0, "by_word": {}}
+    monkeypatch.setattr(ta, "ROOT", clean)
+    ta.main(["collect"])
+    assert "reason aliases applied 0 {}" in capsys.readouterr().out
+
+
+def test_collect_reads_the_decisions_folder_when_the_readers_wrote_there(tmp_path):
+    import shutil
+    _pool(tmp_path)
+    ta.write_batches(tmp_path, max_chars=400)
+    _write_decisions(tmp_path, _alias_rule)
+    for number in (1, 2):                                # the real layout: decisions/passN, away from the batch files
+        source = tmp_path / "data_raw" / "screening" / "batches" / f"pass{number}"
+        target = tmp_path / "data_raw" / "screening" / "decisions" / f"pass{number}"
+        target.mkdir(parents=True)
+        for csv_file in source.glob("*.csv"):
+            shutil.move(str(csv_file), target / csv_file.name)
+    before = _hashes(tmp_path)
+    assert ta.collect_passes(tmp_path)["aliases"]["applied"] == 2
+    assert _hashes(tmp_path) == before
