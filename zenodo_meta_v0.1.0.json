@@ -1,0 +1,47 @@
+{
+ "title": "Pesticide exposure and cancer or neurological disease in India: an evidence map linked to the pesticide register - analysis plan and build code",
+ "upload_type": "software",
+ "version": "0.1.0",
+ "publication_date": "2026-12-17",
+ "access_right": "open",
+ "license": "mit",
+ "creators": [
+  {
+   "name": "Siddalingaiah, H S",
+   "affiliation": "Shridevi Institute of Medical Sciences and Research Hospital, Tumkur, Karnataka, India",
+   "orcid": "0000-0002-4771-8285"
+  }
+ ],
+ "keywords": [
+  "pesticides",
+  "cancer",
+  "neurological disease",
+  "Parkinson's disease",
+  "evidence map",
+  "systematic review",
+  "risk of bias",
+  "One Health",
+  "India"
+ ],
+ "description": "<p>Analysis plan (docs/ANALYSIS_PLAN.md v1.0) and build code for a systematic evidence map of Indian human studies of chronic pesticide exposure and cancer, Parkinson's disease and other neurological or neurodevelopmental outcomes, with a separate biomarker layer. The map is linked in both directions to India's pesticide register: each pesticide named in an included study is shown with its registration status and hazard, and each high-hazard pesticide registered on food crops without a residue limit is shown with the number of Indian human studies, including zero. The plan is deposited before the searches are run and before any linkage table is computed from literature records; it states what had been seen in the feasibility checks.</p><p>Code: MIT licence. Analysis plan, protocol documents and curated tables: CC BY 4.0. Both ask only for attribution. Third-party source documents are not redistributed; their addresses and SHA-256 hashes are in data/source_register.csv.</p>",
+ "related_identifiers": [
+  {
+   "identifier": "https://github.com/hssling/india-pesticide-health-evidence-map/tree/v0.1.0",
+   "relation": "isSupplementTo",
+   "resource_type": "software",
+   "scheme": "url"
+  },
+  {
+   "identifier": "10.5281/zenodo.25091533",
+   "relation": "isDerivedFrom",
+   "resource_type": "software",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.5281/zenodo.25086158",
+   "relation": "isDerivedFrom",
+   "resource_type": "software",
+   "scheme": "doi"
+  }
+ ]
+}
