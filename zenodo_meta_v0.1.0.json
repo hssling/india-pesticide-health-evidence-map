@@ -18,7 +18,6 @@
   "neurological disease",
   "Parkinson's disease",
   "evidence map",
-  "systematic review",
   "risk of bias",
   "One Health",
   "India"
@@ -55,5 +54,6 @@
    "resource_type": "software",
    "scheme": "doi"
   }
- ]
+ ],
+ "notes": "Pinned inputs and the archive each comes from: study 24 v1.0.2 (10.5281/zenodo.25091533) supplies registered_pesticides.csv, banned_pesticides.csv, pesticide_synonyms.csv and census_pairs.csv; study 25 v1.0.0 (10.5281/zenodo.25086158) supplies pesticide_hazard.csv; study 30 v1.0.0 (10.5281/zenodo.25126447) supplies hazard_table.csv. data/pinned/MANIFEST.csv gives each file's hashes, DOI and path in its archive. 10.5281/zenodo.25299761 (study 31 v1.0.2) is the screening and extraction pipeline this code was ported from."
 }

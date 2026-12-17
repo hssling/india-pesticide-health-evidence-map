@@ -67,3 +67,58 @@ def test_no_third_party_document_is_tracked():
                              text=True).stdout.splitlines()
     assert tracked, "not a git checkout with tracked files"
     assert not [f for f in tracked if f.startswith("data_raw/") or f.lower().endswith((".pdf", ".xlsx"))]
+
+
+# D-9 (final review I-10): a stranger holding the repo and the DOIs must be able to tell which archive feeds which file
+DOIS = {"india-pesticide-label-mrl-census": "10.5281/zenodo.25091533", "india-pesticide-mrl-priority": "10.5281/zenodo.25086158",
+        "india-highly-hazardous-pesticides": "10.5281/zenodo.25126447"}
+IN_REPO = {"registered_pesticides.csv": "data/registered_pesticides.csv", "banned_pesticides.csv": "data/banned_pesticides.csv",
+           "pesticide_synonyms.csv": "data/pesticide_synonyms.csv", "census_pairs.csv": "outputs/census_pairs.csv",
+           "pesticide_hazard.csv": "data/pesticide_hazard.csv", "hazard_table.csv": "outputs/hazard_table.csv"}
+
+
+def test_manifest_gives_the_version_doi_and_the_path_inside_the_archive_for_every_file():
+    rows = list(csv.DictReader(open(ROOT / "data" / "pinned" / "MANIFEST.csv", encoding="utf-8")))
+    assert list(rows[0]) == ["file", "sha256", "sha256_tag_blob", "origin_repo", "tag", "doi", "path_in_repo"]
+    for r in rows:
+        assert r["doi"] == DOIS[r["origin_repo"]], r["file"]
+        assert r["path_in_repo"] == IN_REPO[r["file"]], r["file"]
+
+
+def test_the_pin_script_and_the_manifest_name_the_same_dois():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("register_sources", ROOT / "src" / "01_register_sources.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    manifest = {r["file"]: r for r in csv.DictReader(open(ROOT / "data" / "pinned" / "MANIFEST.csv", encoding="utf-8"))}
+    assert {p[0] for p in module.PINNED} == set(manifest)
+    for name, repo, tag, path, doi in module.PINNED:
+        assert (manifest[name]["origin_repo"], manifest[name]["tag"], manifest[name]["path_in_repo"],
+                manifest[name]["doi"]) == (repo, tag, path, doi)
+
+
+def test_the_readme_says_which_archive_feeds_which_file():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    for file, doi in ((f, DOIS[o]) for f, (o, _) in ORIGINS.items()):
+        assert file in readme and doi in readme, (file, doi)
+    assert "git show" in readme
+
+
+def test_citation_readme_and_zenodo_metadata_agree_on_title_version_date_and_keywords():
+    import json
+    import re
+    import yaml
+    cff = yaml.safe_load((ROOT / "CITATION.cff").read_text(encoding="utf-8"))
+    meta = json.loads((ROOT / "zenodo_meta_v0.1.0.json").read_text(encoding="utf-8"))
+    readme_title = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()[0].removeprefix("# ")
+    assert cff["title"] == readme_title and meta["title"].startswith(cff["title"])
+    assert "unregulated" not in cff["title"] and cff["title"].endswith("linked to the pesticide register")
+    assert cff["version"] == meta["version"] == "0.1.0"
+    assert str(cff["date-released"]) == meta["publication_date"]
+    if "doi" in cff:  # added on deposit day, never invented before Zenodo issues it
+        assert re.fullmatch(r"10\.5281/zenodo\.\d+", cff["doi"])
+    # an evidence map is not registered as a systematic review (the plan's PROSPERO rationale)
+    assert "systematic review" not in [k.lower() for k in cff["keywords"]]
+    assert "systematic review" not in [k.lower() for k in meta["keywords"]]
+    assert {r["doi"] for r in cff["references"]} == {"10.5281/zenodo.25091533", "10.5281/zenodo.25086158",
+                                                      "10.5281/zenodo.25126447"}

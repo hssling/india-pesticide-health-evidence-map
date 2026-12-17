@@ -16,13 +16,13 @@ ROOT = Path(__file__).resolve().parents[1]
 FIELDS = ["source_id", "title", "url", "file", "sha256", "accessed", "note"]
 STUDY25_DATE, TODAY = "2026-12-11", "2026-12-17"
 COPY_NOTE = "copy of the study 25 archive; hash as in its register"
-PINNED = [  # (file, origin repository, tag, path inside that repository)
-    ("registered_pesticides.csv", "india-pesticide-label-mrl-census", "v1.0.2", "data/registered_pesticides.csv"),
-    ("banned_pesticides.csv", "india-pesticide-label-mrl-census", "v1.0.2", "data/banned_pesticides.csv"),
-    ("pesticide_synonyms.csv", "india-pesticide-label-mrl-census", "v1.0.2", "data/pesticide_synonyms.csv"),
-    ("census_pairs.csv", "india-pesticide-label-mrl-census", "v1.0.2", "outputs/census_pairs.csv"),
-    ("pesticide_hazard.csv", "india-pesticide-mrl-priority", "v1.0.0", "data/pesticide_hazard.csv"),
-    ("hazard_table.csv", "india-highly-hazardous-pesticides", "v1.0.0", "outputs/hazard_table.csv"),
+PINNED = [  # (file, origin repository, tag, path inside that repository, Zenodo version DOI of that tag)
+    ("registered_pesticides.csv", "india-pesticide-label-mrl-census", "v1.0.2", "data/registered_pesticides.csv", "10.5281/zenodo.25091533"),
+    ("banned_pesticides.csv", "india-pesticide-label-mrl-census", "v1.0.2", "data/banned_pesticides.csv", "10.5281/zenodo.25091533"),
+    ("pesticide_synonyms.csv", "india-pesticide-label-mrl-census", "v1.0.2", "data/pesticide_synonyms.csv", "10.5281/zenodo.25091533"),
+    ("census_pairs.csv", "india-pesticide-label-mrl-census", "v1.0.2", "outputs/census_pairs.csv", "10.5281/zenodo.25091533"),
+    ("pesticide_hazard.csv", "india-pesticide-mrl-priority", "v1.0.0", "data/pesticide_hazard.csv", "10.5281/zenodo.25086158"),
+    ("hazard_table.csv", "india-highly-hazardous-pesticides", "v1.0.0", "outputs/hazard_table.csv", "10.5281/zenodo.25126447"),
 ]
 # (source_id, title, url, file, accessed, note). All were obtained on the dates given.
 DOCUMENTS = [
@@ -64,12 +64,12 @@ def pin():
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / "MANIFEST.csv", "w", encoding="utf-8", newline="") as fh:
         writer = csv.writer(fh)
-        writer.writerow(["file", "sha256", "sha256_tag_blob", "origin_repo", "tag"])
-        for name, repo, tag, path in PINNED:
+        writer.writerow(["file", "sha256", "sha256_tag_blob", "origin_repo", "tag", "doi", "path_in_repo"])
+        for name, repo, tag, path, doi in PINNED:
             blob = subprocess.run(["git", "-C", str(ROOT.parent / repo), "show", f"{tag}:{path}"], check=True,
                                   capture_output=True).stdout
             (folder / name).write_bytes(blob)
-            writer.writerow([name, sha256_file(folder / name), hashlib.sha256(blob).hexdigest(), repo, tag])
+            writer.writerow([name, sha256_file(folder / name), hashlib.sha256(blob).hexdigest(), repo, tag, doi, path])
 
 
 def register():

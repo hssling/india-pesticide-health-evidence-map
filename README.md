@@ -1,4 +1,4 @@
-# Pesticide exposure and cancer or neurological disease in India: an evidence map linked to unregulated pesticide uses
+# Pesticide exposure and cancer or neurological disease in India: an evidence map linked to the pesticide register
 
 Code and derived outputs for a study by Siddalingaiah H S.
 
@@ -7,7 +7,15 @@ release carries a Zenodo DOI and serves as the pre-registration. Code and output
 
 ## Data
 
-CIB&RC lists of registered and banned pesticides (study 24 census, Zenodo 10.5281/zenodo.25091533), the study 25 hazard table and study 30 classification, IARC, US EPA, ECHA and WHO hazard classifications, IRAC mode-of-action groups, and bibliographic records and open full text of published Indian studies of pesticide exposure with cancer or neurological outcomes (published documents; abstracts and open full text only). Third-party source documents are not redistributed, because others hold their copyright; `data/source_register.csv` gives the address and SHA-256 hash of each, so anyone can fetch and check the same files. Pinned copies of the sibling studies' tables (study 24 v1.0.2, study 25 v1.0.0, study 30 v1.0.0) are in `data/pinned/` with their hashes.
+CIB&RC lists of registered and banned pesticides (study 24 census, Zenodo 10.5281/zenodo.25091533), the study 25 hazard table and study 30 classification, IARC, US EPA, ECHA and WHO hazard classifications, IRAC mode-of-action groups, and bibliographic records and open full text of published Indian studies of pesticide exposure with cancer or neurological outcomes (published documents; abstracts and open full text only). Third-party source documents are not redistributed, because others hold their copyright; `data/source_register.csv` gives the address and SHA-256 hash of each, so anyone can fetch and check the same files. Pinned copies of the sibling studies' tables are in `data/pinned/`, with their hashes, the Zenodo version DOI of the archive each came from and its path inside that archive (`data/pinned/MANIFEST.csv`):
+
+| Pinned file | Study and tag | Zenodo version DOI | Path inside the archive |
+|---|---|---|---|
+| `registered_pesticides.csv`, `banned_pesticides.csv`, `pesticide_synonyms.csv`, `census_pairs.csv` | study 24 (`india-pesticide-label-mrl-census`) v1.0.2 | 10.5281/zenodo.25091533 | `data/` (the three register tables) and `outputs/census_pairs.csv` |
+| `pesticide_hazard.csv` | study 25 (`india-pesticide-mrl-priority`) v1.0.0 | 10.5281/zenodo.25086158 | `data/pesticide_hazard.csv` |
+| `hazard_table.csv` | study 30 (`india-highly-hazardous-pesticides`) v1.0.0 | 10.5281/zenodo.25126447 | `outputs/hazard_table.csv` |
+
+A reader without the sibling repositories can fetch the file from the archive at the DOI and compare its `sha256_tag_blob`. A reader with the repository can run `git show <tag>:<path>` (for example `git show v1.0.2:outputs/census_pairs.csv` in the study 24 repository).
 
 Hash convention for `data/pinned/`: `sha256` in `MANIFEST.csv` is the hash of the file with CRLF read as LF, because git normalises line endings when a file is committed, so the committed copy can differ from the tag blob in CRLF only. `sha256_tag_blob` is the hash of the raw bytes of the tag blob, as `git show <tag>:<path> | sha256sum` gives (the two differ for `pesticide_hazard.csv`, whose tag blob has CRLF line endings).
 

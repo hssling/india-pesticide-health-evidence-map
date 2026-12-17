@@ -1,8 +1,10 @@
 cff-version: 1.2.0
 message: "If you use this code, its outputs or its analysis plan, please cite it as below."
-title: "Pesticide exposure and cancer or neurological disease in India: an evidence map linked to unregulated pesticide uses"
+title: "Pesticide exposure and cancer or neurological disease in India: an evidence map linked to the pesticide register"
 type: software
-version: "0.0.0"
+version: "0.1.0"
+date-released: "2026-12-17"
+# doi: added on the day of deposit, once Zenodo has issued it (the deposit-day values are set at the author hold)
 authors:
   - family-names: "Siddalingaiah"
     given-names: "H S"
@@ -16,7 +18,28 @@ keywords:
   - "cancer"
   - "neurological disease"
   - "evidence map"
-  - "systematic review"
   - "risk of bias"
   - "One Health"
   - "India"
+references:
+  - type: software
+    title: "Registered but unregulated? A census of India's pesticide label claims against its legal residue limits"
+    version: "1.0.2"
+    doi: "10.5281/zenodo.25091533"
+    authors:
+      - family-names: "Siddalingaiah"
+        given-names: "H S"
+  - type: software
+    title: "Which missing limits matter most? A diet-weighted ranking of India's registered pesticide uses that have no maximum residue limit - code, results and deviations log"
+    version: "1.0.0"
+    doi: "10.5281/zenodo.25086158"
+    authors:
+      - family-names: "Siddalingaiah"
+        given-names: "H S"
+  - type: software
+    title: "Highly hazardous pesticides in India's pesticide register: a census against the FAO/WHO criteria"
+    version: "1.0.0"
+    doi: "10.5281/zenodo.25126447"
+    authors:
+      - family-names: "Siddalingaiah"
+        given-names: "H S"
