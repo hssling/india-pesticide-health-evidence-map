@@ -20,8 +20,11 @@ fetcher's word for "no text"), and `path` is empty for both, so a later count of
 
 AN OUTAGE IS NOT "NO OPEN COPY". `pem.fulltext.fetch` (frozen) swallows HTTP, URL and timeout errors and returns "not
 obtained", so it cannot tell a service that is down from a paper that has no open copy. `fetch` takes the getter as an
-argument, so this runner injects one that watches every request: a 404 (and other 4xx except 429) is an absence, but a 5xx, a
-429, a timeout, a connection or URL error, or any other exception is a transport failure. A record that came back without a
+argument, so this runner injects one that watches every request: a 404 (and other 4xx that say "no such document") is an
+absence, but a 401, 403, 407, 408, 429 or 5xx, a timeout, a connection or URL error, any other exception, or a 200 whose body
+does not parse as the format asked for (an HTML maintenance page where XML or JSON was expected) is a failure: a service that
+refuses or breaks has told us nothing about the paper. The Crossref check in pem.retraction follows the same rule (only a
+404 is an answer there; every other status, and any reply that does not parse, is `unreachable`). A record that came back without a
 text AFTER such a failure is written as `retrieval_failed` (source `fetch_failed`), never as abstract_only or
 not_obtained_text; the run prints it, and the script exits with status 1 until a re-run has settled every one. Failures of the
 PDF downloads from publisher sites are not counted (a site that refuses is not retried by other means); those of the API
@@ -37,6 +40,7 @@ import json
 import logging
 import sys
 import urllib.error
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pandas as pd
@@ -80,24 +84,54 @@ def load_kept(root):
 MIN_AUTHOR_PDF_CHARS = 1000  # fetch applies the same floor to open-access PDFs; a scan or a title page falls below it
 
 
+BLOCKING = {401, 403, 407, 408, 429}  # refused or throttled: a block, not an answer about the paper
+
+
 def is_transport_failure(error):
-    """A 404 (or another 4xx except 429) is the service saying "no such document"; everything else that goes wrong while
-    asking (5xx, 429, timeouts, connection and URL errors, any other exception) is a failure to look."""
+    """A 404 (or another 4xx that is not a block) is the service saying "no such document"; everything else that goes wrong
+    while asking is a failure to look: a blocking status (401, 403, 407, 408, 429), 5xx, timeouts, connection and URL errors,
+    any other exception."""
     if isinstance(error, urllib.error.HTTPError):
-        return not (400 <= error.code < 500 and error.code != 429)
+        return error.code in BLOCKING or not (400 <= error.code < 500)
+    return True
+
+
+def _parses(url, body):
+    """Whether a 200 body is the format asked for: JSON from OpenAlex, XML from Europe PMC and PMC."""
+    try:
+        if "openalex" in url:
+            json.loads(body)
+        else:
+            ET.fromstring(body)
+    except (ValueError, ET.ParseError, TypeError):
+        return False
     return True
 
 
 def watching(get, failures):
-    """`get` that appends every transport failure to `failures` and re-raises, so `fetch` behaves exactly as before."""
+    """`get` that appends every transport failure to `failures` (including a 200 whose body does not parse) and otherwise
+    passes everything through unchanged, so `fetch` behaves exactly as before."""
     def watched(url):
         try:
-            return get(url)
+            body = get(url)
         except Exception as error:
             if is_transport_failure(error):
                 failures.append((url, type(error).__name__))
             raise
+        if not _parses(url, body):
+            failures.append((url, "unparseable 200 body"))
+        return body
     return watched
+
+
+def require_pdf_reader():
+    """Raise RuntimeError naming the package if PyMuPDF (`import fitz`) is missing. Called before any record is touched, so a
+    missing dependency is found once, up front, and cannot turn author PDFs into `author_pdf_unreadable` one by one."""
+    try:
+        import fitz  # noqa: F401
+    except ImportError as error:
+        raise RuntimeError("PyMuPDF (import name `fitz`) is not installed, so no PDF can be read; install it "
+                           "(`pip install pymupdf`) and run again. Nothing was written") from error
 
 
 def run(get, get_bytes, root=ROOT):
@@ -105,6 +139,7 @@ def run(get, get_bytes, root=ROOT):
     "retrieval_failed"}: `already_on_disk` records were skipped, `fetched` got a text in this run, and the rest are the
     records still without one (retrieval_failed: a transport failure stopped the look, so the answer is not "no open copy").
     `get(url)` returns text and `get_bytes(url)` bytes."""
+    require_pdf_reader()
     root = Path(root)
     records = load_kept(root)
     text_dir, status_path = root / "data_raw" / "fulltext" / "text", root / "data" / "fulltext" / "status.csv"

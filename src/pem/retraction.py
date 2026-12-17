@@ -98,7 +98,8 @@ def _crossref(doi, get):
                 signals.append(f"crossref_{key}:retraction")
         return ("retracted" if signals else "not_retracted"), tuple(signals), ""
     except urllib.error.HTTPError as error:
-        # 404 = Crossref does not hold this DOI: a definite answer; every other status is a failure to look
+        # 404 = Crossref does not hold this DOI: a definite answer; every other status (403 and 401 included: a block is not an
+        # answer; 06_fulltext.py's rule is the same) and any reply that does not parse is a failure to look
         return ("not_retracted", (), "not_held") if error.code == 404 else ("unreachable", (), "")
     except Exception:  # noqa: BLE001 - as above
         return "unreachable", (), ""

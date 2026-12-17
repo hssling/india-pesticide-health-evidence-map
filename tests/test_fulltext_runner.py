@@ -300,8 +300,8 @@ def test_i3_every_kind_of_transport_failure_counts(tmp_path, error):
     assert run(get, lambda u: b"", root)["retrieval_failed"] == 1
 
 
-@pytest.mark.parametrize("code", [403, 404, 410])
-def test_i3_a_4xx_other_than_429_is_an_absence_not_a_failure(tmp_path, code):
+@pytest.mark.parametrize("code", [400, 404, 410])
+def test_i3_a_4xx_that_says_no_such_document_is_an_absence_not_a_failure(tmp_path, code):
     root = make_repo(tmp_path, kept=("pmid:4",))
 
     def get(url):
@@ -309,6 +309,75 @@ def test_i3_a_4xx_other_than_429_is_an_absence_not_a_failure(tmp_path, code):
 
     counts = run(get, lambda u: b"", root)
     assert counts["retrieval_failed"] == 0 and counts["abstract_only"] == 1
+
+
+@pytest.mark.parametrize("code", [401, 403, 407, 408, 429, 500])
+def test_p2_a_blocking_status_is_a_failure_not_an_absence(tmp_path, code):
+    """A service that refuses us (403, 401, proxy 407, 408, 429, 5xx) has told us nothing about the paper."""
+    root = make_repo(tmp_path)
+
+    def get(url):
+        raise urllib.error.HTTPError(url, code, "refused", None, None)
+
+    counts = run(get, lambda u: b"", root)
+    assert counts["abstract_only"] == 0 and counts["not_obtained_text"] == 0 and counts["retrieval_failed"] == 4
+    assert set(read_status(root)["fulltext_status"]) == {"retrieval_failed"}
+
+
+@pytest.mark.parametrize("code", [401, 403, 408, 429, 500])
+def test_p2_a_blocking_status_does_not_read_as_absence_on_the_retraction_path_either(tmp_path, code):
+    from pem.retraction import check_all, check_doi, check_pmid
+
+    def get(url):
+        raise urllib.error.HTTPError(url, code, "refused", None, None)
+
+    assert check_pmid("1", get) == "unreachable" and check_doi("10.1/x", get) == "unreachable"
+    assert list(check_all([{"key": "k", "pmid": "", "doi": "10.1/x"}], get, "d")["verdict"]) == ["unreachable"]  # Crossref 403
+    assert list(check_all([{"key": "k", "pmid": "1", "doi": ""}], get, "d")["verdict"]) == ["unreachable"]  # PubMed 403
+
+
+HTML_PAGE = "<html><head><title>Service temporarily unavailable</title></head><body><p>Maintenance</p></body>"
+
+
+def test_p1_a_200_html_body_instead_of_xml_is_a_failure_not_abstract_only(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:4",))  # has a PMCID, so Europe PMC then PMC are asked
+    counts = run(lambda url: HTML_PAGE, lambda u: b"", root)
+    row = read_status(root).iloc[0]
+    assert counts["retrieval_failed"] == 1 and counts["abstract_only"] == 0
+    assert row["fulltext_status"] == "retrieval_failed" and row["source"] == "fetch_failed"
+
+
+def test_p1_a_200_that_is_not_json_from_openalex_is_a_failure_too(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:007",))  # no PMCID: only the OpenAlex lookup is made
+    counts = run(lambda url: HTML_PAGE, lambda u: b"", root)
+    assert counts["retrieval_failed"] == 1 and counts["abstract_only"] == 0
+
+
+def test_p1_a_well_formed_reply_with_no_full_text_is_still_an_absence(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:4",))
+    empty = lambda url: json.dumps({"locations": []}) if "openalex" in url else "<article><front><article-meta/></front></article>"  # noqa: E731
+    counts = run(empty, lambda u: b"", root)
+    assert counts["retrieval_failed"] == 0 and counts["abstract_only"] == 1
+    root2 = make_repo(tmp_path / "b", kept=("pmid:007",))
+    assert run(lambda url: json.dumps({"locations": []}), lambda u: b"", root2)["abstract_only"] == 1
+
+
+def test_p1_a_200_with_an_html_body_is_unreachable_on_both_retraction_paths():
+    from pem.retraction import check_all
+    for pmid, doi in (("1", ""), ("", "10.1/x")):
+        row = check_all([{"key": "k", "pmid": pmid, "doi": doi}], lambda url: HTML_PAGE, "d").iloc[0]
+        assert row["verdict"] == "unreachable", (pmid, doi)
+
+
+def test_p3_a_missing_fitz_stops_the_run_naming_the_package_and_writes_no_status(tmp_path, monkeypatch):
+    import sys
+    root = make_repo(tmp_path)
+    put_author_pdf(root, "pmid_007", text="Author supplied results text. " * 80)  # would be read by fitz
+    monkeypatch.setitem(sys.modules, "fitz", None)  # `import fitz` now raises ImportError
+    with pytest.raises(RuntimeError, match="PyMuPDF") as stop:
+        run(epmc_only, lambda u: b"", root)
+    assert "fitz" in str(stop.value)
+    assert not (root / "data" / "fulltext" / "status.csv").exists()  # no record was given a status
 
 
 def test_i3_a_failed_source_followed_by_a_working_one_still_gives_the_text(tmp_path):
