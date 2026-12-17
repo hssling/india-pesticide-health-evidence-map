@@ -113,6 +113,6 @@ def status_shares(records: pd.DataFrame) -> pd.DataFrame:
     groups = []
     for r in main.itertuples(index=False):
         status, note = status_today(r.active) if r.level == "molecule" else ("", "")
-        groups.append(fig3_group(status, r.level, note))
+        groups.append(fig3_group(status, r.level, note, r.active))
     counts = main.assign(group=groups).groupby("group")["study_id"].nunique()
     return pd.DataFrame({"fig3_group": FIG3_GROUPS, "n_studies": [int(counts.get(g, 0)) for g in FIG3_GROUPS]})

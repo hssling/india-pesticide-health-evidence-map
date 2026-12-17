@@ -16,9 +16,6 @@ from pem.status import active_key, build_universe
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 NO_OVERRIDES = pd.DataFrame(columns=["name_raw", "active_key", "reason"])
-# A restricted active whose use note starts like this has no agricultural use left (DDT). The wording is in
-# data/restriction_notes.csv, taken from the CIB&RC list of pesticides restricted for use.
-AG_BANNED = "banned for agriculture"
 # When one parent key has several rows (salts, a restricted and a banned entry), the most registered status wins.
 _STATUS_ORDER = ["restricted_registered", "registered_with_banned_formulation", "registered", "banned_formulation_only",
                  "withdrawn", "banned", "refused"]
@@ -90,9 +87,19 @@ def _universe() -> dict[str, str]:
     return dict(zip(universe["active_key"], universe["status"]))
 
 
+def _flag(value: str) -> bool:
+    if value not in ("True", "False"):
+        raise ValueError(f"agriculture_banned must be True or False, not {value!r}")
+    return value == "True"
+
+
 @cache
-def _restriction_notes() -> dict[str, str]:
-    return {r["active"]: r["use_note"] for r in _read("restriction_notes.csv")}
+def _restrictions() -> dict[str, tuple[bool, str]]:
+    """active -> (agriculture_banned, use note), from data/restriction_notes.csv (CIB&RC list of pesticides restricted
+    for use). agriculture_banned is True where the whole agricultural sector is closed to the active apart from a narrow
+    non-food exception (DDT: public-health vector control; fenitrothion: locust control in the scheduled desert area and
+    public health); False where only named crops are closed and the active stays registered on food."""
+    return {r["active"]: (_flag(r["agriculture_banned"]), r["use_note"]) for r in _read("restriction_notes.csv")}
 
 
 def class_of(active: str) -> str:
@@ -127,16 +134,21 @@ def status_today(active: str) -> tuple[str, str]:
     if not found:
         return "not_on_register", ""
     best = min(found, key=_STATUS_ORDER.index)
-    return best, _restriction_notes().get(active, "")
+    return best, _restrictions().get(active, (False, ""))[1]
 
 
-def fig3_group(study30_status: str, level: str, use_note: str = "") -> str:
+def fig3_group(study30_status: str, level: str, use_note: str = "", active: str = "") -> str:
     """Group for the register-status shares: registered | banned_or_withdrawn | refused_or_never_registered |
-    class_only | unspecified."""
+    class_only | unspecified.
+
+    A restricted active maps to banned_or_withdrawn when data/restriction_notes.csv flags it agriculture_banned (DDT,
+    fenitrothion), otherwise to registered. The decision comes from that flag, looked up by `active`; `use_note` is only
+    the note text for display and plays no part.
+    """
     if level == "class":
         return "class_only"
     if level == "unspecified":
         return "unspecified"
-    if study30_status == "restricted_registered" and use_note.startswith(AG_BANNED):
+    if study30_status == "restricted_registered" and _restrictions().get(active, (False, ""))[0]:
         return "banned_or_withdrawn"
     return _GROUPS[study30_status]  # an unknown status is an error, not a default

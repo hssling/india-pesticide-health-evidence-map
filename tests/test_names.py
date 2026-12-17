@@ -35,7 +35,32 @@ def test_registered_spellings_reach_study24_keys():
 def test_ddt_split_status():
     status, note = status_today("ddt")
     assert status == "restricted_registered" and "public-health" in note
-    assert fig3_group(status, "molecule", note) == "banned_or_withdrawn"
+    assert fig3_group(status, "molecule", note, "ddt") == "banned_or_withdrawn"
+
+
+def test_fenitrothion_groups_with_ddt_and_names_its_remaining_use():
+    status, note = status_today("fenitrothion")
+    assert status == "restricted_registered" and "locust" in note and "public health" in note
+    assert fig3_group(status, "molecule", note, "fenitrothion") == "banned_or_withdrawn"
+
+
+def test_ordinary_restricted_active_stays_registered():
+    status, note = status_today("chlorpyrifos")  # banned on ber, citrus and tobacco only
+    assert fig3_group(status, "molecule", note, "chlorpyrifos") == "registered"
+    assert fig3_group(status, "molecule", note) == "registered"  # no active given: the flag cannot apply
+
+
+def test_the_note_text_does_not_decide_the_group():
+    assert fig3_group("restricted_registered", "molecule", "banned for agriculture; public-health only",
+                      "chlorpyrifos") == "registered"
+    assert fig3_group("restricted_registered", "molecule", "any wording", "ddt") == "banned_or_withdrawn"
+
+
+def test_every_restriction_row_decides_agriculture_banned():
+    rows = list(csv.DictReader(open(DATA / "restriction_notes.csv", encoding="utf-8")))
+    assert len(rows) == 16 and all(r["agriculture_banned"] in ("True", "False") for r in rows)
+    assert all(r["use_note"] for r in rows)
+    assert {r["active"] for r in rows if r["agriculture_banned"] == "True"} == {"ddt", "fenitrothion"}
 
 
 def test_fig3_groups():
@@ -102,7 +127,7 @@ def test_status_of_parent_keys_and_unlisted_actives():
     assert fig3_group("", "unspecified") == "unspecified"
 
 
-def test_only_ddt_is_banned_for_agriculture_among_restricted_actives():
+def test_only_ddt_and_fenitrothion_are_banned_for_agriculture_among_restricted_actives():
     ban = pd.read_csv(DATA / "pinned/banned_pesticides.csv")
     restricted = {resolve(n).active for n in ban.loc[ban["category"] == "restricted", "name_raw"]}
     assert len(restricted) == 16
@@ -110,8 +135,8 @@ def test_only_ddt_is_banned_for_agriculture_among_restricted_actives():
     for a in restricted:
         status, note = status_today(a)
         assert status == "restricted_registered" and note, a  # every restricted active carries its restriction text
-        groups[a] = fig3_group(status, "molecule", note)
-    assert [a for a, g in groups.items() if g == "banned_or_withdrawn"] == ["ddt"]
+        groups[a] = fig3_group(status, "molecule", note, a)
+    assert sorted(a for a, g in groups.items() if g == "banned_or_withdrawn") == ["ddt", "fenitrothion"]
 
 
 def test_class_of_unknown_active_raises():
