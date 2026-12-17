@@ -463,8 +463,9 @@ def test_the_plan_states_the_size_of_the_molecule_arm_it_registers():
 def test_plan_says_how_the_counts_were_obtained_and_that_europepmc_was_never_run_and_gates_phase_2_on_the_smoke_test():
     flat = " ".join(PLAN.split())
     assert "The PubMed count of 1,795 was obtained live on 17 December 2026" in flat
-    assert "The Europe PMC strings have never been run" in flat
-    assert "Nothing is claimed either way about what those strings return" in flat
+    assert "The Europe PMC **transport** was also verified live on 17 December 2026" in flat
+    assert "The **registered Europe PMC search strings themselves have not been run** and carry no count, unlike PubMed's 1,795" in flat
+    assert "never been run" not in flat.split("How far these counts were checked.")[1].split("- **Reviews found")[0]
     assert "`pem.fetch.europepmc_post_smoke_test`" in flat and "Phase 2 does not start until it passes" in flat
 
 

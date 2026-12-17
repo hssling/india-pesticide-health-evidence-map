@@ -563,9 +563,10 @@ something that must not be misread. They are stated here so that they are not di
   and not left to be inferred.
 
   **How far these counts were checked.** The PubMed count of 1,795 was obtained live on 17 December 2026 by sending the
-  long string in the body of a POST request to `esearch`. The Europe PMC strings have never been run: the same day the
-  service was down (a 503, then a 500 error page), and `pem.fetch` sends a long Europe PMC query by POST through code that
-  has so far been exercised only against test fakes. Nothing is claimed either way about what those strings return.
+  long string in the body of a POST request to `esearch`. The Europe PMC **transport** was also verified live on 17
+  December 2026: a POST to `searchPOST` for one known record returned that record, after the service had returned 503 and
+  500 errors earlier the same day. The **registered Europe PMC search strings themselves have not been run** and carry no
+  count, unlike PubMed's 1,795, and nothing is claimed about what they return. Because the service failed twice that day,
   Phase 2 runs `pem.fetch.europepmc_post_smoke_test` (one trivial query with a known count of exactly one record) against
   the live service and sees it pass before any real search; Phase 2 does not start until it passes. If it fails, the
   fault is fixed and recorded as a deviation before any search is run.

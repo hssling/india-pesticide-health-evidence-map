@@ -8,11 +8,11 @@ from urllib.parse import quote
 from pem.search import parse_europepmc, parse_pubmed
 
 EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=1000"
-# NOT YET EXERCISED AGAINST THE LIVE SERVICE (2026-12-17). The Europe PMC POST path (this endpoint, the form body built in
-# `_europepmc_once`, and `search_europepmc(..., post=http_post)`) is tested here only against fakes. The PubMed POST path
-# was run live for a count on 2026-12-17; Europe PMC was down (503, then a 500 error page) when it was tried the same day,
-# so nothing shows that its parameters are right. Phase 2 must run `europepmc_post_smoke_test` and see it pass before any
-# real search: Phase 2 does not start until it passes.
+# EXERCISED LIVE ON 2026-12-17. The Europe PMC POST path (this endpoint and its form fields) was run against the live service
+# on 2026-12-17 and returned the expected single record for `EXT_ID:1 AND SRC:MED`, so the transport is verified. Earlier the
+# same day the service had been returning 503 and then 500 errors (an outage, not a fault in this code). The registered
+# Europe PMC search strings themselves have not been run and carry no count. Because the service failed twice that day,
+# Phase 2 runs `europepmc_post_smoke_test` before any real search: Phase 2 does not start until it passes.
 EPMC_POST = "https://www.ebi.ac.uk/europepmc/webservices/rest/searchPOST"
 URL_LIMIT = 2000  # a longer request line is POSTed: the registered search strings run to several thousand characters
 EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"

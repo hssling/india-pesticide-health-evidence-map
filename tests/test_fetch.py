@@ -115,14 +115,15 @@ def test_http_post_sends_a_form_body_and_no_contact_details():
     assert "@" not in seen[0].headers["User-agent"]
 
 
-# F-3: the Europe PMC POST path has only ever run against fakes (the service was down on 2026-12-17). Phase 2 must run the
+# F-3: the Europe PMC POST path was verified live on 2026-12-17 (after a same-day outage). Phase 2 must still run the
 # smoke test below against the live service and see it pass before any real search. It is skipped unless PEM_LIVE=1, so
 # the suite stays offline; a unit test checks the smoke test itself with fakes.
-def test_the_europepmc_post_path_is_marked_as_never_run_live_and_the_smoke_test_is_the_gate():
+def test_the_europepmc_post_path_is_marked_as_exercised_live_and_the_smoke_test_is_the_gate():
     import inspect
     import pem.fetch as fetch
     source = inspect.getsource(fetch)
-    assert "NOT YET EXERCISED AGAINST THE LIVE SERVICE (2026-12-17)" in source
+    assert "EXERCISED LIVE ON 2026-12-17" in source and "NOT YET EXERCISED" not in source
+    assert "503 and then 500 errors" in source and "have not been run and carry no count" in source
     assert "Phase 2 does not start until it passes" in source
     assert callable(fetch.europepmc_post_smoke_test)
 
