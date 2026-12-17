@@ -465,7 +465,13 @@ def test_plan_says_how_the_counts_were_obtained_what_the_europepmc_counts_are_an
     assert "The PubMed count of 1,810 was obtained live on 17 December 2026" in flat
     assert "The Europe PMC transport was also verified live that day" in flat
     assert "the main string **1,796** records and the biomarker string **1,142**" in flat
-    assert "The first count of the main string was 74" in flat and "wrapped in its own parentheses" in flat
+    assert "first returned **74** records, against PubMed's 1,810, and returns 1,796" in flat
+    assert "wrapped in its own parentheses" in flat and "a test enforces it" in flat
+    for number in ("4,561,780", "3,017,038", "3,089,629"):
+        assert number in flat, number
+    assert flat.count("4,561,780") == 2 and "returns exactly the same 4,561,780" in flat
+    assert "In isolation the unparenthesised form widens the count" in flat and "narrows only when" in flat
+    assert "(`TITLE_ABS:cancer*` returns 2,984,072" not in flat   # the old example showed the fix working, not the fault
     assert "No record of either Europe PMC search has been retrieved" in flat
     assert "`pem.fetch.europepmc_post_smoke_test`" in flat and "Phase 2 does not start until both pass" in flat
 

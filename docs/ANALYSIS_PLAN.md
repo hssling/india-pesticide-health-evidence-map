@@ -576,11 +576,17 @@ something that must not be misread. They are stated here so that they are not di
   long string in the body of a POST request to `esearch`. The Europe PMC transport was also verified live that day, after
   the service had returned 503 and 500 errors earlier: a POST to `searchPOST` for one known record returned that record.
   The registered Europe PMC strings were then counted live, count only, by POST (`pageSize=1`, no records read): the
-  main string **1,796** records and the biomarker string **1,142**. The first count of the main string was 74, which
-  showed a fault in the string: in Europe PMC an unparenthesised `OR MESH:"X"` collapses the whole OR chain before it
-  (the outcome block fell from 7.7 million records to 152 thousand). Every MeSH term of a Europe PMC string is now wrapped
-  in its own parentheses, which makes it a union (`TITLE_ABS:cancer*` returns 2,984,072 records; with
-  `OR (MESH:"Neoplasms")` it returns 3,017,036), and a test enforces it. No record of either Europe PMC search has been
+  main string **1,796** records and the biomarker string **1,142**. The registered `main_europepmc` string first
+  returned **74** records, against PubMed's 1,810, and returns 1,796 after one change: every MeSH term of a Europe PMC
+  string is now wrapped in its own parentheses (`OR (MESH:"X")`, not `OR MESH:"X"`), and a test enforces it. The
+  mechanism, shown on 17 December 2026 (counts drift by a handful of records between runs): in the unparenthesised form
+  the terms before the MeSH term are discarded. `TITLE_ABS:cancer* OR MESH:"Neoplasms"` returns 4,561,780 records, and
+  adding `TITLE_ABS:glioma*` to that chain returns exactly the same 4,561,780, so the preceding terms contribute nothing
+  and the result is whatever the MeSH clause resolves to alone. In the parenthesised form the same addition counts:
+  `TITLE_ABS:cancer* OR (MESH:"Neoplasms")` returns 3,017,038 and, with `TITLE_ABS:glioma*` added, 3,089,629. **In
+  isolation the unparenthesised form widens the count; it narrows only when the discarded chain sits inside a larger AND
+  structure, as in the registered string, so a reader who reproduces it out of context will see an increase.** The
+  biomarker string had the same fault and is corrected the same way. No record of either Europe PMC search has been
   retrieved. A short query proves the transport but not that a string of several thousand characters is accepted, so Phase
   2 runs `pem.fetch.europepmc_preflight` against the live service before any real search. It runs
   `pem.fetch.europepmc_post_smoke_test` (one trivial query with a known count of exactly one record) and also POSTs the
@@ -748,7 +754,7 @@ Changes made after the final whole-branch review (17 December 2026), all before 
   record must name a taxonomy key or is refused; the adjudicator's title-and-abstract output uses `include`, which
   `pem.screen.collect` reads; the CIB&RC lists are attributed to the study 24 archive.
 - **Final independent check (17 December 2026).** The Phase 2 precondition for Europe PMC now also counts the real
-  `main_europepmc` string by POST (the live count found that unparenthesised `MESH:` terms collapsed the Europe PMC
+  `main_europepmc` string by POST (the live count found that unparenthesised `MESH:` terms discarded the preceding terms of the Europe PMC
   strings; they are now parenthesised, and the main string returns 1,796 and the biomarker string 1,142); seven spellings were added to the molecule arm (272 names, count 1,810); the expected
   noise of the arm is disclosed; every trade-name row of the alias table records a source or has one of a closed set of
   plain notes; the Zenodo description reads "an evidence map".

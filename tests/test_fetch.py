@@ -190,3 +190,14 @@ def test_LIVE_europepmc_registered_main_string_posts_and_returns_an_integer_coun
     out = europepmc_preflight(query)
     print("Europe PMC registered main string hitCount:", out)
     assert out["smoke_hit_count"] == 1 and isinstance(out["registered_hit_count"], int)
+
+
+@pytest.mark.skipif(__import__("os").environ.get("PEM_LIVE") != "1", reason="live network test; run with PEM_LIVE=1")
+def test_LIVE_a_bare_mesh_term_discards_the_chain_before_it_and_a_parenthesised_one_does_not():
+    """17 Dec 2026: bare 4,561,780 with and without glioma*; parenthesised 3,017,038 then 3,089,629 (counts drift slightly)."""
+    from pem.fetch import europepmc_registered_count as count
+    base = count('TITLE_ABS:cancer* OR MESH:"Neoplasms"')
+    assert abs(count('TITLE_ABS:cancer* OR TITLE_ABS:glioma* OR MESH:"Neoplasms"') - base) <= 50   # the added term changes nothing
+    paren = count('TITLE_ABS:cancer* OR (MESH:"Neoplasms")')
+    assert count('TITLE_ABS:cancer* OR TITLE_ABS:glioma* OR (MESH:"Neoplasms")') - paren > 10_000   # here it counts
+    assert base > paren   # in isolation the bare form widens
