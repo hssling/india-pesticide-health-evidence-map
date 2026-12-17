@@ -77,6 +77,7 @@ def test_active_that_cannot_be_searched_is_marked_not_matched_not_blank():
 
 @needs_raw
 def test_blank_means_searched_and_not_classified_not_matched_means_not_searched():
+    assert NOT_MATCHED == "not matched"          # pinned to the literal, so reverting the constant to "" fails
     searched = hazard_of("ddt")                 # has a CAS number; the EPA cancer report does not list DDT
     unsearched = hazard_of("pentachlorophenol")  # in the taxonomy and ungraded, but no CAS number in molecule_ids.csv
     assert "pentachlorophenol" not in PINNED.index

@@ -106,6 +106,7 @@ def test_n_food_crops_counts_registered_food_pairs_only():
         ("mancozeb", "tea", "registered_with_mrl", "field_crop"),      # the same crop twice counts once
         ("mancozeb", "wheat", "mrl_not_registered", "field_crop"),     # a limit exists but it is not registered on wheat
         ("mancozeb", "household", "", "non_food"), ("mancozeb", "milk", "", "animal_food"),
+        ("mancozeb", "household", "registered_no_mrl", "non_food"),  # registered, no limit, but not a food pair
     ], columns=["pesticide_key", "crop_key", "category", "stratum"])
     recs = pd.DataFrame([_rec("S1", "molecule", "mancozeb")], columns=COLS)
     row = studies_to_register(recs, census, hazard=_stub_hazard).iloc[0]
