@@ -172,12 +172,12 @@ and `also_biomarker`). Any difference sends the paper to adjudication **even whe
 who code alike but describe the exposure or outcome differently enough that the rule lands in different places are caught. An error is a verdict, and the same error on both passes is no difference. But `eligible` checks the
 design group and the required yes/no fields before any exclusion, so it cannot run on a paper whose readers left them blank, and for an
 included paper nothing else decides eligibility. Such a paper is therefore routed to adjudication, with the error named, and its paper
-row is not in `agreed.csv`, UNLESS both readers excluded it with the same, non-blank coded reason: that exclusion stands on the readers'
+rows are not in `agreed.csv`, UNLESS both readers excluded it with the same, non-blank coded reason: that exclusion stands on the readers'
 own coded reason and does not depend on the rule, so it stays out of the pack. Every paper the rule cannot run on in either pass,
 routed or not, is listed in `data/extraction/rule_unrunnable.csv` (the error of each pass, the readers' coded eligibility and reason, and
 a `routed` column) for the PRISMA counts. The line in
 `data/extraction/disagreements.csv` has the field `rule_verdict` and carries both whole verdicts, with one `rule:<part>` line for
-each part that differs, so the adjudicator sees why the paper was sent; the paper's row is then not in `agreed.csv`.
+each part that differs, so the adjudicator sees why the paper was sent; the paper then has no row in `agreed.csv`.
 
 **What this can and cannot move.** The wording of the free-text columns is still single-reader: pass 1's wording is kept, pass 2's
 is kept for audit, and a difference in wording that leaves the rule's verdict and every coded field unchanged is neither counted

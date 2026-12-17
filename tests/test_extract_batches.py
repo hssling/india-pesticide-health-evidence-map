@@ -372,11 +372,11 @@ def test_collect_passes_writes_both_passes_agreed_and_disagreements(tmp_path):
     assert len(read(root, "pass1.csv")) == len(read(root, "pass2.csv")) == 5
     agreed, bad = read(root, "agreed.csv"), read(root, "disagreements.csv")
     assert list(agreed.columns) == EXTRACT_COLUMNS
-    assert len(agreed) == 4                                                   # 3 paper rows + the endosulfan row
+    assert len(agreed) == 2 and set(agreed["paper"]) == {"pmid:2", "pmid:4"}    # pmid:1 has a disputed row, so none of its rows are agreed
     assert set(bad["field"]) == {"estimate", "ci_low", "ci_high", "direction"}
     assert set(bad["key"]) == {"pmid:1 | DDT | breast_cancer"} and set(bad["paper"]) == {"pmid:1"}
     assert dict(zip(bad["field"], zip(bad["pass1"], bad["pass2"])))["estimate"] == ("2.1", "0.9")
-    assert summary["agreed"] == 4 and summary["disputed_rows"] == 1
+    assert summary["agreed"] == 2 and summary["disputed_rows"] == 1
 
 
 def test_a_row_only_one_reader_wrote_is_a_row_disagreement(tmp_path):
@@ -658,3 +658,64 @@ def test_the_unrunnable_list_holds_routed_and_not_routed_papers_told_apart_by_a_
     listed = read(root, "rule_unrunnable.csv")
     assert dict(zip(listed["paper"], listed["routed"])) == {"pmid:1": "yes", "pmid:2": "no"}
     assert summary["rule_unrunnable"] == 2 and summary["rule_disputed_papers"] == 1
+
+
+# ---- F6: a paper routed to adjudication contributes no row at all to agreed.csv ---------------------------------------------
+
+THREE = [("endosulfan", "haem_cancer"), ("DDT", "breast_cancer"), ("lindane", "parkinson")]
+
+
+def _with_assoc(tmp_path, special1=None, special2=None, assoc2=None):
+    """pmid:1 and pmid:4 each carry three association rows in both passes; `special1/2` change pmid:1's paper row in pass 1/2 and
+    `assoc2` changes the estimate of pmid:1's first association row in pass 2. Returns (root, agreed, disagreements)."""
+    root = good_repo(tmp_path)
+    eb.write_batches(root)
+    status = {"pmid:1": "full", "pmid:2": "abstract_only", "pmid:4": "full"}
+
+    def rows(special, estimate=None):
+        out = []
+        for k, st in status.items():
+            out.append(paper_row(k, st, **(special if k == "pmid:1" else {})))
+            if k != "pmid:2":
+                out += [assoc_row(k, pest, grp, **({"estimate": estimate, "ci_low": "0.4", "ci_high": "0.9", "direction": "inverse"}
+                                                   if estimate and k == "pmid:1" and i == 0 else {}))
+                        for i, (pest, grp) in enumerate(THREE)]
+        return out
+    returned(root, 1, rows(special1 or {}))
+    returned(root, 2, rows(special2 or {}, estimate=assoc2))
+    eb.collect_passes(root)
+    return root, read(root, "agreed.csv"), read(root, "disagreements.csv")
+
+
+def test_a_paper_routed_by_a_rule_verdict_difference_has_no_rows_at_all_in_agreed(tmp_path):
+    root, agreed, bad = _with_assoc(tmp_path, special2={"exposure": "acute organophosphate poisoning cases"})
+    assert "rule_verdict" in set(bad["field"]) and not (set(bad["field"]) & (set(eb.PAPER_FIELDS) | {"row"}))
+    assert "pmid:1" not in set(agreed["paper"])                               # neither its paper row nor its three association rows
+
+
+def test_a_paper_routed_by_a_coded_field_disagreement_has_no_rows_at_all_in_agreed(tmp_path):
+    root, agreed, bad = _with_assoc(tmp_path, special2={"design_group": "cohort"})
+    assert set(bad["field"]) == {"design_group"}
+    assert "pmid:1" not in set(agreed["paper"])
+
+
+def test_a_paper_routed_as_unrunnable_has_no_rows_at_all_in_agreed(tmp_path):
+    both = dict(design_group="", comparison="")                               # included, rule cannot run, same error in both passes
+    root, agreed, bad = _with_assoc(tmp_path, special1=both, special2=both)
+    assert set(bad["field"]) == {"rule_verdict"}
+    assert "pmid:1" not in set(agreed["paper"])
+
+
+def test_one_disputed_association_row_takes_all_three_of_its_papers_rows_out_of_agreed(tmp_path):
+    root, agreed, bad = _with_assoc(tmp_path, assoc2="0.5")
+    assert set(bad["key"]) == {"pmid:1 | endosulfan | haem_cancer"}            # only one row is disputed ...
+    assert "pmid:1" not in set(agreed["paper"])                                # ... yet none of the paper's rows are agreed
+
+
+def test_a_paper_that_does_not_route_keeps_all_its_rows(tmp_path):
+    root, agreed, bad = _with_assoc(tmp_path, assoc2="0.5")                    # pmid:1 routes; pmid:2 and pmid:4 do not
+    kept = agreed[agreed["paper"] == "pmid:4"]
+    assert len(kept) == 4 and list(kept["row_type"]) == ["paper"] + ["association"] * 3
+    assert len(agreed[agreed["paper"] == "pmid:2"]) == 1
+    root2, agreed2, bad2 = _with_assoc(tmp_path / "clean")
+    assert bad2.empty and len(agreed2) == 1 + 4 + 4                            # pmid:2 (1 row) + pmid:1 (4) + pmid:4 (4)

@@ -40,13 +40,14 @@ every paper to the adjudicator for nothing (population labels have their own rec
 a column is in neither list. The wording of those free-text columns has one reader (pass 1's is kept; DEV-6), EXCEPT where it
 matters to the code: `pem.evidence.screen` reads `exposure` and `outcome`, so it is run on each pass's paper row and the two verdicts
 (keep, reason, layer, also_biomarker) are compared (`rule_disagreements`); a DIFFERENCE routes the paper to adjudication even if every
-compared field agrees, and its paper row is then not in agreed.csv. An error is a verdict: the same error on both passes is no difference.
+compared field agrees, and the paper then has NO row in agreed.csv. An error is a verdict: the same error on both passes is no difference.
 The rule checks design_group and the yes/no fields before any exclusion, so it cannot run on a paper whose readers left them blank.
-Such a paper is routed to adjudication (its paper row is not in agreed.csv) UNLESS both readers excluded it with the same, non-blank
+Such a paper is routed to adjudication (it has no row in agreed.csv) UNLESS both readers excluded it with the same, non-blank
 coded reason: that exclusion does not depend on the rule. An included paper the rule cannot run on is routed, because nothing else
 decides its eligibility. rule_unrunnable.csv lists every such paper, routed or not (column `routed`), for the PRISMA counts. `collect` writes, in data/extraction/ (committed: values, no source text):
   pass1.csv, pass2.csv   each reader's rows as read
-  agreed.csv             the rows both readers agree on, as the primary reader (pass 1) wrote them (so the free text is its wording)
+  agreed.csv             ALL the rows of every paper that is not routed to adjudication, as the primary reader (pass 1) wrote them (so the
+                         free text is its wording). A paper with any line in disagreements.csv, whatever sent it there, has no row here
   rule_unrunnable.csv    the papers the rule cannot run on in either pass, with the errors and the coded eligibility and reason
   disagreements.csv      key, paper, pesticide_as_named, outcome_group, row_type, field, pass1, pass2: one line per differing field,
                          or field `row` (present / absent) where only one reader wrote the row, or `rule_verdict` / `rule:<part>` for the rule check: the input of docs/prompts/adjudicate.md
@@ -426,7 +427,7 @@ def unrunnable_papers(pass1, pass2):
 
 
 def reconcile_passes(pass1, pass2):
-    """(agreed, disagreements) for two collected frames: `agreed` the primary reader's rows that both agree on (EXTRACT_COLUMNS,
+    """(agreed, disagreements) for two collected frames: `agreed` every row, as the primary reader wrote it, of each paper with no disagreement line at all (EXTRACT_COLUMNS,
     in the order the reader wrote them), `disagreements` the long frame of DISAGREEMENT_COLUMNS."""
     untreated = [c for c in EXTRACT_COLUMNS if c not in NOT_COMPARED and c not in PAPER_FIELDS and c not in ASSOCIATION_FIELDS]
     if untreated:                                    # a raise, not an assert: this is the guard that every column was decided
@@ -452,8 +453,12 @@ def reconcile_passes(pass1, pass2):
                     lines.append({**base, "field": name, "pass1": first[name], "pass2": second[name]})
     by_rule = rule_disagreements(pass1, pass2)          # a paper whose rule verdicts differ is not agreed, whatever its coded fields say
     lines += by_rule
-    agreed_keys -= {("paper", line["paper"], "", "") for line in by_rule}
-    keep = [i for i, r in enumerate(pass1.to_dict("records")) if (r["row_type"],) + _tuple(r) in agreed_keys]
+    # The invariant, kept here with the producer: a paper with ANY line in the disagreements (a coded field, a missing row, a rule
+    # verdict, an unrunnable rule) is going to adjudication, which rewrites ALL its rows, so it contributes no row at all to the
+    # agreed set until it is adjudicated. agreed.csv therefore means "settled" by construction.
+    routed = {line["paper"] for line in lines}
+    keep = [i for i, r in enumerate(pass1.to_dict("records"))
+            if r["paper"] not in routed and (r["row_type"],) + _tuple(r) in agreed_keys]
     return pass1.iloc[keep].reset_index(drop=True), pd.DataFrame(lines, columns=DISAGREEMENT_COLUMNS)
 
 
