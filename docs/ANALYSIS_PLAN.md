@@ -275,6 +275,16 @@ with "results seen: yes", because the study that carried the name has been read.
 - **Chemical classes** (`data/class_taxonomy.csv`, mapped onto study 24's pesticide classes): organochlorine,
   organophosphate, carbamate, dithiocarbamate, pyrethroid, neonicotinoid, azole (triazole and other azoles), phenoxy
   herbicide, bipyridyl, triazine, other.
+- **Molecules India never registered.** The Indian literature names molecules that are on neither CIB&RC list, and a
+  study of them must be recorded at molecule level, not pushed to class level (which would move it out of the molecule
+  counts). `data/class_taxonomy.csv` therefore carries six literature molecules flagged `not_in_register`:
+  hexachlorobenzene, methoxychlor, mirex, chlordecone (organochlorines), rotenone (class `other`) and diquat
+  (bipyridyl). Their status is `not_on_register` and their Fig. 3 group is `refused_or_never_registered`. The list is
+  closed: a test names the six, and a seventh is added only by editing that test in the same commit as a dated entry in
+  `docs/DEVIATIONS.md`. The six were chosen before any search, from knowledge of the Indian organochlorine body-burden and
+  Parkinson's disease literature (the banned list was swept as well: every name on it already resolves), and were added
+  on 17 December 2026 (see "Changed before registration").
+  Every other active in the file is a key of study 24's register universe.
 
 ### Counting rules (`pem.linkage`)
 
@@ -429,7 +439,7 @@ something that must not be misread. They are stated here so that they are not di
   other molecule is reported with its published IARC, US EPA, CLP and WHO classifications and
   `basis = "not tiered by study 25"`; this study assigns no tier. A flag reads `"not matched"` when a source could not be
   searched for that molecule, which is distinct from `""`, meaning searched and not classified. CAS numbers for hazard
-  matching are in `data/molecule_ids.csv` (72 molecules, fixed before the search; none is one of study 25's 226). A
+  matching are in `data/molecule_ids.csv` (72 molecules of the register universe plus the six literature molecules not on the register, fixed before the search; none is one of study 25's 226). A
   molecule the search finds that is not in that file carries `"not matched"` until its CAS number is added, and each
   addition is a dated, logged data entry.
 - **Four routing codes that are not inclusions.** `outcome_unclassified` (an outcome the rules cannot place, or none
@@ -552,7 +562,8 @@ something that must not be misread. They are stated here so that they are not di
   pyrethroids, each with a CAS number found in an archived source. They were chosen from the register and the class
   taxonomy and from knowledge of the Indian literature, not from any molecule-level literature count (none was run); the class
   counts above had been seen. Hazard flags were read from the archived IARC, US EPA, ECHA and WHO documents for these 72
-  molecules.
+  molecules and, on 17 December 2026, for the six literature molecules that India never registered (hexachlorobenzene,
+  methoxychlor, mirex, chlordecone, rotenone, diquat), which are also in the file.
 - **The author's Parkinson's disease project.** The author has a separate project on Parkinson's disease evidence. In its
   ranked list of candidate interventions (`candidate_interventions_ranked.csv`, in `PD_AI_Evidence_to_Discovery_Project`),
   "Pesticide exposure reduction" is the top row, at 83 of 100, and the project's manuscript abstract says the

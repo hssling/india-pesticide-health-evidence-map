@@ -157,3 +157,120 @@ fungicide,unspecified,,,
 fungicides,unspecified,,,
 rodenticide,unspecified,,,
 rodenticides,unspecified,,,
+"1,2-dichloropropane",molecule,"1,2-dichloropropane",,register key as printed
+"1,3-dichloropropene",molecule,"1,3-dichloropropene",,register key as printed
+1-naphthylacetic acid,molecule,1-naphthylacetic acid,,register key as printed
+"2,4-d",molecule,"2,4-d",,register key as printed
+"2,4-d-dimethylammonium",molecule,"2,4-d",,register key as printed; a salt or ester resolves to its parent key
+"2,4-d-ethyl",molecule,"2,4-d",,register key as printed; a salt or ester resolves to its parent key
+"2,4-d-sodium",molecule,"2,4-d",,register key as printed; a salt or ester resolves to its parent key
+2-methoxyethylmercury chloride,molecule,2-methoxyethylmercury chloride,,register key as printed
+acifluorfen-sodium,molecule,acifluorfen-sodium,,register key as printed
+alpha-cypermethrin,molecule,alpha-cypermethrin,,register key as printed
+ammonium sulfamate,molecule,ammonium sulfamate,,register key as printed
+azinphos-ethyl,molecule,azinphos-ethyl,,register key as printed
+azinphos-methyl,molecule,azinphos-methyl,,register key as printed
+bioallethrin,molecule,bioallethrin,,register key as printed
+camphechlor,molecule,camphechlor,,register key as printed
+chinomethionat,molecule,chinomethionat,,register key as printed
+chlorfenvinphos,molecule,chlorfenvinphos,,register key as printed
+chlorimuron-ethyl,molecule,chlorimuron-ethyl,,register key as printed
+chlorpyrifos-methyl,molecule,chlorpyrifos-methyl,,register key as printed
+copper sulfate,molecule,copper sulfate,,register key as printed
+copper sulfate tribasic,molecule,copper sulfate tribasic,,register key as printed
+cyanamide,molecule,cyanamide,,register key as printed
+dichlormate,molecule,dichlormate,,register key as printed
+diflovidazin,molecule,diflovidazin,,register key as printed
+disulfoton,molecule,disulfoton,,register key as printed
+ethylmercury chloride,molecule,ethylmercury chloride,,register key as printed
+etofenprox,molecule,etofenprox,,register key as printed
+fosetyl-aluminium,molecule,fosetyl-aluminium,,register key as printed
+glufosinate-ammonium,molecule,glufosinate-ammonium,,register key as printed
+glyphosate-ammonium,molecule,glyphosate,,register key as printed; a salt or ester resolves to its parent key
+glyphosate-isopropylammonium,molecule,glyphosate,,register key as printed; a salt or ester resolves to its parent key
+glyphosate-potassium,molecule,glyphosate,,register key as printed; a salt or ester resolves to its parent key
+haloxyfop-p-methyl,molecule,haloxyfop-p-methyl,,register key as printed
+iodosulfuron-methyl-sodium,molecule,iodosulfuron-methyl-sodium,,register key as printed
+iprobenfos,molecule,iprobenfos,,register key as printed
+leptophos,molecule,leptophos,,register key as printed
+lime sulfur,molecule,lime sulfur,,register key as printed
+magnesium phosphide,molecule,magnesium phosphide,,register key as printed
+maneb,molecule,maneb,,register key as printed
+mcpa,molecule,mcpa,,register key as printed
+mesosulfuron-methyl,molecule,mesosulfuron-methyl,,register key as printed
+methamidophos,molecule,methamidophos,,register key as printed
+mevinphos,molecule,mevinphos,,register key as printed
+nabam,molecule,nabam,,register key as printed
+nicotine,molecule,nicotine,,register key as printed
+paradichlorobenzene,molecule,paradichlorobenzene,,register key as printed
+paraquat,molecule,paraquat,,register key as printed
+paraquat dimetilsulfate,molecule,paraquat,,register key as printed; a salt or ester resolves to its parent key
+parathion,molecule,parathion,,register key as printed
+parathion-methyl,molecule,parathion-methyl,,register key as printed
+phenylmercury acetate,molecule,phenylmercury acetate,,register key as printed
+piperonyl butoxide,molecule,piperonyl butoxide,,register key as printed
+polyoxorim-zinc,molecule,polyoxorim-zinc,,register key as printed
+prohexadione-calcium,molecule,prohexadione-calcium,,register key as printed
+pyrethrins,molecule,pyrethrins,,register key as printed
+pyrithiobac-sodium,molecule,pyrithiobac-sodium,,register key as printed
+quintozene,molecule,quintozene,,register key as printed
+sodium methanearsonate,molecule,sodium methanearsonate,,register key as printed
+sodium p-nitrophenolate,molecule,sodium p-nitrophenolate,,register key as printed
+tca,molecule,tca,,register key as printed
+thiobencarb,molecule,thiobencarb,,register key as printed
+tri-allate,molecule,tri-allate,,register key as printed
+trifloxysulfuron-sodium,molecule,trifloxysulfuron-sodium,,register key as printed
+Gramoxone,molecule,paraquat,,trade name of a paraquat formulation
+"2,4 D",molecule,"2,4-d",,
+"2,4-dichlorophenoxyacetic acid",molecule,"2,4-d",,
+"2,4-D acid",molecule,"2,4-d",,
+"2,4-dichlorophenoxy acetic acid",molecule,"2,4-d",,
+"2,4-D amine",molecule,"2,4-d",,"unspecified amine salt of 2,4-D"
+Endosulphan,molecule,endosulfan,,spelling used across the Indian literature
+Endosulphan sulphate,molecule,endosulfan,,metabolite of endosulfan
+alpha-endosulphan,molecule,endosulfan,,endosulfan isomer or total
+beta-endosulphan,molecule,endosulfan,,endosulfan isomer or total
+beta endosulphan,molecule,endosulfan,,endosulfan isomer or total
+alpha endosulphan,molecule,endosulfan,,endosulfan isomer or total
+Total endosulphan,molecule,endosulfan,,endosulfan isomer or total
+Thiodan,molecule,endosulfan,,trade name of an endosulfan formulation
+DDVP,molecule,dichlorvos,,common abbreviation
+Nuvan,molecule,dichlorvos,,trade name of a dichlorvos formulation
+Toxaphene,molecule,camphechlor,,the common name of camphechlor
+Hexachlorocyclohexane,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+alpha-hexachlorocyclohexane,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+beta-hexachlorocyclohexane,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+delta-hexachlorocyclohexane,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+gamma-hexachlorocyclohexane,molecule,lindane,,gamma-HCH is lindane (its own molecule)
+Gamma BHC,molecule,lindane,,gamma-HCH is lindane (its own molecule)
+Chlorpyrifos methyl,molecule,chlorpyrifos-methyl,,
+Chlorpyriphos-methyl,molecule,chlorpyrifos-methyl,,spelling used across the Indian literature
+Chlorpyriphos methyl,molecule,chlorpyrifos-methyl,,spelling used across the Indian literature
+Chlorobenzilate,molecule,chlorbenzilate,,spelling
+Kelthane,molecule,dicofol,,trade name of dicofol
+Quinalfos,molecule,quinalphos,,spelling
+Methylparathion,molecule,parathion-methyl,,
+Methyl parathion,molecule,parathion-methyl,,
+Parathion methyl,molecule,parathion-methyl,,
+Aluminum phosphide,molecule,aluminium phosphide,,spelling
+Esfenvalerate,molecule,fenvalerate,,S-isomer of fenvalerate
+Roundup,molecule,glyphosate,,trade name of glyphosate formulations
+Rogor,molecule,dimethoate,,trade name of a dimethoate formulation
+Furadan,molecule,carbofuran,,trade name of a carbofuran formulation
+Temik,molecule,aldicarb,,trade name of an aldicarb formulation
+Lorsban,molecule,chlorpyrifos,,trade name of a chlorpyrifos formulation
+Dursban,molecule,chlorpyrifos,,trade name of a chlorpyrifos formulation
+Sevin,molecule,carbaryl,,trade name of a carbaryl formulation
+Decis,molecule,deltamethrin,,trade name of a deltamethrin formulation
+Confidor,molecule,imidacloprid,,trade name of an imidacloprid formulation
+Dithane M-45,molecule,mancozeb,,trade name of a mancozeb formulation
+Dithane M45,molecule,mancozeb,,trade name of a mancozeb formulation
+Aatrex,molecule,atrazine,,trade name of an atrazine formulation
+Hexachlorobenzene,molecule,hexachlorobenzene,,not on India's register; recorded at molecule level
+HCB,molecule,hexachlorobenzene,,not on India's register; recorded at molecule level
+Methoxychlor,molecule,methoxychlor,,not on India's register; recorded at molecule level
+Mirex,molecule,mirex,,not on India's register; recorded at molecule level
+Chlordecone,molecule,chlordecone,,not on India's register; recorded at molecule level
+Kepone,molecule,chlordecone,,not on India's register; recorded at molecule level
+Rotenone,molecule,rotenone,,not on India's register; recorded at molecule level
+Diquat,molecule,diquat,,not on India's register; recorded at molecule level

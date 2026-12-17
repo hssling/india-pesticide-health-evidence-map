@@ -79,13 +79,23 @@ def test_fig3_groups():
     assert fig3_group("", "class") == "class_only"
 
 
+# D-3 (final review I-3, dated 17 Dec 2026): molecules the Indian literature names that India never registered. They are
+# classified and may be recorded at molecule level (status "not_on_register", Fig. 3 group refused_or_never_registered).
+# The list is closed: adding a name means editing this literal, in the same commit as the deviation that records it.
+EXTRA_REGISTER = frozenset({"hexachlorobenzene", "methoxychlor", "mirex", "chlordecone", "rotenone", "diquat"})
+
+
 def test_every_taxonomy_active_is_known():
     syn = pd.read_csv(DATA / "pinned/pesticide_synonyms.csv").dropna(subset=["iso_name"])
     haz = pd.read_csv(DATA / "pinned/pesticide_hazard.csv")
     known = set(syn["iso_name"].str.lower()) | set(syn["parent_for_mrl"].str.lower()) | set(haz["pesticide_key"])
     tax = pd.read_csv(DATA / "class_taxonomy.csv", keep_default_na=False)
     assert tax["active"].is_unique and set(tax["cls"]) <= CLASSES
-    assert set(tax["active"]) == known  # every known active is classified and nothing else is
+    flagged = set(tax.loc[tax["register_flag"].eq("not_in_register"), "active"])
+    assert set(tax["register_flag"]) <= {"", "not_in_register"}
+    assert set(tax["active"]) - flagged == known  # every register-universe active is classified and nothing else is,
+    assert flagged == EXTRA_REGISTER              # apart from the closed, enumerated literature-only list below
+    assert not flagged & known                    # and an extra is never a register-universe active in disguise
 
 
 def test_alias_file_is_consistent():
@@ -151,3 +161,69 @@ def test_only_ddt_and_fenitrothion_are_banned_for_agriculture_among_restricted_a
 def test_class_of_unknown_active_raises():
     with pytest.raises(KeyError):
         class_of("not-a-pesticide")
+
+
+def test_a_literature_molecule_india_never_registered_can_be_recorded_at_molecule_level():
+    from pem.linkage import status_shares, studies_to_register
+    for printed, active, cls in [("Hexachlorobenzene", "hexachlorobenzene", "organochlorine"), ("HCB", "hexachlorobenzene", "organochlorine"),
+                                 ("Methoxychlor", "methoxychlor", "organochlorine"), ("Mirex", "mirex", "organochlorine"),
+                                 ("Chlordecone", "chlordecone", "organochlorine"), ("Kepone", "chlordecone", "organochlorine"),
+                                 ("Rotenone", "rotenone", "other"), ("Diquat", "diquat", "bipyridyl")]:
+        r = resolve(printed)
+        assert (r.level, r.active, r.cls) == ("molecule", active, cls), printed
+        status, _ = status_today(active)
+        assert status == "not_on_register" and fig3_group(status, "molecule", active=active) == "refused_or_never_registered"
+    records = pd.DataFrame([dict(study_id="S1", layer="main", design_group="cohort", level="molecule",
+                                 active="hexachlorobenzene", cls="organochlorine", outcome_group="breast_cancer",
+                                 direction="positive", rob_tier="2")])
+    shares = status_shares(records).set_index("fig3_group")["n_studies"]
+    assert shares["refused_or_never_registered"] == 1
+    census = pd.DataFrame(columns=["pesticide_key", "crop_key", "category", "stratum"])
+    table = studies_to_register(records, census)
+    assert list(table["active"]) == ["hexachlorobenzene"] and table.loc[0, "status"] == "not_on_register"
+
+
+def test_the_extra_register_list_is_closed_and_each_extra_has_a_cas_number():
+    ids = set(pd.read_csv(DATA / "molecule_ids.csv", dtype=str)["active"])
+    assert EXTRA_REGISTER <= ids  # hazard flags are read for them like any other ungraded molecule
+
+
+# D-2 (final review I-2): foreseeable printed names must resolve; an unresolved name forces a post-freeze amendment.
+@pytest.mark.parametrize("printed,active", [
+    ("Paraquat", "paraquat"), ("PARAQUAT", "paraquat"), ("Gramoxone", "paraquat"),
+    ("Endosulphan", "endosulfan"), ("Endosulphan sulphate", "endosulfan"), ("alpha-endosulphan", "endosulfan"),
+    ("2,4-D", "2,4-d"), ("2,4 D", "2,4-d"), ("2,4-dichlorophenoxyacetic acid", "2,4-d"), ("2,4-D acid", "2,4-d"),
+    ("Toxaphene", "camphechlor"), ("DDVP", "dichlorvos"), ("Nuvan", "dichlorvos"),
+    ("Hexachlorocyclohexane", "hch"), ("gamma-hexachlorocyclohexane", "lindane"), ("Gamma BHC", "lindane"),
+    ("Chlorpyrifos methyl", "chlorpyrifos-methyl"), ("Chlorpyriphos-methyl", "chlorpyrifos-methyl"),
+    ("Chlorobenzilate", "chlorbenzilate"), ("Quinalfos", "quinalphos"), ("Methylparathion", "parathion-methyl"),
+    ("Parathion methyl", "parathion-methyl"), ("Aluminum phosphide", "aluminium phosphide"),
+    ("Maneb", "maneb"), ("MCPA", "mcpa"), ("Methamidophos", "methamidophos"), ("Nicotine", "nicotine"),
+    ("Esfenvalerate", "fenvalerate"), ("alpha-cypermethrin", "alpha-cypermethrin"), ("Roundup", "glyphosate"),
+    ("Thiodan", "endosulfan"), ("Rogor", "dimethoate"), ("Furadan", "carbofuran"), ("Temik", "aldicarb"),
+    ("Lorsban", "chlorpyrifos"), ("Dursban", "chlorpyrifos"), ("Sevin", "carbaryl"), ("Decis", "deltamethrin"),
+    ("Confidor", "imidacloprid"), ("Dithane M-45", "mancozeb"), ("Aatrex", "atrazine"), ("Kelthane", "dicofol")])
+def test_names_the_indian_literature_prints_resolve(printed, active):
+    r = resolve(printed)
+    assert (r.level, r.active) == ("molecule", active), printed
+
+
+BIOLOGICALS = {"cymbopogon", "helicoverpa armigera nucleopolyhedrovirus", "spodoptera litura nucleopolyhedrovirus",
+               "lecanicillium lecanii"}  # living agents and a botanical: no paper names them as an exposure molecule
+
+
+def test_every_taxonomy_active_resolves_from_its_own_name():
+    """A register-universe key that does not resolve would raise in Phase 2 and force an amendment after the freeze."""
+    tax = list(csv.DictReader(open(DATA / "class_taxonomy.csv", encoding="utf-8")))
+    syn = pd.read_csv(DATA / "pinned/pesticide_synonyms.csv").dropna(subset=["iso_name"])
+    parent = dict(zip(syn["iso_name"].str.lower(), syn["parent_for_mrl"].str.lower()))
+    unresolved = []
+    for r in tax:
+        a = r["active"]
+        if a in BIOLOGICALS:
+            continue
+        got = resolve(a)
+        # a salt or ester resolves to its parent key (the census keys on the parent), any other active to itself
+        if got.level != "molecule" or got.active != parent.get(a, a):
+            unresolved.append((a, got.level, got.active))
+    assert not unresolved, unresolved

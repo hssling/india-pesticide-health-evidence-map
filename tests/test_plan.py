@@ -189,7 +189,7 @@ def test_the_placeholder_for_review_entries_is_gone_and_the_section_is_filled():
 def test_72_molecules_is_what_the_file_holds_and_none_is_graded_by_study_25():
     ids = pd.read_csv(ROOT / "data/molecule_ids.csv", dtype=str)
     graded = set(pd.read_csv(ROOT / "data/pinned/pesticide_hazard.csv", dtype=str)["pesticide_key"])
-    assert len(ids) == 72 and "72 molecules" in " ".join(PLAN.split())
+    assert len(ids) == 72 + 6 and "72 molecules" in " ".join(PLAN.split())  # 72 register molecules + 6 never registered
     assert not set(ids["active"]) & graded and "none is one of study 25's 226" in " ".join(PLAN.split())
 
 
@@ -385,3 +385,10 @@ def test_round_three_rules_are_in_the_plan_and_the_prompts_and_agree_with_the_co
     assert "at least 20 sampled records" in protocol and "overall rate" in protocol and "the three reviews" in protocol
     for name in ("prompts/extract.md", "EXTRACTION_FORM.md"):
         assert "pem.names.resolve" in (docs / name).read_text(encoding="utf-8")
+
+
+def test_the_plan_names_the_closed_list_of_molecules_india_never_registered():
+    flat = " ".join(PLAN.split())
+    for name in ("hexachlorobenzene", "methoxychlor", "mirex", "chlordecone", "rotenone", "diquat"):
+        assert name in flat, name
+    assert "`not_in_register`" in flat and "The list is closed" in flat
