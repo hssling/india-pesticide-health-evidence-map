@@ -2,7 +2,7 @@ import pandas as pd
 
 import pytest
 
-from pem.review import audit_sample, reconcile, ta_keep, ta_route
+from pem.review import reconcile, ta_keep, ta_route
 
 
 def test_reconcile_separates_agreement_from_disagreement_and_keeps_one_sided_rows():
@@ -14,15 +14,21 @@ def test_reconcile_separates_agreement_from_disagreement_and_keeps_one_sided_row
     assert differ.set_index("key").loc["c", "include_2"] == ""
 
 
-def test_keep_if_either_pass_keeps_and_audit_sample_is_stable():
+def test_keep_if_either_pass_keeps():
     assert ta_keep("Include ", "exclude", "", "review") and not ta_keep("exclude", "exclude", "review", "review")
     with pytest.raises(TypeError):                     # the reasons are required: no call can drop a poisoning record silently
         ta_keep("exclude", "exclude")
     with pytest.raises(TypeError):
         ta_route("exclude", "exclude")
-    keys = [f"k{i:03d}" for i in range(200)]
-    sample = audit_sample(keys)
-    assert len(sample) == 50 and sample == audit_sample(list(reversed(keys)))
+
+
+# D-12 (deferred 6): the study 31 audit sample (seed 20261215, a tenth with a minimum of 50) contradicted the frozen
+# author-check rule (seed 27, 60 + 20, `pem.check.draw_sample`); there must be one sampling rule in the repository.
+def test_the_study_31_audit_sample_is_gone_so_there_is_one_sampling_rule():
+    import pem.review
+    assert not hasattr(pem.review, "audit_sample") and not hasattr(pem.review, "SEED")
+    from pem.check import draw_sample
+    assert callable(draw_sample)
 
 
 @pytest.mark.parametrize("p1,p2,r1,r2,route", [

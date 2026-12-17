@@ -100,3 +100,13 @@ def test_the_prompts_that_freeze_with_the_plan_carry_the_rules_the_plan_relies_o
 def test_retracted_is_not_a_code_a_reader_writes():
     extract = " ".join(_text(PROMPTS / "extract.md").split())
     assert "retracted" not in extract and "retracted" in _text(DOCS / "SCREENING_PROTOCOL.md")
+
+
+# D-6 (final review I-6): the protocol must name the source the code uses; Unpaywall appears nowhere in the code.
+def test_full_text_sources_named_in_the_protocol_and_the_plan_are_the_ones_the_code_calls():
+    from pem import fulltext
+    for name in ("SCREENING_PROTOCOL.md", "ANALYSIS_PLAN.md"):
+        flat = " ".join((Path(__file__).resolve().parents[1] / "docs" / name).read_text(encoding="utf-8").split())
+        assert "Unpaywall" not in flat, name
+        assert "Europe PMC, PubMed Central and OpenAlex" in flat, name
+    assert "openalex" in fulltext.OPENALEX and not hasattr(fulltext, "UNPAYWALL")

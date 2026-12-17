@@ -23,7 +23,7 @@ Fixed before any search. Rules in code: `src/pem/evidence.py`; queries `data/sea
    and the abstract, if either pass gave a poisoning reason (both say poisoning, or one says poisoning and the other a
    different reason); it is never dropped silently (`pem.review.ta_route`). If the adjudicator keeps it, it goes to full
    text as an ordinary include, and the full-text poisoning rule applies there independently.
-4. **Full text.** Open full text is sought through Europe PMC, PubMed Central and Unpaywall. There is no author
+4. **Full text.** Open full text is sought through Europe PMC, PubMed Central and OpenAlex (which lists an open-access PDF; a copy it does not mark open access is not used). There is no author
    retrieval of paywalled papers. A record with no open full text is read from its abstract only: it is extracted from
    the abstract, kept in the counts, rated "risk of bias not assessable" (`not_assessable`), and shown as its own box in
    the PRISMA flow. A record whose text is not the paper at all (a title page) is listed as "full text not obtained",

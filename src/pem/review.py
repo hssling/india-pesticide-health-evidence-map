@@ -1,11 +1,8 @@
-"""Two-pass review helpers (ported from study 31 v1.0.2): keep rule, audit sample and reconciliation."""
-import math
-import random
+"""Two-pass review helpers (ported from study 31 v1.0.2): the title-and-abstract keep rule and reconciliation. The
+author check is drawn by `pem.check.draw_sample`; this module has no sampling rule."""
 import re
 
 import pandas as pd
-
-SEED = 20261215
 
 
 def _poisoning_reason(reason) -> bool:
@@ -31,13 +28,6 @@ def ta_keep(pass1, pass2, reason1, reason2):
     """Title and abstract: kept for full text if either pass keeps it, or for adjudication under `ta_route`. The reasons
     are required: a call without them would drop a poisoning-worded record silently."""
     return ta_route(pass1, pass2, reason1, reason2) != "exclude"
-
-
-def audit_sample(keys, share=0.10, minimum=50):
-    """The decisions the author checks: a seeded random tenth, at least 50, whatever order the keys arrive in."""
-    keys = sorted(keys)
-    size = min(len(keys), max(minimum, math.ceil(share * len(keys))))
-    return sorted(random.Random(SEED).sample(keys, size))
 
 
 def reconcile(pass1, pass2, keys, fields):

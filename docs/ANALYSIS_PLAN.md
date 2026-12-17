@@ -185,7 +185,7 @@ freeze is logged in `docs/DEVIATIONS.md` before it is used.
   the title-and-abstract decision and for full-text eligibility, and percent agreement for each extracted field.
 - **Title and abstract.** Two independent passes that do not see each other's decisions. A record goes to full text if
   either pass keeps it (`pem.review.ta_keep`).
-- **Full text.** Open full text is sought through Europe PMC, PubMed Central and Unpaywall. There is no author
+- **Full text.** Open full text is sought through Europe PMC, PubMed Central and OpenAlex (which lists an open-access PDF; a copy it does not mark open access is not used). There is no author
   retrieval of paywalled papers. A record without open full text is extracted from its abstract, kept in the counts,
   rated `not_assessable` for risk of bias, and shown as its own box in the PRISMA flow. A record whose text is not the
   paper (a title page) is listed as "full text not obtained" (`not_obtained_text`), never judged from its title.

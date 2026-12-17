@@ -392,3 +392,16 @@ def test_the_plan_names_the_closed_list_of_molecules_india_never_registered():
     for name in ("hexachlorobenzene", "methoxychlor", "mirex", "chlordecone", "rotenone", "diquat"):
         assert name in flat, name
     assert "`not_in_register`" in flat and "The list is closed" in flat
+
+
+# D-11 (final review, out-of-surface finding): a concept DOI resolves to the latest version and so pins nothing.
+def test_every_pinned_study_is_cited_by_its_version_doi_never_by_the_concept_doi():
+    flat = " ".join(PLAN.split())
+    meta = json.loads((ROOT / "zenodo_meta_v0.1.0.json").read_text(encoding="utf-8"))
+    related = {r["identifier"] for r in meta["related_identifiers"]}
+    for version_doi in ("10.5281/zenodo.25091533", "10.5281/zenodo.25086158", "10.5281/zenodo.25126447"):
+        assert version_doi in flat and version_doi in related, version_doi
+    # study 30's concept DOI may be named, but only as the concept, and never as the DOI a pin is given by
+    assert "doi 10.5281/zenodo.25123228" not in flat
+    assert "10.5281/zenodo.25123228" not in related
+    assert re.search(r"v1\.0\.0, doi 10\.5281/zenodo\.25126447 \(concept 10\.5281/zenodo\.25123228\)", flat)
