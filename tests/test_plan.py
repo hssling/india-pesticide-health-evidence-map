@@ -329,7 +329,7 @@ def test_the_feasibility_pesticide_block_is_printed_and_the_counts_are_said_not_
     for phrase in ("later widened with `fungicid*[tiab]` and then `carbamate*[tiab]`", "did not come from an identical string",
                    "The India block and the cancer-or-neurological outcome block were not retained",
                    "are **not reproducible**", "nothing in the analysis depends on them",
-                   "The reproducible figure is the registered string's count"):
+                   "The reproducible figure is a count of the registered string", "has **not been counted**"):
         assert phrase in flat, phrase
     assert "not reconstruct" not in flat.lower()
 

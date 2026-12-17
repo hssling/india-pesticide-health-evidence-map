@@ -506,9 +506,12 @@ something that must not be misread. They are stated here so that they are not di
   counts and the 229 did not come from an identical string. **The India block and the cancer-or-neurological outcome
   block were not retained**, so the feasibility counts are **not reproducible**, and nothing in the analysis depends on
   them. The feasibility query is **not** the registered `main_pubmed` string, which returns more records. The reproducible figure
-  is the registered string's count: run as a count only, on 17 December 2026, it returns **1,178** records in PubMed. A
-  count is not a retrieval of records, and it is given here so that the difference between the two strings is stated
-  and not left to be inferred.
+  is a count of the registered string: run as a count only, on 17 December 2026, the earlier form of the string returned
+  **1,178** records in PubMed. The string was then widened (the final review added wildcard stems for plural forms
+  and the terms sarcoma, glioma, glioblastoma, melanoma and neuroblastoma, and the spellings endosulphan and
+  chlorpyriphos), and the widened string, the one printed in the appendix, has **not been counted**; it returns more
+  records than 1,178. A count is not a retrieval of records, and it is given here so that the difference between the
+  strings is stated and not left to be inferred.
 - **Reviews found, and what was read.** One `esummary` call listed the most recent review-type records with their uid,
   year, journal and title. **Titles were read for roughly 10 to 20 records.** Further `esearch` and `esummary` calls on
   review-type records, made before registration, read more titles and one abstract. That is how three reviews were
@@ -600,7 +603,7 @@ or a rule:
 Changes made after the second review (17 December 2026):
 - The feasibility disclosure prints the pesticide block that was kept, says it was later widened, and says plainly that the
   India and outcome blocks were not retained, that the feasibility counts are not reproducible, and that nothing depends
-  on them. Only the registered string's count (1,178) is reproducible.
+  on them. Only a count of the earlier form of the registered string (1,178) is reproducible; the widened string has not been counted.
 - The author-check frame maps all twelve fields to extraction columns (`design` is `design_group`), writes `n/a` in the
   key for fields that cannot apply (class-only and unspecified records), and gives the per-field redo a floor of 20
   applicable records, with the overall rate still applying.
