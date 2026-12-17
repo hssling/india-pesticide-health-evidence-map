@@ -4,10 +4,12 @@ Run: PYTHONPATH=src python src/05_retractions.py YYYY-MM-DD [--retry-unreachable
 which ignores PYTHONPATH and drops this folder from sys.path so that `import pem` fails). Reads data/screening/ta_kept.csv
 (the records that go on) and the pool data/search/records.csv, asks PubMed (by PMID) and Crossref (by DOI) about each, and
 APPENDS a dated block to
-  outputs/retractions.csv   key, pmid, doi, verdict, checked_on, source, retry_round   (committed: ids only)
-`verdict` is retracted, not_retracted or unreachable, and `source` says which services answered or failed (`pem.retraction`
-documents the four retraction signals and the source format). A record is `not_retracted` only if every service it can be asked
-about answered. An `unreachable` record is NOT removed from the study: a network failure is not a retraction, and a record with
+  outputs/retractions.csv   key, pmid, doi, verdict, checked_on, source, signal, retry_round   (committed: ids only)
+`verdict` is retracted, not_retracted or unreachable; `source` says which services answered or failed and `signal` names the
+retraction signal(s) that fired, so a retracted paper and a notice are told apart (`pem.retraction` documents the signals and
+the formats). A record is `not_retracted` only if every REQUIRED query answered (PubMed for a record with a PMID, Crossref for
+one with a DOI and no PMID); the extra Crossref query for a PMID record is supplementary: it can add a retraction but its
+failure does not stop a clean PubMed answer from clearing the record (DEV-5). An `unreachable` record is NOT removed from the study: a network failure is not a retraction, and a record with
 no PMID and no DOI cannot be cleared either. Run the script again on the day the tables are fixed; each run adds a block for its
 own date, and earlier blocks are never rewritten. Running it a second time on a date that already has a block does nothing, so
 one date is one block, never two; a run for a date earlier than the last block is refused, so the file stays in date order.
@@ -46,8 +48,9 @@ def kept_records(root):
 
 def _read(path):
     table = pd.read_csv(path, dtype=str, keep_default_na=False)
-    if "retry_round" not in table.columns:
-        table["retry_round"] = "0"
+    for column, default in (("signal", ""), ("retry_round", "0")):
+        if column not in table.columns:
+            table[column] = default
     return table
 
 

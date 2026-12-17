@@ -1,9 +1,12 @@
 """The full-text runner (src/06_fulltext.py) and the retraction runner (src/05_retractions.py), against fakes and a scratch repo."""
 import importlib
 import json
+import urllib.error
 
 import pandas as pd
 import pytest
+
+from test_retraction import CLEAN as retr_get  # the live-shaped fakes of the retraction tests, echoing the id asked for
 
 fulltext = importlib.import_module("06_fulltext")
 retractions = importlib.import_module("05_retractions")
@@ -49,16 +52,20 @@ def test_the_three_statuses():
 
 # ---- the runner ----------------------------------------------------------------------------------------------------
 
+def not_found(url):
+    raise urllib.error.HTTPError(url, 404, "not found", None, None)
+
+
 def epmc_only(url):
     if "europepmc" in url and "PMC11" in url:
         return JATS
-    raise TimeoutError("no copy")
+    not_found(url)  # a 404 is "no open copy", an answer; a timeout would be an outage
 
 
 def test_the_runner_writes_texts_outside_git_and_a_status_table(tmp_path):
     root = make_repo(tmp_path)
     counts = run(epmc_only, lambda u: b"", root)
-    assert counts == {"already_on_disk": 0, "fetched": 1, "abstract_only": 2, "not_obtained_text": 1}
+    assert counts == {"already_on_disk": 0, "fetched": 1, "abstract_only": 2, "not_obtained_text": 1, "retrieval_failed": 0}
     table = read_status(root)
     assert list(table.columns) == ["key", "fulltext_status", "source", "path"]
     assert list(table["key"]) == ["pmid:1", "pmid:007", "doi:10.2/b", "pmid:4"]  # ids stay text: "007" is not 7
@@ -78,10 +85,10 @@ def test_a_rerun_skips_texts_on_disk_retries_the_rest_and_reports_both(tmp_path)
         calls.append(url)
         if "europepmc" in url and "PMC44" in url:
             return JATS
-        raise TimeoutError("no copy")
+        not_found(url)
 
     counts = run(now_pmc44_works, lambda u: b"", root)
-    assert counts == {"already_on_disk": 1, "fetched": 1, "abstract_only": 1, "not_obtained_text": 1}
+    assert counts == {"already_on_disk": 1, "fetched": 1, "abstract_only": 1, "not_obtained_text": 1, "retrieval_failed": 0}
     assert not any("PMC11" in u for u in calls)  # the text already on disk was not asked for again
     table = read_status(root)
     assert list(table["fulltext_status"]) == ["full", "abstract_only", "not_obtained_text", "full"]
@@ -96,11 +103,11 @@ def test_one_records_exception_does_not_stop_the_run_or_lose_the_rest(tmp_path):
             raise RuntimeError("unexpected")
         if "PMC44" in url:
             return JATS
-        raise TimeoutError("no copy")
+        not_found(url)
 
     counts = run(get, lambda u: b"", root)
-    assert counts["fetched"] == 1 and counts["abstract_only"] == 2
-    assert list(read_status(root)["fulltext_status"]) == ["abstract_only", "abstract_only", "not_obtained_text", "full"]
+    assert counts["fetched"] == 1 and counts["retrieval_failed"] == 1 and counts["abstract_only"] == 1
+    assert list(read_status(root)["fulltext_status"]) == ["retrieval_failed", "abstract_only", "not_obtained_text", "full"]
 
 
 def test_a_stop_part_way_keeps_the_status_of_records_already_done(tmp_path):
@@ -109,7 +116,9 @@ def test_a_stop_part_way_keeps_the_status_of_records_already_done(tmp_path):
     def get(url):
         if "PMC44" in url:
             raise KeyboardInterrupt
-        return JATS if "PMC11" in url else (_ for _ in ()).throw(TimeoutError("none"))
+        if "PMC11" in url:
+            return JATS
+        not_found(url)
 
     with pytest.raises(KeyboardInterrupt):
         run(get, lambda u: b"", root)
@@ -127,7 +136,7 @@ def test_the_author_pdf_folder_is_read_before_the_network(tmp_path):
     import fitz
     root = make_repo(tmp_path, kept=("pmid:007",))
     doc = fitz.open()
-    doc.new_page().insert_text((72, 72), "Author supplied results text. " * 5)
+    doc.new_page().insert_textbox(fitz.Rect(40, 40, 550, 800), "Author supplied results text. " * 80)
     folder = root / "data_raw" / "fulltext" / "author"
     folder.mkdir(parents=True)
     (folder / "pmid_007.pdf").write_bytes(doc.tobytes())
@@ -136,15 +145,6 @@ def test_the_author_pdf_folder_is_read_before_the_network(tmp_path):
 
 
 # ---- the retraction runner ------------------------------------------------------------------------------------------
-
-CLEAN = "<PubmedArticleSet><PubmedArticle><MedlineCitation><PMID>1</PMID><Article><PublicationTypeList>" \
-        "<PublicationType>Journal Article</PublicationType></PublicationTypeList></Article></MedlineCitation></PubmedArticle></PubmedArticleSet>"
-CROSSREF_CLEAN = json.dumps({"message": {"type": "journal-article"}})
-
-
-def retr_get(url):
-    return CROSSREF_CLEAN if "crossref" in url else CLEAN
-
 
 def test_the_retraction_runner_appends_a_dated_block_and_never_overwrites(tmp_path):
     root = make_repo(tmp_path)
@@ -156,7 +156,7 @@ def test_the_retraction_runner_appends_a_dated_block_and_never_overwrites(tmp_pa
     assert (root / "outputs/retractions.csv").read_bytes().startswith(body_one)  # the first block is untouched
     assert list(table["checked_on"]) == ["2026-12-18"] * 4 + ["2026-12-31"] * 4
     assert list(table["verdict"][4:]) == ["unreachable"] * 4 and list(table["pmid"][:4]) == ["1", "007", "", "4"]
-    assert list(table.columns) == ["key", "pmid", "doi", "verdict", "checked_on", "source", "retry_round"]
+    assert list(table.columns) == ["key", "pmid", "doi", "verdict", "checked_on", "source", "signal", "retry_round"]
 
 
 def test_running_the_same_date_twice_writes_one_block_and_makes_no_calls(tmp_path):
@@ -274,3 +274,113 @@ def test_retry_without_a_block_for_that_date_is_refused(tmp_path):
     retractions.run(down, "2026-12-18", root)
     with pytest.raises(RuntimeError, match="no block"):
         retractions.run(retr_get, "2026-12-19", root, retry_unreachable=True)
+
+
+# ---- I3: an outage is not "no open copy" -----------------------------------------------------------------------------------
+
+def test_i3_a_service_outage_is_retrieval_failed_never_abstract_only(tmp_path):
+    root = make_repo(tmp_path)
+    counts = run(down, lambda u: b"", root)  # Europe PMC, PMC and OpenAlex all time out
+    assert counts == {"already_on_disk": 0, "fetched": 0, "abstract_only": 0, "not_obtained_text": 0, "retrieval_failed": 4} \
+        or counts["retrieval_failed"] == 3  # the record with no pmcid and no ids is only asked of OpenAlex
+    table = read_status(root)
+    assert "abstract_only" not in set(table["fulltext_status"]) and "not_obtained_text" not in set(table["fulltext_status"])
+    assert set(table["fulltext_status"]) == {"retrieval_failed"} and set(table["source"]) == {"fetch_failed"}
+
+
+@pytest.mark.parametrize("error", [urllib.error.HTTPError("u", 503, "busy", None, None),
+                                   urllib.error.HTTPError("u", 429, "slow down", None, None), urllib.error.URLError("dns"),
+                                   ConnectionError("reset"), OSError("socket")])
+def test_i3_every_kind_of_transport_failure_counts(tmp_path, error):
+    root = make_repo(tmp_path, kept=("pmid:4",))
+
+    def get(url):
+        raise error
+
+    assert run(get, lambda u: b"", root)["retrieval_failed"] == 1
+
+
+@pytest.mark.parametrize("code", [403, 404, 410])
+def test_i3_a_4xx_other_than_429_is_an_absence_not_a_failure(tmp_path, code):
+    root = make_repo(tmp_path, kept=("pmid:4",))
+
+    def get(url):
+        raise urllib.error.HTTPError(url, code, "status", None, None)
+
+    counts = run(get, lambda u: b"", root)
+    assert counts["retrieval_failed"] == 0 and counts["abstract_only"] == 1
+
+
+def test_i3_a_failed_source_followed_by_a_working_one_still_gives_the_text(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:1",))
+
+    def get(url):
+        if "europepmc" in url:
+            raise TimeoutError("down")
+        return JATS
+
+    assert run(get, lambda u: b"", root)["fetched"] == 1
+
+
+def test_i3_a_rerun_retries_retrieval_failed_records_and_settles_them(tmp_path):
+    root = make_repo(tmp_path)
+    run(down, lambda u: b"", root)
+    counts = run(epmc_only, lambda u: b"", root)
+    assert counts["retrieval_failed"] == 0 and counts["fetched"] == 1
+    assert list(read_status(root)["fulltext_status"]) == ["full", "abstract_only", "not_obtained_text", "abstract_only"]
+
+
+def test_i3_the_script_exits_non_zero_while_any_record_is_retrieval_failed(tmp_path, monkeypatch, capsys):
+    root = make_repo(tmp_path)
+    monkeypatch.setattr(fulltext, "ROOT", root)
+    monkeypatch.setattr(fulltext, "http_get", down)
+    monkeypatch.setattr(fulltext, "assert_pem_is_local", lambda: None)
+    monkeypatch.setattr(fulltext, "run", lambda get, get_bytes: run(get, get_bytes, root))
+    with pytest.raises(SystemExit) as stop:
+        fulltext.main([])
+    assert stop.value.code == 1 and "RETRIEVAL FAILED" in capsys.readouterr().out
+
+
+# ---- M4: a PDF that is not the paper --------------------------------------------------------------------------------------
+
+def put_author_pdf(root, key, text=None, raw=None):
+    import fitz
+    folder = root / "data_raw" / "fulltext" / "author"
+    folder.mkdir(parents=True, exist_ok=True)
+    if raw is None:
+        doc = fitz.open()
+        page = doc.new_page()
+        if text:
+            page.insert_textbox(fitz.Rect(40, 40, 550, 800), text)
+        raw = doc.tobytes()
+    (folder / f"{key}.pdf").write_bytes(raw)
+
+
+def test_m4_an_author_pdf_with_no_text_layer_is_not_obtained_text_not_abstract_only(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:007",))  # this record HOLDS an abstract
+    put_author_pdf(root, "pmid_007")  # a blank page: a scan without a text layer
+    counts = run(lambda u: pytest.fail("network used"), lambda u: b"", root)
+    row = read_status(root).iloc[0]
+    assert counts["not_obtained_text"] == 1 and counts["abstract_only"] == 0
+    assert row["fulltext_status"] == "not_obtained_text" and row["source"] == "author_pdf_no_text" and row["path"] == ""
+    assert not (root / "data_raw/fulltext/text/pmid_007.txt").exists()
+
+
+def test_m4_an_author_pdf_that_is_only_a_title_page_is_not_the_paper(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:007",))
+    put_author_pdf(root, "pmid_007", text="Title page. Journal of Things. Volume 3.")
+    assert run(lambda u: pytest.fail("network used"), lambda u: b"", root)["not_obtained_text"] == 1
+
+
+def test_m4_an_author_pdf_that_cannot_be_opened_is_not_obtained_text_and_not_a_retryable_failure(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:007",))
+    put_author_pdf(root, "pmid_007", raw=b"this is not a pdf")
+    counts = run(lambda u: pytest.fail("network used"), lambda u: b"", root)
+    assert counts["not_obtained_text"] == 1 and counts["retrieval_failed"] == 0
+    assert read_status(root).iloc[0]["source"] == "author_pdf_unreadable"
+
+
+def test_m4_a_real_author_pdf_is_still_full(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:007",))
+    put_author_pdf(root, "pmid_007", text="Author supplied results text. " * 80)
+    assert run(lambda u: pytest.fail("network used"), lambda u: b"", root)["fetched"] == 1

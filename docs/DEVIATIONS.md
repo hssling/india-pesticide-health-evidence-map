@@ -16,6 +16,7 @@ is read together with this log.
 | DEV-3 | 17 December 2026 | The PubMed biomarker search has no deposited count; its Phase 2 baseline is 1,230, counted live on 17 December 2026, and is not a registered figure. | no (count only; no record retrieved) | The Zenodo deposit records three counts (`main_pubmed` 1,810, `main_europepmc` 1,796, `biomarker_europepmc` 1,142) and none for `biomarker_pubmed`. |
 
 | DEV-4 | 17 December 2026 | Four pass-2 decisions carry the reason word `no_pesticide_exposure`, which is not one of the nine frozen codes in `pem.screen.TA_REASONS`. The frozen vocabulary is not changed and the four records are excluded, as both readers excluded them; for the PRISMA exclusion table they are counted as a tenth, separately labelled reason, 'no pesticide exposure studied'. `src/04_ta_batches.py collect` reads a normalised copy of each pass folder in which that one word is carried by the frozen code `out_of_scope_outcome` with the reader's own word kept as the note (`out_of_scope_outcome: no_pesticide_exposure`); the readers' files are not edited, and any other word outside the nine codes is still refused. | yes (the two passes were complete: 3,160 paired decisions, 97.91% agreement, kappa 0.820) | The frozen code list has no word for a record that studies no pesticide at all, which a search with a 272-name molecule arm will certainly retrieve. The second reader flagged the gap rather than forcing a wrong code; the first reader forced three into `out_of_scope_outcome` (wrong: the outcome is in scope, the exposure is absent) and one into `animal_or_in_vitro` (wrong: it is a human taxonomy note). No record's include/exclude changes, and `pem.review.ta_route` inspects reasons only for poisoning words, so routing is unaffected. |
+| DEV-5 | 17 December 2026 | The retraction check is wider than the plan's. (a) Crossref is asked for every record that has a DOI, not only for records with no PMID; for a record with a PMID that query is *supplementary* (its failure does not stop a clean PubMed answer from clearing the record, and a retraction it finds always stands), while PubMed (for a record with a PMID) and Crossref (for a record with a DOI and no PMID) are the *required* queries. (b) Two signals are added to the plan's PubMed types: the `CommentsCorrections` link types `RetractionIn` (this record has been retracted) and `RetractionOf` (this record is a notice), and PubMed's current label `Retraction Notice` beside the plan's older `Retraction of Publication`. (c) For Crossref, `updated-by` and `update-to` entries of type retraction and the work type `retraction` are read, not only the record. All three change which records are flagged only by adding detection. | no (the PubMed XML of two known public records, PMID 9500320 and PMID 20137807, neither in this study's pool, was read to see the live label strings; no kept record's retraction status was retrieved) | All three run in the direction of finding MORE retractions, never fewer: each adds a way for a record to be flagged and none removes one. A retracted paper leaves the study as `retracted`; a notice is not a study. The `signal` column of `outputs/retractions.csv` names the signal that fired, so a paper and a notice are told apart. A record is `not_retracted` only if every required query answered. |
 
 ## DEV-1 in full
 
@@ -112,3 +113,30 @@ the nine codes still stops collection, naming the file and the id. The change is
 routing looks only for poisoning words in the reason, so no decision and no route moves.
 
 `pem.screen.TA_REASONS` is frozen Phase 1 code and is NOT edited. In `ta_routes.csv` the four rows carry the carrier code `out_of_scope_outcome`, so a count of that code alone would include them; the exclusion table reports the four as their own row (found by the note `no_pesticide_exposure`) and subtracts them from `out_of_scope_outcome`, so the published count of each of the nine registered reasons stays exactly what the readers wrote.
+
+## DEV-5 in full
+
+**The retraction check reads more than the plan names, and asks Crossref more widely.** 17 December 2026. Results seen: no.
+Two known public PubMed records (PMID 9500320, a retracted paper, and PMID 20137807, a retraction notice) were fetched only to
+read the strings PubMed uses; neither is in this study's pool, and no kept record's retraction status was retrieved.
+
+The plan (Retractions) checks each record that passes title and abstract by PMID against the PubMed publication types
+"Retracted Publication" and "Retraction of Publication", and by DOI, for records with no PMID, against Crossref. Live PubMed
+serves a retracted paper as `Retracted Publication` (UI D016441) with a `CommentsCorrections` link `RefType="RetractionIn"`,
+and a retraction notice as `Retraction Notice` (UI D016440) with `RefType="RetractionOf"`. The plan's "Retraction of
+Publication" is the older label for the notice. The check therefore reads, for PubMed: the three publication types and the
+two link types; for Crossref: the work `type` `retraction`, and `updated-by` (this work was retracted) and `update-to` (this
+work is a notice) entries of type retraction. It asks Crossref for every record that has a DOI.
+
+**Required and supplementary queries.** The required queries are the plan's: PubMed for a record with a PMID, Crossref for a
+record with a DOI and no PMID. The Crossref query for a record that already has a PMID is supplementary. A record is
+`not_retracted` only if every required query answered and none said retracted; a required query that fails makes it
+`unreachable` (it stays in the study and is checked again). A supplementary query that fails is written to `source`
+(`failed:crossref(supplementary)`) and does not change the verdict, so a Crossref outage cannot make the record set look less
+known than the plan's own check leaves it; a supplementary query that finds a retraction always stands. A Crossref 404 (it
+does not hold the DOI) is an answer, recorded as `crossref(not_held)`. A reply about a different PMID or DOI is not an answer.
+
+**Direction.** All of this runs towards finding MORE retractions: the wider Crossref coverage, the two PubMed link signals, the
+`Retraction Notice` label, and the Crossref `updated-by` and `update-to` relations can each only flag a record the plan's
+wording would have passed. None can pass a record the plan would flag. The paper reports the retracted line and the notice line
+of the PRISMA flow with these signals and the `unreachable` and `not_held` residue stated beside the count.

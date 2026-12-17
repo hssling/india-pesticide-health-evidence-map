@@ -7,21 +7,32 @@ by OpenAlex) and writes
   data_raw/fulltext/text/<key>.txt   the kept sections of the text (git-ignored: third-party text; open PDFs go to
                                      data_raw/fulltext/oa_pdf/, also git-ignored)
   data/fulltext/status.csv           key, fulltext_status, source, path   (committed: no text)
-`fulltext_status` (`status_of`): full (a text was obtained), abstract_only (no text, but the abstract is held), or
-not_obtained_text (neither). Neither of the last two removes a record from the study; they are counted in the report.
-`fulltext_status` ALONE tells abstract_only from not_obtained_text: the `source` column is `not_obtained` for both (it is the
+`fulltext_status`: full (a text was obtained), abstract_only (no text, but the abstract is held), not_obtained_text (neither,
+or the file is not the paper: an author PDF with no text layer or too little text, `source` author_pdf_no_text, or one that
+cannot be opened, author_pdf_unreadable), and retrieval_failed (see below). None of them removes a record from the study.
+`fulltext_status` ALONE tells abstract_only from not_obtained_text: the `source` column is `not_obtained` for both (the
 fetcher's word for "no text"), and `path` is empty for both, so a later count of abstract-only papers must read
 `fulltext_status`, never infer the status from source or from a missing file.
 
+AN OUTAGE IS NOT "NO OPEN COPY". `pem.fulltext.fetch` (frozen) swallows HTTP, URL and timeout errors and returns "not
+obtained", so it cannot tell a service that is down from a paper that has no open copy. `fetch` takes the getter as an
+argument, so this runner injects one that watches every request: a 404 (and other 4xx except 429) is an absence, but a 5xx, a
+429, a timeout, a connection or URL error, or any other exception is a transport failure. A record that came back without a
+text AFTER such a failure is written as `retrieval_failed` (source `fetch_failed`), never as abstract_only or
+not_obtained_text; the run prints it, and the script exits with status 1 until a re-run has settled every one. Failures of the
+PDF downloads from publisher sites are not counted (a site that refuses is not retried by other means); those of the API
+lookups (Europe PMC, PMC, OpenAlex) are.
+
 RESUMABLE: a record whose text is already on disk is not fetched again; a re-run retries only the rest and reports both counts
 (a record that failed before, or whose author PDF has since been supplied, is simply tried again). status.csv is rewritten
-after every record, so a stop part-way loses nothing, and a failure on one record (any exception from the fetcher) leaves that
-record without text and the run going. The status of a record with a text on disk keeps the source it had in the earlier
-status.csv (`resumed` if the file shows none).
+after every record, so a stop part-way loses nothing, and a failure on one record leaves that record without text and the run
+going. The status of a record with a text on disk keeps the source it had in the earlier status.csv (`resumed` if the file
+shows none).
 """
 import json
 import logging
 import sys
+import urllib.error
 from pathlib import Path
 
 import pandas as pd
@@ -62,13 +73,38 @@ def load_kept(root):
              "abstract": abstracts.get(k, "")} for k in kept["key"]]
 
 
+MIN_AUTHOR_PDF_CHARS = 1000  # fetch applies the same floor to open-access PDFs; a scan or a title page falls below it
+
+
+def is_transport_failure(error):
+    """A 404 (or another 4xx except 429) is the service saying "no such document"; everything else that goes wrong while
+    asking (5xx, 429, timeouts, connection and URL errors, any other exception) is a failure to look."""
+    if isinstance(error, urllib.error.HTTPError):
+        return not (400 <= error.code < 500 and error.code != 429)
+    return True
+
+
+def watching(get, failures):
+    """`get` that appends every transport failure to `failures` and re-raises, so `fetch` behaves exactly as before."""
+    def watched(url):
+        try:
+            return get(url)
+        except Exception as error:
+            if is_transport_failure(error):
+                failures.append((url, type(error).__name__))
+            raise
+    return watched
+
+
 def run(get, get_bytes, root=ROOT):
-    """Fetch what is not yet on disk. Returns {"already_on_disk", "fetched", "abstract_only", "not_obtained_text"} where
-    `already_on_disk` records were skipped, `fetched` got a text in this run, and the last two are the records still without
-    one. `get(url)` returns text and `get_bytes(url)` bytes."""
+    """Fetch what is not yet on disk. Returns {"already_on_disk", "fetched", "abstract_only", "not_obtained_text",
+    "retrieval_failed"}: `already_on_disk` records were skipped, `fetched` got a text in this run, and the rest are the
+    records still without one (retrieval_failed: a transport failure stopped the look, so the answer is not "no open copy").
+    `get(url)` returns text and `get_bytes(url)` bytes."""
     root = Path(root)
     records = load_kept(root)
     text_dir, status_path = root / "data_raw" / "fulltext" / "text", root / "data" / "fulltext" / "status.csv"
+    author_dir = root / "data_raw" / "fulltext" / "author"
     text_dir.mkdir(parents=True, exist_ok=True)
     status_path.parent.mkdir(parents=True, exist_ok=True)
     before = {}
@@ -76,7 +112,7 @@ def run(get, get_bytes, root=ROOT):
         before = pd.read_csv(status_path, dtype=str, keep_default_na=False).set_index("key").to_dict("index")
     wanted = {r["key"] for r in records}
     rows = {k: {"key": k, **v} for k, v in before.items() if k in wanted}  # a stop part-way keeps the earlier rows
-    counts = {"already_on_disk": 0, "fetched": 0, "abstract_only": 0, "not_obtained_text": 0}
+    counts = {"already_on_disk": 0, "fetched": 0, "abstract_only": 0, "not_obtained_text": 0, "retrieval_failed": 0}
 
     def write():
         pd.DataFrame([rows[r["key"]] for r in records if r["key"] in rows], columns=COLUMNS, dtype=str).to_csv(
@@ -90,17 +126,32 @@ def run(get, get_bytes, root=ROOT):
                 counts["already_on_disk"] += 1
                 source = (before.get(record["key"]) or {}).get("source") or ""
                 rows[record["key"]] = {"key": record["key"], "fulltext_status": "full",
-                                       "source": source if source not in ("", "not_obtained") else "resumed", "path": relative}
+                                       "source": source if source not in ("", "not_obtained", "fetch_failed") else "resumed",
+                                       "path": relative}
                 write()
                 continue
+            failures = []
+            text, source, error_seen = None, "not_obtained", None
             try:
-                text, source = fetch(record, get, root / "data_raw" / "fulltext" / "author", get_bytes=get_bytes,
+                text, source = fetch(record, watching(get, failures), author_dir, get_bytes=get_bytes,
                                      oa_dir=root / "data_raw" / "fulltext" / "oa_pdf")
             except Exception as error:  # noqa: BLE001 - one record's failure must not stop the run or lose the others
-                LOG.warning("%s: fetch failed (%s: %s); left without text, retried on the next run", record["key"],
-                            type(error).__name__, error)
-                text, source = None, "not_obtained"
-            status = status_of({"text": text, "abstract": record["abstract"]})
+                error_seen = error
+                LOG.warning("%s: fetch raised (%s: %s)", record["key"], type(error).__name__, error)
+            if error_seen is not None and (author_dir / f"{_file_name(record['key'])}.pdf").exists() and not failures:
+                text, source = None, "author_pdf_unreadable"  # the author's file could not be opened: not the paper
+            elif source == "author_pdf" and len((text or "").strip()) < MIN_AUTHOR_PDF_CHARS:
+                text, source = None, "author_pdf_no_text"  # no text layer, or only a title page: not the paper
+            elif text is None and (failures or error_seen is not None):
+                LOG.warning("%s: no text after %d transport failure(s), e.g. %s; recorded as retrieval_failed", record["key"],
+                            len(failures), failures[0] if failures else repr(error_seen))
+                source = "fetch_failed"
+            if source == "fetch_failed":
+                status = "retrieval_failed"
+            elif source in ("author_pdf_no_text", "author_pdf_unreadable"):
+                status = "not_obtained_text"  # protocol: a text that is not the paper is never judged from its title
+            else:
+                status = status_of({"text": text, "abstract": record["abstract"]})
             if status == "full":
                 target.write_text(text, encoding="utf-8", newline="\n")
                 counts["fetched"] += 1
@@ -122,7 +173,11 @@ def main(argv):
     print(f"{counts['already_on_disk']:5d}  already on disk (skipped)")
     print(f"{counts['fetched']:5d}  fetched in this run")
     print(f"{counts['abstract_only']:5d}  still without text, abstract held (abstract_only)")
-    print(f"{counts['not_obtained_text']:5d}  still without text or abstract (not_obtained_text)")
+    print(f"{counts['not_obtained_text']:5d}  still without text or abstract, or the file is not the paper (not_obtained_text)")
+    if counts["retrieval_failed"]:
+        print(f"{counts['retrieval_failed']:5d}  RETRIEVAL FAILED (a service errored; NOT 'no open copy'): data/fulltext/status.csv "
+              "is not final. Run again.")
+        sys.exit(1)
 
 
 if __name__ == "__main__":
