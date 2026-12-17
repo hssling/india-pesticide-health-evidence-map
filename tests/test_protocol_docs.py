@@ -1,0 +1,85 @@
+"""The written rules and the code must say the same thing: docs are checked against evidence.py, not trusted."""
+import re
+from pathlib import Path
+
+import pytest
+
+from pem.evidence import DESIGNS, EXTRACT_COLUMNS, OUTCOME_GROUPS
+from pem.linkage import RECORD_COLUMNS
+
+DOCS = Path(__file__).resolve().parents[1] / "docs"
+PROMPTS = DOCS / "prompts"
+REASONS = ["not_india", "diaspora", "india_not_separable", "animal_or_in_vitro", "review", "acute_poisoning",
+           "poisoning_sequelae", "out_of_scope_outcome", "no_comparison", "include"]
+
+
+def _text(path):
+    return path.read_text(encoding="utf-8")
+
+
+def test_extraction_form_has_the_fields_the_plan_requires():
+    required = {"layer", "design_group", "exposure_route", "exposure_method", "effect_measure", "estimate", "ci_low",
+                "ci_high", "direction", "fulltext_status", "linked_reports", "rob_confounding", "rob_exposure",
+                "rob_outcome"}
+    assert required <= set(EXTRACT_COLUMNS)
+    assert len(EXTRACT_COLUMNS) == len(set(EXTRACT_COLUMNS))
+
+
+def test_every_linkage_record_column_is_obtainable_from_the_extraction_columns():
+    # study_id and rob_tier are computed (link_reports, ohat_tier); every other record column is extracted
+    assert set(RECORD_COLUMNS) - {"study_id", "rob_tier", "level", "active", "cls"} <= set(EXTRACT_COLUMNS)
+    assert {"active", "cls", "level"} <= set(EXTRACT_COLUMNS)
+
+
+def test_extraction_form_lists_every_column_and_every_group_and_design():
+    form = _text(DOCS / "EXTRACTION_FORM.md")
+    for name in EXTRACT_COLUMNS + list(OUTCOME_GROUPS) + list(DESIGNS):
+        assert f"`{name}`" in form, name
+
+
+def test_extract_prompt_header_is_exactly_the_extraction_columns():
+    header = [ln for ln in _text(PROMPTS / "extract.md").splitlines() if ln.startswith("paper,row_type,")]
+    assert header == [",".join(EXTRACT_COLUMNS)]
+
+
+def test_extraction_form_cites_the_ohat_rule_with_its_page():
+    form = _text(DOCS / "EXTRACTION_FORM.md")
+    assert "OHAT" in form and re.search(r"Table 6", form) and re.search(r"p\. ?39", form)
+    assert "not_assessable" in form
+
+
+def test_screening_protocol_states_the_decisions_that_bind_the_study():
+    text = _text(DOCS / "SCREENING_PROTOCOL.md").lower()
+    for phrase in ("no language restriction", "poisoning", "survivors", "hand search", "claude-sonnet-5-5",
+                   "claude-haiku-5-5", "abstract only", "backward"):
+        assert phrase in text, phrase
+    for code in REASONS:
+        assert f"`{code}`" in _text(DOCS / "SCREENING_PROTOCOL.md"), code
+    assert "not_english" not in text
+
+
+@pytest.mark.parametrize("name,models", [("ta_screen.md", ["claude-sonnet-5-5", "claude-haiku-5-5"]),
+                                         ("extract.md", ["claude-sonnet-5-5", "claude-haiku-5-5"]),
+                                         ("adjudicate.md", ["claude-sonnet-5-5"]),
+                                         ("verify.md", ["claude-sonnet-5-5"])])
+def test_prompts_pin_their_models(name, models):
+    text = _text(PROMPTS / name)
+    for model in models:
+        assert model in text, (name, model)
+    assert "gpt" not in text.lower() and "opus" not in text.lower()
+
+
+@pytest.mark.parametrize("name", ["ta_screen.md", "extract.md", "adjudicate.md", "verify.md"])
+def test_prompts_never_claim_causation_and_never_exclude_on_language(name):
+    text = _text(PROMPTS / name)
+    assert not re.search(r"\bcaus(e|es|ed|ing|al)\b", text, re.I), name
+    assert "not_english" not in text and "english[la]" not in text.lower(), name
+
+
+def test_screening_prompt_keeps_the_documented_boundary():
+    text = _text(PROMPTS / "ta_screen.md")
+    for term in ("survivors", "spraying season", "any language"):
+        assert term in text, term
+    for code in ("not_india", "diaspora", "acute_poisoning", "poisoning_sequelae", "out_of_scope_outcome", "review",
+                 "animal_or_in_vitro", "no_comparison"):
+        assert code in text, code
