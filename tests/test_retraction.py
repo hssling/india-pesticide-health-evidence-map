@@ -140,13 +140,34 @@ def test_a_pubmed_record_is_also_checked_against_crossref_and_either_can_retract
     assert row["verdict"] == "retracted" and row["source"] == "crossref"
 
 
-def test_one_service_down_does_not_hide_the_other_services_answer_and_the_source_says_which_answered():
+def test_a_record_is_not_cleared_by_one_service_when_the_other_failed_crossref_down():
     def get(url):
         if "crossref" in url:
             raise TimeoutError("down")
         return XML_CLEAN
     row = check_all([{"key": "k", "pmid": "1", "doi": "10.1/x"}], get, "2026-12-18").iloc[0]
-    assert row["verdict"] == "not_retracted" and row["source"] == "pubmed"
+    assert row["verdict"] == "unreachable"
+    assert row["source"] == "pubmed;failed:crossref"  # answered clean, one failed: told apart from "nobody answered"
+
+
+def test_a_record_is_not_cleared_by_one_service_when_the_other_failed_pubmed_down():
+    def get(url):
+        if "crossref" not in url:
+            raise TimeoutError("down")
+        return CROSSREF_CLEAN
+    row = check_all([{"key": "k", "pmid": "1", "doi": "10.1/x"}], get, "2026-12-18").iloc[0]
+    assert row["verdict"] == "unreachable" and row["source"] == "crossref;failed:pubmed"
+
+
+def test_both_services_down_is_unreachable_and_the_source_names_both_failures():
+    row = check_all([{"key": "k", "pmid": "1", "doi": "10.1/x"}], raises_timeout, "2026-12-18").iloc[0]
+    assert row["verdict"] == "unreachable" and row["source"] == "failed:pubmed;failed:crossref"
+
+
+def test_both_services_clean_is_not_retracted_and_the_source_names_both():
+    row = check_all([{"key": "k", "pmid": "1", "doi": "10.1/x"}],
+                    lambda u: CROSSREF_CLEAN if "crossref" in u else XML_CLEAN, "2026-12-18").iloc[0]
+    assert row["verdict"] == "not_retracted" and row["source"] == "pubmed;crossref"
 
 
 def test_a_retraction_found_by_one_service_stands_even_if_the_other_is_down():
@@ -154,7 +175,13 @@ def test_a_retraction_found_by_one_service_stands_even_if_the_other_is_down():
         if "crossref" in url:
             raise TimeoutError("down")
         return XML_RETRACTED
-    assert check_all([{"key": "k", "pmid": "1", "doi": "10.1/x"}], get, "2026-12-18").iloc[0]["verdict"] == "retracted"
+    row = check_all([{"key": "k", "pmid": "1", "doi": "10.1/x"}], get, "2026-12-18").iloc[0]
+    assert row["verdict"] == "retracted" and row["source"] == "pubmed;failed:crossref"
+
+
+def test_a_record_with_no_identifier_says_so_in_the_source():
+    row = check_all([{"key": "k", "pmid": "", "doi": ""}], raises_timeout, "2026-12-18").iloc[0]
+    assert row["verdict"] == "unreachable" and row["source"] == "no_identifier"
 
 
 def test_check_all_keeps_every_record_in_order_and_reads_ids_as_text():

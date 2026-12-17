@@ -7,6 +7,21 @@
   unreachable    anything else: a timeout, an error status, a refused or empty or unreadable reply, a reply that is not
                  the record. `unreachable` is NOT evidence either way, so the record STAYS IN THE STUDY and is checked again.
 
+What counts as retracted (four signals; any one is enough, which makes the check sensitive on purpose, since its failure
+mode is citing a retracted paper as evidence):
+  1. PubMed publication type "Retracted Publication" on the record itself (the ReferenceList is ignored);
+  2. PubMed publication type "Retraction of Publication" (the notice is also a retraction signal);
+  3. a PubMed `CommentsCorrections` link of type RetractionIn (the record names its own retraction);
+  4. Crossref: `type` "retraction", or an `update-to` (this work is a notice) or `updated-by` (this work was retracted)
+     entry of type retraction. Withdrawals and removals are not counted.
+
+A record is `not_retracted` only if EVERY service it can be asked about answered and none said retracted. If a service
+failed and none said retracted, the verdict is `unreachable`, even when the other service answered clean: a table that said
+"not_retracted" for a record one service was never successfully asked about would make "all records were checked" false.
+`retracted` from either service always stands. The `source` column lists the services that answered (those that said
+retracted, if any), then `failed:<service>` for each that did not, so "nobody answered" (`failed:pubmed;failed:crossref`) and
+"one answered clean, one failed" (`pubmed;failed:crossref`) can be told apart; `no_identifier` means there was nothing to ask.
+
 The rule that matters: any exception from the fetcher, and any reply that cannot be read as a record, is `unreachable`. A
 network failure must never be able to remove a paper, and a missing identifier is not evidence of absence of a retraction
 (a record with neither PMID nor DOI is `unreachable`, not `not_retracted`). The requests carry no contact detail.
@@ -63,9 +78,9 @@ def _clean(value):
 
 def check_all(records, get, today):
     """One row per record, in order: key, pmid, doi, verdict, checked_on, source. A record with a PMID is looked up in
-    PubMed and, if it has a DOI, in Crossref too; one with only a DOI, in Crossref. `retracted` from either stands; else
-    `not_retracted` if at least one answered; else `unreachable`. `source` names the services that gave the verdict (those
-    that said retracted, or else those that answered; empty when none did). Every record is kept."""
+    PubMed and, if it has a DOI, in Crossref too; one with only a DOI, in Crossref. `retracted` from either stands;
+    `not_retracted` only if every service asked answered; anything else is `unreachable` (see the module docstring for the
+    `source` format). Every record is kept."""
     rows = []
     for record in records:
         pmid, doi = _clean(record.get("pmid")), _clean(record.get("doi"))
@@ -74,9 +89,16 @@ def check_all(records, get, today):
             answers["pubmed"] = check_pmid(pmid, get)
         if doi:
             answers["crossref"] = check_doi(doi, get)
+        answered = [name for name, word in answers.items() if word != "unreachable"]
+        failed = [f"failed:{name}" for name, word in answers.items() if word == "unreachable"]
         found = [name for name, word in answers.items() if word == "retracted"]
-        clean = [name for name, word in answers.items() if word == "not_retracted"]
-        verdict = "retracted" if found else "not_retracted" if clean else "unreachable"
+        if found:
+            verdict = "retracted"
+        elif answers and not failed:
+            verdict = "not_retracted"
+        else:
+            verdict = "unreachable"
+        source = ";".join((found or answered) + failed) if answers else "no_identifier"
         rows.append({"key": record["key"], "pmid": pmid, "doi": doi, "verdict": verdict, "checked_on": today,
-                     "source": ";".join(found or clean)})
+                     "source": source})
     return pd.DataFrame(rows, columns=COLUMNS, dtype=str)

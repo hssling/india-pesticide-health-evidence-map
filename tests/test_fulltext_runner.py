@@ -156,7 +156,7 @@ def test_the_retraction_runner_appends_a_dated_block_and_never_overwrites(tmp_pa
     assert (root / "outputs/retractions.csv").read_bytes().startswith(body_one)  # the first block is untouched
     assert list(table["checked_on"]) == ["2026-12-18"] * 4 + ["2026-12-31"] * 4
     assert list(table["verdict"][4:]) == ["unreachable"] * 4 and list(table["pmid"][:4]) == ["1", "007", "", "4"]
-    assert list(table.columns) == ["key", "pmid", "doi", "verdict", "checked_on", "source"]
+    assert list(table.columns) == ["key", "pmid", "doi", "verdict", "checked_on", "source", "retry_round"]
 
 
 def test_running_the_same_date_twice_writes_one_block_and_makes_no_calls(tmp_path):
@@ -193,3 +193,84 @@ def test_an_interrupted_rerun_keeps_the_rows_of_the_earlier_run(tmp_path):
     with pytest.raises(KeyboardInterrupt):
         run(get, lambda u: b"", root)
     assert list(read_status(root)["key"]) == ["pmid:1", "pmid:007", "doi:10.2/b", "pmid:4"]
+
+
+def test_abstract_only_and_not_obtained_text_are_told_apart_by_fulltext_status_alone(tmp_path):
+    root = make_repo(tmp_path)
+    run(epmc_only, lambda u: b"", root)
+    table = read_status(root).set_index("key")
+    assert list(table["source"][["pmid:007", "doi:10.2/b"]]) == ["not_obtained", "not_obtained"]  # source cannot tell them apart
+    assert table.at["pmid:007", "fulltext_status"] == "abstract_only"  # the abstract is held
+    assert table.at["doi:10.2/b", "fulltext_status"] == "not_obtained_text"  # nothing is held
+
+
+# ---- --retry-unreachable --------------------------------------------------------------------------------------------
+
+def down(url):
+    raise TimeoutError("down")
+
+
+def test_retry_rechecks_only_unreachable_records_in_place_and_counts_the_round(tmp_path):
+    root = make_repo(tmp_path)
+    retractions.run(down, "2026-12-18", root)  # every record unreachable
+    asked = []
+
+    def now_up(url):
+        asked.append(url)
+        return retr_get(url)
+
+    out = retractions.run(now_up, "2026-12-18", root, retry_unreachable=True)
+    table = pd.read_csv(root / "outputs/retractions.csv", dtype=str, keep_default_na=False)
+    assert len(table) == 4 and list(table["checked_on"]) == ["2026-12-18"] * 4  # updated in place, not appended
+    # pmid:1 and pmid:4 have a pmid; pmid:007 too; doi:10.2/b has a doi only; all four have an identifier
+    assert list(table["verdict"]) == ["not_retracted"] * 4 and list(table["retry_round"]) == ["1"] * 4
+    assert len(out) == 4 and asked
+
+
+def test_retry_never_touches_a_resolved_record_and_makes_no_call_for_it(tmp_path):
+    root = make_repo(tmp_path)
+
+    def partly_down(url):
+        if "id=4" in url or "id=1" in url and "crossref" not in url:
+            raise TimeoutError("down")
+        return retr_get(url)
+
+    retractions.run(partly_down, "2026-12-18", root)
+    first = pd.read_csv(root / "outputs/retractions.csv", dtype=str, keep_default_na=False)
+    unresolved = set(first.loc[first["verdict"] == "unreachable", "key"])
+    assert unresolved and unresolved != set(first["key"])
+    asked = []
+    retractions.run(lambda u: asked.append(u) or retr_get(u), "2026-12-18", root, retry_unreachable=True)
+    after = pd.read_csv(root / "outputs/retractions.csv", dtype=str, keep_default_na=False)
+    for key in set(first["key"]) - unresolved:
+        assert after.set_index("key").loc[key].to_dict() == first.set_index("key").loc[key].to_dict()  # untouched, round 0
+    assert unresolved == {"pmid:1", "pmid:4"} and not any("id=007" in u or "10.2/b" in u for u in asked)
+    assert set(after.loc[after["retry_round"] == "1", "key"]) == unresolved
+
+
+def test_retry_with_nothing_unreachable_makes_no_calls_and_writes_nothing(tmp_path):
+    root = make_repo(tmp_path)
+    retractions.run(retr_get, "2026-12-18", root)
+    before = (root / "outputs/retractions.csv").read_bytes()
+    assert retractions.run(lambda u: pytest.fail("called"), "2026-12-18", root, retry_unreachable=True) is None
+    assert (root / "outputs/retractions.csv").read_bytes() == before
+
+
+def test_a_second_retry_round_is_counted_and_earlier_blocks_are_untouched(tmp_path):
+    root = make_repo(tmp_path)
+    retractions.run(retr_get, "2026-12-10", root)
+    retractions.run(down, "2026-12-18", root)
+    retractions.run(down, "2026-12-18", root, retry_unreachable=True)  # round 1: still down
+    table = pd.read_csv(root / "outputs/retractions.csv", dtype=str, keep_default_na=False)
+    assert list(table["retry_round"][4:]) == ["1"] * 4 and list(table["verdict"][4:]) == ["unreachable"] * 4
+    retractions.run(retr_get, "2026-12-18", root, retry_unreachable=True)  # round 2: up
+    table = pd.read_csv(root / "outputs/retractions.csv", dtype=str, keep_default_na=False)
+    assert list(table["retry_round"][4:]) == ["2"] * 4 and list(table["verdict"][4:]) == ["not_retracted"] * 4
+    assert list(table["retry_round"][:4]) == ["0"] * 4 and list(table["checked_on"][:4]) == ["2026-12-10"] * 4
+
+
+def test_retry_without_a_block_for_that_date_is_refused(tmp_path):
+    root = make_repo(tmp_path)
+    retractions.run(down, "2026-12-18", root)
+    with pytest.raises(RuntimeError, match="no block"):
+        retractions.run(retr_get, "2026-12-19", root, retry_unreachable=True)

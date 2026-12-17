@@ -9,6 +9,9 @@ by OpenAlex) and writes
   data/fulltext/status.csv           key, fulltext_status, source, path   (committed: no text)
 `fulltext_status` (`status_of`): full (a text was obtained), abstract_only (no text, but the abstract is held), or
 not_obtained_text (neither). Neither of the last two removes a record from the study; they are counted in the report.
+`fulltext_status` ALONE tells abstract_only from not_obtained_text: the `source` column is `not_obtained` for both (it is the
+fetcher's word for "no text"), and `path` is empty for both, so a later count of abstract-only papers must read
+`fulltext_status`, never infer the status from source or from a missing file.
 
 RESUMABLE: a record whose text is already on disk is not fetched again; a re-run retries only the rest and reports both counts
 (a record that failed before, or whose author PDF has since been supplied, is simply tried again). status.csv is rewritten
