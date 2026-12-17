@@ -1,6 +1,6 @@
 # Deviations from the analysis plan
 
-Study 27. This file is empty at registration (v0.1.0).
+Study 27. This file was empty at registration (v0.1.0); every entry below is a post-registration change.
 
 **Convention.** After the plan is frozen, every change to a rule, a model, a source, a search or a data table is logged
 here before it is used, one row per change, in date order, with a running id (DEV-1, DEV-2, ...). Each row states the
@@ -11,8 +11,8 @@ is read together with this log.
 
 | id | date | change | results seen (yes/no) | reason |
 |---|---|---|---|---|
-| DEV-1 | 17 December 2026 | The hand search lists only the items of the five journals that match the pesticide block of the registered `main_pubmed` string (the India and outcome blocks are dropped): 347 records, not the 40,948 in the five journals. | no (counts only; no record retrieved) | Screening 40,948 records twice is not possible within this study's budget; the two dropped blocks are the ones that could wrongly drop a poorly indexed Indian study. |
-| DEV-2 | 17 December 2026 | The journal listing is taken from PubMed, searched by each journal's print and online ISSN, not from the journals' own sites. | no | The plan allows the PubMed or Europe PMC listing where a site refuses automated access, and three of the five publisher sites do (recorded as `issn_source` in `data/search/evidence_map.yaml`). |
+| DEV-1 | 17 December 2026 | The hand search lists only the items of the five journals that match the pesticide block of the registered `main_pubmed` string (the India and outcome blocks are dropped): 347 records, not the 40,948 in the five journals. | no (counts only; no record retrieved) | Screening 40,948 records twice is not possible within this study's budget; the two dropped blocks are the ones that could wrongly drop a poorly indexed Indian study. This can only lower the number of included studies, which moves the primary measure towards the study's own hypothesis. |
+| DEV-2 | 17 December 2026 | The journal listing is taken from PubMed, by each journal's print and online ISSN, for all five journals, including IJMR and APJCP, whose own sites did not refuse automated access. The plan allows PubMed only where the journal's site refuses. | no | One method for all five keeps the listing uniform and reproducible. Items PubMed does not hold cannot be listed, and an issue with no matching item cannot be told from an unindexed one, so the plan's duty to log an unlistable issue cannot be met as written. Both losses move the primary measure towards the study's own hypothesis. |
 | DEV-3 | 17 December 2026 | The PubMed biomarker search has no deposited count; its Phase 2 baseline is 1,230, counted live on 17 December 2026, and is not a registered figure. | no (count only; no record retrieved) | The Zenodo deposit records three counts (`main_pubmed` 1,810, `main_europepmc` 1,796, `biomarker_europepmc` 1,142) and none for `biomarker_pubmed`. |
 
 ## DEV-1 in full
@@ -37,24 +37,37 @@ Environmental Medicine* 27, *Indian Journal of Medical Research* 238, *Indian Jo
 **Direction of the effect.** A narrower hand search can only lower the number of included studies, which moves the
 study's primary measure **towards** its own hypothesis. This is stated here, and in the paper beside the headline, so
 that a reader can weigh it. What is lost is a paper whose title and abstract name no pesticide term at all, not even one
-of the 272 molecule names. Such a paper could not have been identified as a pesticide study from its title and abstract
-in any case. The registered database searches already index these journals, and the backward-citation round is an
-independent net.
+of the 272 molecule names. Such a paper would not be retrievable by any term-based search of these journals, this one or
+the registered database searches, and a reader could sometimes recognise it only from context outside its title and
+abstract. The backward-citation round is the remaining net.
 
 ## DEV-2 in full
 
-**The listing is taken from PubMed, by ISSN.** 17 December 2026. Results seen: no.
+**The listing is taken from PubMed, by ISSN, for all five journals.** 17 December 2026. Results seen: no.
 
-The plan allows the listing to come from the journal's own site or from the PubMed or Europe PMC listing for the
-journal's ISSNs. Three of the five publisher sites refuse automated access, which `issn_source` in
-`data/search/evidence_map.yaml` records for each journal, so all five are listed from PubMed by their print and online
-ISSN, taken from that file. The consequences are these:
+The plan (`docs/ANALYSIS_PLAN.md`, "Literature") lists the contents of every issue "from the journal's own site or, where
+it refuses automated access, from the PubMed or Europe PMC listing for the journal's ISSNs". PubMed is therefore a
+**fallback for a journal whose own site refuses**, not a free choice. Three of the five publisher sites did refuse
+(*Indian Journal of Occupational and Environmental Medicine*, *Indian Journal of Community Medicine* and *Neurology
+India*; `issn_source` in `data/search/evidence_map.yaml` records this). The other two, IJMR and APJCP, did not refuse:
+their ISSNs were read from their own sites. All five are nonetheless listed from PubMed, by the print and online ISSN
+taken from that file, because one method for all five keeps the listing uniform and reproducible. This is a wider
+departure than the three refusals alone would be, and it is logged as such.
 
+What follows from it:
+
+- An item PubMed does not hold **cannot be listed at all**, so coverage of each journal is bounded by PubMed's indexing
+  of it. The journal's own site would have shown items PubMed lacks.
 - `n_items` in `outputs/handsearch_log.csv` is the number of **pesticide-matching** items in that issue (DEV-1), not the
-  size of the issue.
-- An issue with no matching item does not appear in the log.
+  size of the issue. An issue with no matching item does not appear in the log.
+- "No pesticide-matching item in this issue" and "this issue is not indexed in PubMed" are **indistinguishable** in the
+  log. The plan's duty to log an issue that cannot be listed with its reason, and to report the number of such issues,
+  **cannot be met as written** under this method. No such count is reported; this deviation is the disclosure.
 - Volume and issue come from the PubMed record. A record with neither (online first) is logged as an issue of its own,
   with empty volume and issue, and is still entered into the pool.
+
+**Direction of the effect.** Both losses reduce the studies found and move the study's primary measure **towards** its own
+hypothesis. They are disclosed in the paper beside the headline, as DEV-1 is.
 
 ## DEV-3 in full
 

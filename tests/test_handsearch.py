@@ -216,8 +216,10 @@ def root(tmp_path):
 
 
 def go(root, journals=None, today="2026-12-18", **kw):
+    """Run the script on fakes. The fakes return a handful of records, not the 347 of DEV-1, so the per-journal count guard
+    is switched off here (allow_count_drift) except in the tests of the guard itself, which pass False."""
     fake = Fake(journals if journals is not None else five_journals())
-    hand.run(get=fake.get, post=fake.post, today=today, root=root, **kw)
+    hand.run(get=fake.get, post=fake.post, today=today, root=root, **{"allow_count_drift": True, **kw})
     return fake
 
 
@@ -274,7 +276,7 @@ def test_the_five_journals_come_from_the_yaml_not_from_the_code(root):
     path.write_text(path.read_text(encoding="utf-8").replace("0971-5916", "0000-0019"), encoding="utf-8")
     seen = Fake({"0973-2284": [("1", "1", "1")], "0000-0019": [("2", "1", "1")], TARGETS[2]["issn_print"]: [],
                  TARGETS[3]["issn_print"]: [], TARGETS[4]["issn_print"]: []})
-    hand.run(get=seen.get, post=seen.post, today="2026-12-18", root=root)
+    hand.run(get=seen.get, post=seen.post, today="2026-12-18", root=root, allow_count_drift=True)
     assert len(seen.bodies) == 5 and any("0000-0019" in b for b in seen.bodies) and not any("0971-5916" in b for b in seen.bodies)
 
 
@@ -305,7 +307,7 @@ def test_a_hand_search_record_matching_a_pool_record_by_doi_is_merged(root):
                                                   '<Language>eng</Language></Article></MedlineCitation><PubmedData><ArticleIdList>'
                                                   '<ArticleId IdType="doi">10.1/X</ArticleId></ArticleIdList></PubmedData></PubmedArticle>') \
         if "efetch" in url and "id=101" in url else original(url)
-    hand.run(get=fake.get, post=fake.post, today="2026-12-18", root=root)
+    hand.run(get=fake.get, post=fake.post, today="2026-12-18", root=root, allow_count_drift=True)
     table = pool(root)
     assert len(table) == 5 and dict(zip(table["pmid"], table["sources"]))["101"] == "europepmc;handsearch"
 
@@ -358,7 +360,7 @@ def test_a_bad_search_date_stops_the_run_before_any_call(root):
     fake = Fake(five_journals())
     for bad in ("20261218", "2026-13-01", "18/12/2026", "", None):
         with pytest.raises(ValueError):
-            hand.run(get=fake.get, post=fake.post, today=bad, root=root)
+            hand.run(get=fake.get, post=fake.post, today=bad, root=root, allow_count_drift=True)
     assert fake.calls == [] and not (root / "outputs").exists()
 
 
@@ -391,7 +393,7 @@ def test_nothing_is_written_if_a_journal_fails_part_way(root):
         return fake.get(url)
 
     with pytest.raises(ConnectionError):
-        hand.run(get=get, post=fake.post, today="2026-12-18", root=root)
+        hand.run(get=get, post=fake.post, today="2026-12-18", root=root, allow_count_drift=True)
     assert before == [(root / p).read_bytes() for p in ("data/search/records.csv", "data_raw/search/records.jsonl")]
     assert not (root / "outputs").exists()
 
@@ -401,6 +403,141 @@ def test_the_script_adds_no_layer_column_and_no_dependency():
     assert not re.search(r"""["']layer["']""", source)  # no layer column is built or written
     imports = set(re.findall(r"^(?:import|from) (\w+)", source, re.M))
     assert imports <= {"importlib", "json", "re", "sys", "datetime", "logging", "pathlib", "pandas", "pem", "yaml"}
+
+
+# ---- the per-journal count guard (DEV-1) ------------------------------------------------------------------------------------
+
+DEV1 = {"Indian Journal of Occupational and Environmental Medicine": 27, "Indian Journal of Medical Research": 238,
+        "Indian Journal of Community Medicine": 10, "Asian Pacific Journal of Cancer Prevention": 58, "Neurology India": 14}
+
+
+def counted(**overrides):
+    """The five journals with their DEV-1 counts (347 records), `overrides` replacing a journal's count (by position 0-4)."""
+    counts = [27, 238, 10, 58, 14]
+    for position, n in overrides.items():
+        counts[int(position[1:])] = n
+    return {t["issn_print"]: [(str(10000 * (k + 1) + n), str(1 + n // 20), "1") for n in range(counts[k])]
+            for k, t in enumerate(TARGETS)}
+
+
+def test_the_expected_counts_are_the_dev_1_counts_and_name_the_yaml_journals():
+    assert hand.EXPECTED_COUNTS == DEV1 and sum(DEV1.values()) == 347
+    assert set(hand.EXPECTED_COUNTS) == {t["journal"] for t in TARGETS}
+
+
+def test_counts_equal_to_dev_1_pass_without_any_override(root):
+    go(root, counted(), allow_count_drift=False)
+    assert len(pool(root)) == 347
+
+
+@pytest.mark.parametrize("position,journal", [(n, t["journal"]) for n, t in enumerate(TARGETS)])
+def test_a_journal_returning_nothing_stops_the_run_naming_it_even_though_the_total_stays_in_band(root, position, journal):
+    # IJCM (10) or Neurology India (14) at zero leaves 337 or 333 of 347: inside a 5% band on the total, so only a
+    # per-journal guard sees it
+    with pytest.raises(RuntimeError) as error:
+        go(root, counted(**{f"p{position}": 0}), allow_count_drift=False)
+    message = str(error.value)
+    assert journal in message and str(DEV1[journal]) in message and " 0 " in message + " "
+    assert not (root / "data").joinpath("search", "records.csv").exists() and not (root / "outputs").exists()
+
+
+@pytest.mark.parametrize("position,count,ok", [(2, 12, True), (2, 8, True), (2, 13, False), (2, 7, False),   # IJCM 10: +/-2
+                                               (4, 16, True), (4, 17, False),                               # NI 14: +/-2
+                                               (0, 29, True), (0, 30, False),                               # IJOEM 27: +/-2
+                                               (1, 249, True), (1, 250, False),                             # IJMR 238: 5% = 11.9
+                                               (3, 60, True), (3, 61, False)])                              # APJCP 58: 5% = 2.9
+def test_the_band_is_the_larger_of_five_percent_and_two_records(root, position, count, ok):
+    journals = counted(**{f"p{position}": count})
+    if ok:
+        go(root, journals, allow_count_drift=False)
+    else:
+        with pytest.raises(RuntimeError, match="outside"):
+            go(root, journals, allow_count_drift=False)
+
+
+def test_within_band_is_the_larger_of_five_percent_and_two_records():
+    assert hand.within_band(12, 10) and not hand.within_band(13, 10) and hand.within_band(249, 238) and not hand.within_band(250, 238)
+
+
+def test_the_override_logs_loudly_and_goes_on(root, caplog):
+    with caplog.at_level("WARNING", logger="pem.hand_search"):
+        go(root, counted(p2=0), allow_count_drift=True)
+    assert any("COUNT OUT OF BAND" in m and "Indian Journal of Community Medicine" in m for m in caplog.messages)
+    assert len(pool(root)) == 337
+
+
+def test_the_override_flag_is_on_the_command_line_like_02_search(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(hand, "run", lambda *a, **kw: seen.update(kw, args=a) or {})
+    hand.main(["2026-12-18", "--allow-count-drift"])
+    assert seen["allow_count_drift"] is True
+    hand.main(["2026-12-18"])
+    assert seen["allow_count_drift"] is False
+    with pytest.raises(SystemExit) as usage:
+        hand.main([])
+    assert "DEVIATIONS.md" in str(usage.value)
+
+
+def test_a_journal_the_guard_does_not_know_stops_the_run(root):
+    path = root / "data" / "search" / "evidence_map.yaml"
+    path.write_text(path.read_text(encoding="utf-8").replace("journal: Neurology India", "journal: Neurology Asia"), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="Neurology Asia"):
+        go(root, counted(), allow_count_drift=False)
+
+
+# ---- one search date for the four searches and the hand search -----------------------------------------------------------
+
+def write_search_log(root, *dates):
+    (root / "outputs").mkdir(exist_ok=True)
+    rows = "".join(f"pubmed,k{n},{d},1,1,registered\n" for n, d in enumerate(dates))
+    (root / "outputs" / "search_log.csv").write_text("source,query_key,search_date,hit_count,retrieved,count_provenance\n" + rows,
+                                                      encoding="utf-8")
+
+
+def test_a_search_date_that_differs_from_the_one_02_search_recorded_is_refused(root):
+    seed(root, [existing("1")])
+    write_search_log(root, "2026-12-18", "2026-12-18")
+    before = (root / "data" / "search" / "records.csv").read_bytes()
+    fake = Fake(five_journals())
+    with pytest.raises(RuntimeError, match="2026-12-18") as error:
+        hand.run(get=fake.get, post=fake.post, today="2026-12-19", root=root, allow_count_drift=True)
+    assert "2026-12-19" in str(error.value) and fake.calls == [] and fake.bodies == []  # refused before any request
+    assert (root / "data" / "search" / "records.csv").read_bytes() == before and not (root / "outputs" / "handsearch_log.csv").exists()
+
+
+def test_a_search_log_with_more_than_one_date_is_refused(root):
+    seed(root, [existing("1")])
+    write_search_log(root, "2026-12-18", "2026-12-19")
+    with pytest.raises(RuntimeError, match="more than one"):
+        go(root, today="2026-12-18")
+
+
+def test_the_same_date_as_the_search_log_is_accepted_and_an_absent_log_is_tolerated(root):
+    seed(root, [existing("1")])
+    go(root)  # no search log: the two scripts can be run in either order during development
+    write_search_log(root, "2026-12-18", "2026-12-18")
+    go(root, today="2026-12-18")
+    assert len(pool(root)) == 6
+
+
+def test_the_date_check_reads_the_search_log_as_text(root):
+    seed(root, [existing("1")])
+    write_search_log(root, "2026-12-18")
+    with pytest.raises(RuntimeError):
+        go(root, today="2026-12-17")
+
+
+def test_the_two_scripts_share_one_iso_date_validator():
+    assert hand._iso_date is runner._iso_date
+    assert hand._iso_date("2026-12-18") is not None and hand._iso_date("20261218") is None and hand._iso_date(None) is None
+
+
+def test_a_pool_with_only_its_jsonl_is_refused(root):
+    seed(root, [existing("1")])
+    (root / "data" / "search" / "records.csv").unlink()
+    with pytest.raises(RuntimeError, match="records.csv"):
+        go(root)
+    assert not (root / "outputs").exists() and (root / "data_raw" / "search" / "records.jsonl").exists()
 
 
 # ---- the deviations log -----------------------------------------------------------------------------------------------
@@ -423,27 +560,51 @@ def test_the_three_deviations_have_one_table_row_each_and_a_full_statement_below
     assert "convention" in DEVIATIONS.lower()  # the convention paragraph is kept
 
 
+DIRECTION = r"lower the number of included studies, which moves the\s+study.s primary measure \*\*towards\*\* its own hypothesis"
+
+
 def test_dev_1_states_the_counts_and_the_direction_of_the_bias():
     full = DEVIATIONS.split("## DEV-1 in full")[1].split("## DEV-2 in full")[0]
     for fact in ("40,948", "807", "15,010", "2,367", "13,820", "8,944", "347", "27", "238", "58", "272"):
         assert fact in full, fact
-    assert re.search(r"lower the number of included studies, which moves the\s+study.s primary measure \*\*towards\*\* its own hypothesis", full)
+    assert re.search(DIRECTION, full)
     assert "no" in _row("DEV-1").split("|")[4].lower()
 
 
-def test_dev_2_and_dev_3_state_their_facts():
+def test_dev_1_row_carries_the_direction_too():
+    change = _row("DEV-1").split("|")[3] + _row("DEV-1").split("|")[5]
+    assert re.search(r"towards", change) and "hypothesis" in change
+
+
+def test_dev_1_does_not_claim_such_a_paper_could_never_be_identified():
+    full = DEVIATIONS.split("## DEV-1 in full")[1].split("## DEV-2 in full")[0]
+    assert "in any case" not in full and "could not have been identified" not in full
+    assert re.search(r"not be retrievable by any\s+term-based search of these journals", full)
+    assert "backward-citation" in full
+
+
+def test_dev_2_quotes_the_plans_actual_condition_and_admits_the_wider_departure():
     dev2 = DEVIATIONS.split("## DEV-2 in full")[1].split("## DEV-3 in full")[0]
-    assert "n_items" in dev2 and "ISSN" in dev2
+    condition = "from the journal's own site or, where it refuses automated access, from the PubMed or Europe PMC listing"
+    flat = lambda text: " ".join(text.replace("\n", " ").split())  # noqa: E731
+    assert condition in flat(dev2) and condition in flat((ROOT / "docs" / "ANALYSIS_PLAN.md").read_text(encoding="utf-8"))
+    assert re.search(r"fallback|only where", dev2)
+    for needed in ("IJMR", "APJCP", "did not refuse", "uniform", "reproducible", "cannot be listed", "indistinguishable",
+                   "cannot be met as written", "n_items", "ISSN"):
+        assert needed in flat(dev2), needed
+    assert "both losses reduce the studies found and move the study's primary measure **towards** its own hypothesis" in flat(dev2).lower()
+
+
+def test_the_header_says_the_log_was_empty_at_registration_and_the_rows_are_later():
+    head = DEVIATIONS.split("**Convention.**")[0]
+    assert "was empty at registration (v0.1.0)" in head and "post-registration" in head
+    assert "This file is empty" not in DEVIATIONS
+
+
+def test_dev_3_states_its_facts():
     dev3 = DEVIATIONS.split("## DEV-3 in full")[1]
     for fact in ("1,810", "1,796", "1,142", "1,230", "rettype=count"):
         assert fact in dev3, fact
     assert re.search(r"not a registered", dev3)
     assert _row("DEV-2").split("|")[4].strip().lower().startswith("no")
     assert _row("DEV-3").split("|")[4].strip().lower().startswith("no")
-
-
-def test_a_total_far_from_the_dev_1_count_is_warned_about_loudly(root, caplog):
-    # the fakes return 5 records, not the 347 measured for DEV-1: the script says so
-    with caplog.at_level("WARNING", logger="pem.hand_search"):
-        go(root)
-    assert any("347" in m and "DEV-1" in m for m in caplog.messages)

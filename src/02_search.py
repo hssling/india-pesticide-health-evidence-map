@@ -6,6 +6,12 @@ Run: python src/02_search.py (live; Europe PMC and PubMed). Writes
   outputs/search_log.csv        one row per search: source, query_key, search_date, hit_count, retrieved,
                                 count_provenance (committed)
 
+This script REFUSES to overwrite a pool that holds any record whose sources include `handsearch` (added by
+`03_hand_search.py`): it rewrites the pool from the four registered searches alone, which would silently delete the
+hand-search-only records, strip the `handsearch` tag from records found by both, leave `outputs/handsearch_log.csv` describing
+records that are gone and orphan anything screened in between. `--rebuild` discards them (and that log) on purpose; the
+final pool is built by running this script first and `03_hand_search.py` second.
+
 Importable (the file name starts with a digit, so use importlib: `importlib.import_module("02_search")` with src/ on the
 path, or `importlib.util.spec_from_file_location`). `records_table` is a pure function of its argument and keeps no module
 state, so `03_hand_search.py` can reuse it to append its own records to the same table.
@@ -138,7 +144,25 @@ def _checked_preflight(preflight, query, post, allow_count_drift=False):
     return count
 
 
-def run(preflight, get, post, today, root=ROOT, allow_count_drift=False):
+REBUILD_HELP = ("--rebuild: overwrite a pool that already holds hand-search records (source `handsearch`, added by "
+                "03_hand_search.py). It discards every hand-search record, the `handsearch` tag on records the searches also "
+                "found, and outputs/handsearch_log.csv; run 03_hand_search.py again afterwards")
+
+
+def _has_handsearch_records(root):
+    """Whether the pool on disk (the committed table or the jsonl, whichever exist) holds a record sourced from `handsearch`."""
+    table_path, raw_path = root / "data" / "search" / "records.csv", root / "data_raw" / "search" / "records.jsonl"
+    if table_path.exists():
+        table = pd.read_csv(table_path, dtype=str, keep_default_na=False)  # text: no PMID mangled, no NaN
+        if any("handsearch" in str(s).split(";") for s in table.get("sources", [])):
+            return True
+    if raw_path.exists():
+        with open(raw_path, encoding="utf-8") as handle:
+            return any("handsearch" in str(json.loads(line).get("sources", "")).split(";") for line in handle if line.strip())
+    return False
+
+
+def run(preflight, get, post, today, root=ROOT, allow_count_drift=False, rebuild=False):
     """Preflight, then the four registered searches on one search date, de-duplicated, then the three files. Nothing is
     written unless all four searches complete. `preflight(query, post)` is `pem.fetch.europepmc_preflight`;
     `get(url)` and `post(url, body)` are the transports; `today` is the ISO search date (YYYY-MM-DD, one for all four
@@ -151,10 +175,19 @@ def run(preflight, get, post, today, root=ROOT, allow_count_drift=False):
     expected count and the count returned. `allow_count_drift=True` is the one explicit opt-out: it turns that raise into a
     loud logged warning. USING IT REQUIRES A DATED ENTRY IN `docs/DEVIATIONS.md` BEFORE THE RUN (the change to the
     registered search or the reason the counts moved, and that no results had been seen). It does not excuse a missing,
-    non-integer or non-positive preflight count, which always raises."""
+    non-integer or non-positive preflight count, which always raises.
+
+    A pool on disk that holds any record whose sources include `handsearch` is NOT overwritten: RuntimeError, before any
+    request, unless `rebuild=True` (the `--rebuild` flag), which discards those records and `outputs/handsearch_log.csv`."""
     if not isinstance(today, str) or _iso_date(today) is None:
         raise ValueError(f"today must be an ISO date YYYY-MM-DD, got {today!r}")
     root = Path(root)
+    discard_handsearch = _has_handsearch_records(root)
+    if discard_handsearch and not rebuild:
+        raise RuntimeError("the pool already holds hand-search records (source `handsearch`, from 03_hand_search.py); running "
+                           "the four registered searches over it would delete them, strip the tag from records found by both, "
+                           "and leave outputs/handsearch_log.csv describing records that are gone. Nothing was written. Pass "
+                           "--rebuild to discard them on purpose, then run 03_hand_search.py again")
     queries = build_queries(root / "data" / "search" / "evidence_map.yaml")
     _checked_preflight(preflight, queries["main_europepmc"], post, allow_count_drift)
     log, found = [], []
@@ -182,20 +215,28 @@ def run(preflight, get, post, today, root=ROOT, allow_count_drift=False):
         for record in pool:
             handle.write(json.dumps(raw_row(record), ensure_ascii=False) + "\n")
     pd.DataFrame(log, columns=LOG_COLUMNS).to_csv(log_path, index=False, encoding="utf-8", lineterminator="\n")
+    if discard_handsearch:  # the hand-search log described records that were just discarded
+        (root / "outputs" / "handsearch_log.csv").unlink(missing_ok=True)
 
 
 def _iso_date(text):
     try:
         date = datetime.date.fromisoformat(text)
-    except ValueError:
+    except (TypeError, ValueError):
         return None
     return date if date.isoformat() == text else None  # fromisoformat also accepts 20261218
 
 
+def main(argv):
+    flags = {"--allow-count-drift", "--rebuild"}
+    args = [a for a in argv if a not in flags]
+    if len(args) != 1:
+        sys.exit("usage: python src/02_search.py YYYY-MM-DD [--allow-count-drift] [--rebuild]  (the one search date for all "
+                 "four searches; --allow-count-drift needs a dated entry in docs/DEVIATIONS.md first; " + REBUILD_HELP + ")")
+    run(europepmc_preflight, http_get, http_post, args[0], allow_count_drift="--allow-count-drift" in argv,
+        rebuild="--rebuild" in argv)
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
-    args = [a for a in sys.argv[1:] if a != "--allow-count-drift"]
-    if len(args) != 1:
-        sys.exit("usage: python src/02_search.py YYYY-MM-DD [--allow-count-drift]  (the one search date for all four "
-                 "searches; the flag needs a dated entry in docs/DEVIATIONS.md first)")
-    run(europepmc_preflight, http_get, http_post, args[0], allow_count_drift="--allow-count-drift" in sys.argv)
+    main(sys.argv[1:])

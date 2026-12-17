@@ -388,3 +388,63 @@ def test_a_band_failure_on_the_biomarker_pubmed_search_calls_its_expectation_a_b
     with pytest.raises(RuntimeError) as error:
         go(root)
     assert "Phase 2 baseline (not registered)" in str(error.value) and "74" in str(error.value)
+
+
+# ---- the pool that 03_hand_search.py has added to is not silently overwritten ---------------------------------------------
+
+def _seed_handsearch_pool(root, jsonl_only=False):
+    """A pool as 03_hand_search.py leaves it: one record only the hand search found, one found by both, and its log."""
+    records = [rec(pmid="500", title="Only the hand search", sources={"handsearch"}, abstract="HS text."),
+               rec(pmid="2", title="Title 2", sources={"handsearch", "pubmed"}, abstract="Abstract 2.")]
+    (root / "data_raw" / "search").mkdir(parents=True)
+    (root / "outputs").mkdir(exist_ok=True)
+    if not jsonl_only:
+        records_table(records).to_csv(root / "data" / "search" / "records.csv", index=False, encoding="utf-8", lineterminator="\n")
+    with open(root / "data_raw" / "search" / "records.jsonl", "w", encoding="utf-8", newline="\n") as handle:
+        for r in records:
+            handle.write(json.dumps(runner.raw_row(r), ensure_ascii=False) + "\n")
+    (root / "outputs" / "handsearch_log.csv").write_text("journal,volume,issue,source,date_listed,n_items\nJ,1,1,x,2026-12-18,2\n",
+                                                          encoding="utf-8")
+
+
+def _snapshot(root):
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+
+@pytest.mark.parametrize("jsonl_only", [False, True])
+def test_a_pool_holding_handsearch_records_is_refused_without_the_rebuild_flag(root, fake_counts, jsonl_only):
+    _seed_handsearch_pool(root, jsonl_only)
+    before = _snapshot(root)
+    calls = []
+    with pytest.raises(RuntimeError, match="--rebuild") as error:
+        run(preflight=lambda q, post=None: calls.append(q), get=lambda u: calls.append(u), post=lambda u, b: calls.append(u),
+            today="2026-12-18", root=root)
+    assert "hand-search" in str(error.value) and calls == []  # refused before any request
+    assert _snapshot(root) == before  # nothing overwritten, and the hand-search log still there
+
+
+def test_the_rebuild_flag_discards_the_handsearch_records_and_their_stale_log(root, fake_counts):
+    _seed_handsearch_pool(root)
+    go(root, rebuild=True)
+    table = pd.read_csv(root / "data" / "search" / "records.csv", dtype=str, keep_default_na=False)
+    assert sorted(table["pmid"]) == ["1", "2", "3", "4"] and not any("handsearch" in s for s in table["sources"])
+    assert not (root / "outputs" / "handsearch_log.csv").exists()  # it described records that are gone
+
+
+def test_a_pool_without_handsearch_records_is_overwritten_as_before(root, fake_counts):
+    go(root)
+    go(root)  # a second run over the registered pool needs no flag
+    assert len(pd.read_csv(root / "data" / "search" / "records.csv")) == 4
+
+
+def test_the_rebuild_flag_is_on_the_command_line_with_help_that_says_what_it_discards(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(runner, "run", lambda *a, **kw: seen.update(kw, args=a))
+    runner.main(["2026-12-18", "--rebuild"])
+    assert seen["rebuild"] is True and seen["allow_count_drift"] is False
+    runner.main(["2026-12-18"])
+    assert seen["rebuild"] is False
+    assert "hand-search" in runner.REBUILD_HELP and "discard" in runner.REBUILD_HELP
+    with pytest.raises(SystemExit) as usage:
+        runner.main([])
+    assert "--rebuild" in str(usage.value) and "discard" in str(usage.value)
