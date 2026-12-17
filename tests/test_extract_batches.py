@@ -482,3 +482,21 @@ def test_an_abstract_only_record_with_no_abstract_is_refused(tmp_path):
     root = make_repo(tmp_path, {**GOOD, "pmid:3": "abstract_only"}, GOOD_TEXTS)               # pmid:3 has none
     with pytest.raises(RuntimeError, match="pmid:3.*no abstract"):
         eb.load_papers(root)
+
+
+# ---- DEV-6: the one-reader columns are logged, and the log is tied to the code ----------------------------------------
+
+def test_dev6_logs_the_columns_with_one_reader_and_names_every_one_the_code_leaves_out():
+    text = (ROOT / "docs" / "DEVIATIONS.md").read_text(encoding="utf-8")
+    rows = [line for line in text.splitlines() if line.startswith("| DEV-6 |")]
+    assert len(rows) == 1 and len(rows[0].split("|")) == 7
+    assert "18 December 2026" in rows[0] and "| no (" in rows[0]
+    full = text.split("## DEV-6 in full")[1]
+    for column in eb.NOT_COMPARED:                                    # the log and the code must name the same columns
+        if column not in ("paper", "row_type", "pesticide_as_named", "outcome_group", "fulltext_status"):
+            assert f"`{column}`" in full, column
+    for column in ("population", "design", "exposure", "outcome", "outcome_text", "notes", "active", "cls", "level", "linked_reports"):
+        assert column in eb.NOT_COMPARED and column in full
+    assert "pass 1" in full and "one reader, not two" in full and "pass2.csv" in full
+    assert "exposure" in full and "poisoning rule" in full               # the two columns that do reach the eligibility rules
+    assert "coded and numeric fields only" in rows[0]
