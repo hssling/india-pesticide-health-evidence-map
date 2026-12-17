@@ -88,6 +88,20 @@ def outcome_group(text: str) -> str | None:
     return None
 
 
+def _flag(study: dict, name: str, required: bool = True) -> bool:
+    """A yes/no field as a bool: the extraction CSV gives "yes" and "no", and "no" is a non-empty string. A blank optional
+    field is no; a blank or unrecognised required field is refused."""
+    value = study.get(name)
+    if isinstance(value, bool):
+        return value
+    text = str(value).strip().lower()
+    if text in ("yes", "y", "true", "1"):
+        return True
+    if text in ("no", "n", "false", "0") or (not required and text in ("", "none", "nan")):
+        return False
+    raise ValueError(f"{name} must be yes or no, not {value!r}")
+
+
 def _poisoning(exposure: str, outcome: str) -> str | None:
     """None, or the reason code: survivors and their sequelae, or acute poisoning itself."""
     text = _NOT_POISONED.sub(" ", f"{exposure}; {outcome}")
@@ -107,15 +121,15 @@ def eligible(study: dict) -> tuple[bool, str, str | None]:
         raise ValueError(f"study lacks fields {missing}")
     if study["design"] not in DESIGNS:
         raise ValueError(f"design must be one of {DESIGNS}, not {study['design']!r}")
-    if study.get("diaspora"):
+    if _flag(study, "diaspora", required=False):
         return False, "diaspora", None
-    if not study["india"]:
+    if not _flag(study, "india"):
         return False, "not_india", None
-    if study.get("multi_country") and not study.get("india_separable"):
+    if _flag(study, "multi_country", required=False) and not _flag(study, "india_separable", required=False):
         return False, "india_not_separable", None
-    if not study["human"]:
+    if not _flag(study, "human"):
         return False, "animal_or_in_vitro", None
-    if study["review"]:
+    if _flag(study, "review"):
         return False, "review", None
     poisoning = _poisoning(str(study["exposure"]), str(study["outcome"]))
     if poisoning:
@@ -127,7 +141,7 @@ def eligible(study: dict) -> tuple[bool, str, str | None]:
     else:
         return False, "out_of_scope_outcome", None
     if study["design"] in ("case_report", "case_series") or (
-            study["design"] not in _COMPARISON_BUILT_IN and not study["comparison"]):
+            study["design"] not in _COMPARISON_BUILT_IN and not _flag(study, "comparison")):
         return False, "no_comparison", None
     return True, "include", layer
 

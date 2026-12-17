@@ -210,3 +210,22 @@ def test_what_this_module_produces_satisfies_the_linkage_record_checks():
     out = register_to_studies(pd.DataFrame(rows, columns=RECORD_COLUMNS),
                               pd.DataFrame({"active": ["chlorpyrifos"], "tier": ["3"], "cls": ["organophosphate"]}))
     assert out.set_index("active").loc["chlorpyrifos", ["n_molecule_studies", "n_biomarker_studies"]].tolist() == [2, 1]
+
+
+def test_yes_no_strings_from_the_extraction_csv_are_read_as_booleans():
+    # "no" is a non-empty string and would be truthy if read as is
+    assert eligible({**BASE, "india": "no"})[1] == "not_india"
+    assert eligible({**BASE, "comparison": "No"})[1] == "no_comparison"
+    assert eligible({**BASE, "human": "no"})[1] == "animal_or_in_vitro"
+    assert eligible({**BASE, "review": "yes"})[1] == "review"
+    assert eligible({**BASE, "diaspora": "no", "multi_country": "no", "india_separable": "no"}) == (True, "include", "main")
+    assert eligible({**BASE, "multi_country": "yes", "india_separable": "no"})[1] == "india_not_separable"
+    assert eligible({**{k: ("yes" if v is True else "no" if v is False else v) for k, v in BASE.items()}}) == (
+        True, "include", "main")
+
+
+def test_a_blank_or_unrecognised_flag_is_refused_when_required():
+    with pytest.raises(ValueError, match="india"):
+        eligible({**BASE, "india": ""})
+    with pytest.raises(ValueError, match="review"):
+        eligible({**BASE, "review": "maybe"})
