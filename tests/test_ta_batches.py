@@ -508,3 +508,49 @@ def test_an_undefined_kappa_is_written_so_it_reads_back(tmp_path):
     assert cell != "" and math.isnan(float(cell))                                           # float() reads it back
     assert math.isnan(pd.read_csv(path).loc[0, "kappa"])                                   # and so does a default read
     assert float(pd.read_csv(path, dtype=str, keep_default_na=False).loc[0, "percent"]) == 100.0
+
+
+# --- fix round 2 -----------------------------------------------------------------------------------------------------
+def test_one_command_is_given_for_every_short_or_cut_off_batch_across_both_passes(tmp_path):
+    _pool(tmp_path)
+    index = ta.write_batches(tmp_path, max_chars=300)
+    files = {n: sorted(index[index["pass"] == n]["batch_file"].unique()) for n in ("1", "2")}
+    assert len(files["1"]) >= 4
+    skip = {("1", files["1"][0]), ("1", files["1"][1]), ("2", files["2"][2])}                # three batches never came back
+    _decide_all(tmp_path, lambda n, key: ("include", ""), skip=skip)
+    cut = tmp_path / "data_raw" / "screening" / "batches" / "pass2" / (Path(files["2"][3]).stem + ".csv")  # one cut mid-row
+    lines = cut.read_text(encoding="utf-8").splitlines()
+    cut.write_text("\n".join(lines[:-1] + [lines[-1].split(",")[0]]), encoding="utf-8")
+    with pytest.raises(ValueError) as caught:
+        ta.collect_passes(tmp_path)
+    message = str(caught.value)
+    wanted = {(1, Path(files["1"][0]).stem), (1, Path(files["1"][1]).stem), (2, Path(files["2"][2]).stem),
+              (2, Path(files["2"][3]).stem)}
+    for number, stem in wanted:
+        assert f"--pass {number} --only {stem}" in message, (number, stem)
+    assert message.count("--pass ") == len(wanted)                                          # one each, none invented
+    assert "N --only" not in message and "B07" not in message                               # no placeholder example
+
+
+def test_a_pass_whose_only_problem_is_a_cut_off_row_gets_its_own_command(tmp_path):
+    _pool(tmp_path)
+    ta.write_batches(tmp_path, max_chars=400)
+    _decide_all(tmp_path, lambda n, key: ("include", ""))
+    victim = tmp_path / "data_raw" / "screening" / "batches" / "pass2" / "B02.csv"
+    lines = victim.read_text(encoding="utf-8").splitlines()
+    victim.write_text("\n".join(lines[:-1] + [lines[-1].split(",")[0]]), encoding="utf-8")
+    with pytest.raises(ValueError) as caught:
+        ta.collect_passes(tmp_path)
+    assert "--pass 2 --only B02" in str(caught.value) and str(caught.value).count("--pass ") == 1
+
+
+def test_a_duplicate_reason_must_cite_only_records_that_go_on():
+    where = {"R0001": "exclude", "R0002": "full_text", "R0003": "exclude"}
+    for reason in ("duplicate_text R0002 R9999",         # a kept id and a dangling one
+                   "duplicate_text R0002, R0003",         # a kept id and an excluded one
+                   "duplicate_text R0002 R0001"):         # a kept id and itself
+        reasons = {"R0001": ("exclude", reason), "R0002": ("include", ""), "R0003": ("exclude", "review")}
+        fixed, changed = ta.resolve_duplicate_routes(where, reasons, reasons)
+        assert fixed["R0001"] == "adjudicate" and changed == {"R0001"}, reason
+    ok = {"R0001": ("exclude", "duplicate_text R0002 and R0004"), "R0002": ("include", ""), "R0003": ("exclude", "review")}
+    assert ta.resolve_duplicate_routes({**where, "R0004": "adjudicate"}, ok, ok)[0]["R0001"] == "exclude"   # every id kept

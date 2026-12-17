@@ -227,7 +227,7 @@ def _ids_by_file(folder):
 def _problems(number, folder, index):
     """Lines describing what is wrong with one pass, [] if it is complete and every row has a decision: rows cut off after
     the id (a stop mid-row leaves `R0548` alone, which the strict reader would die on without naming it), then each batch
-    that lacks ids. Returns (lines, the (pass, batch) pairs that lack ids)."""
+    that lacks ids. Returns (lines, the (pass, batch) pairs that are short or cut off)."""
     part = index[index["pass"] == str(number)]
     batch_of = dict(zip(part["batch_id"], part["batch_file"]))
     lines, shorts = [], []
@@ -240,8 +240,11 @@ def _problems(number, folder, index):
                     continue  # the strict reader refuses it, naming the columns
                 for row in reader:
                     if row and len(row) < 2:
+                        batch = Path(batch_of.get(row[0].strip(), "?")).stem
                         lines.append(f"pass {number}: {path.name} line {reader.line_num} is cut off after the id "
-                                     f"{row[0].strip()!r} (batch {Path(batch_of.get(row[0].strip(), '?')).stem}): no decision")
+                                     f"{row[0].strip()!r} (batch {batch}): no decision")
+                        if batch != "?":
+                            shorts.append((number, batch))
         except (OSError, UnicodeDecodeError, csv.Error) as err:
             lines.append(f"pass {number}: {path.name} cannot be read ({err})")
     returned = set().union(*_ids_by_file(folder).values())
@@ -259,18 +262,19 @@ def _problems(number, folder, index):
 
 
 def _advice(shorts):
-    example = f"--pass {shorts[0][0]} --only {shorts[0][1]}" if shorts else "--pass N --only B07"
+    """What to do, with one exact command for every short or cut-off batch of either pass, so one recovery fixes all."""
+    commands = "\n".join(f"  python src/04_ta_batches.py --pass {number} --only {stem} [--max-chars N]"
+                         for number, stem in sorted(set(shorts)))
     return ("A reader that stopped partway (the model's safety filter can stop a batch about cancer) returns a short or "
-            "cut-off file. Re-run the named batch in its own pass; if it stops again, re-split just that batch with "
-            f"`python src/04_ta_batches.py {example} [--max-chars N]` (new files {shorts[0][1] if shorts else 'B07'}a, "
-            f"{shorts[0][1] if shorts else 'B07'}b, ...; every other batch and decision stays; move the batch's own CSV "
-            "aside first) and log the stop in docs/DEVIATIONS.md")
+            "cut-off file. Re-run each named batch in its own pass. If one stops again, re-split just that batch (new files "
+            "<batch>a, <batch>b, ...; every other batch and decision stays; move that batch's own CSV aside first) and log the "
+            "stop in docs/DEVIATIONS.md:\n" + commands)
 
 
 def resolve_duplicate_routes(where, decided1, decided2):
     """(routes, changed): `where` (id -> route) with every record whose `duplicate_text` exclusion does not stand sent to
-    "adjudicate". An exclusion stands only if the reason names (an id, R0007 style) a record that goes on, i.e. whose route
-    before this rule is not "exclude", and that is not the record itself. Two records citing each other, an id that is not
+    "adjudicate". An exclusion stands only if the reason names (ids, R0007 style) only records that go on, i.e. whose route
+    before this rule is not "exclude", and that is not the record itself; EVERY id the reason cites must pass. Two records citing each other, an id that is not
     in the pool, no id at all and a cited record that is itself excluded all fail. Either pass failing is enough: err towards
     keeping the paper. `decided1`/`decided2` are id -> (decision, reason). `changed` is the set of ids moved."""
     fixed, changed = dict(where), set()
@@ -281,8 +285,9 @@ def resolve_duplicate_routes(where, decided1, decided2):
             decision, reason = decided[record_id]
             if decision != "exclude" or re.split(r"[\s:;,(]+", reason.lower(), maxsplit=1)[0] != "duplicate_text":
                 continue
-            cited = set(re.findall(r"R\d+", reason)) - {record_id}
-            if not any(where.get(other, "exclude") != "exclude" for other in cited):
+            cited = re.findall(r"R\d+", reason)
+            # EVERY cited id must exist, be another record and go on: a reader that names two ids and gets one wrong is unsure
+            if not cited or any(other == record_id or where.get(other, "exclude") == "exclude" for other in cited):
                 fixed[record_id] = "adjudicate"
                 changed.add(record_id)
     return fixed, changed
