@@ -8,14 +8,14 @@ from pem.queries import build_queries
 
 YAML = Path(__file__).resolve().parents[1] / "data" / "search" / "evidence_map.yaml"
 KEYS = ["main_pubmed", "main_europepmc", "biomarker_pubmed", "biomarker_europepmc"]
-PESTICIDE = ["pesticide", "insecticide", "herbicide", "fungicide", "organochlorine", "organophosphate", "carbamate",
+PESTICIDE = ["pesticide", "insecticide", "herbicide", "fungicide", "organochlorine", "organophosph", "carbamate",
              "pyrethroid"]
 STATES = ["andhra pradesh", "bihar", "kerala", "punjab", "tamil nadu", "uttar pradesh", "west bengal", "maharashtra",
           "delhi", "jammu", "ladakh", "puducherry", "andaman"]
 MAIN_OUTCOMES = ["cancer", "neoplasm", "leukaemia", "lymphoma", "parkinson", "dementia", "alzheimer", "motor neuron",
-                 "neuropathy", "neurodevelopment", "autism", "adhd", "cognitive", "nerve conduction", "neurodegenerat",
+                 "neuropath", "neurodevelopment", "autis", "adhd", "cogniti", "nerve conduction", "neurodegenerat",
                  "tremor", "mental retardation", "cerebral palsy", "psychomotor", "hodgkin", "mesothelioma", "neurotoxic"]
-BIOMARKERS = ["micronucleus", "comet", "chromosomal aberration", "sister chromatid", "cholinesterase"]
+BIOMARKERS = ["micronucle", "comet", "chromosomal aberration", "sister chromatid", "cholinesterase"]
 JOURNALS = ["Indian Journal of Occupational and Environmental Medicine", "Indian Journal of Medical Research",
             "Indian Journal of Community Medicine", "Asian Pacific Journal of Cancer Prevention", "Neurology India"]
 
@@ -131,3 +131,42 @@ def test_hand_search_issns_are_the_ones_read_from_the_sources(built):
     assert got["Indian Journal of Occupational and Environmental Medicine"] == ("0973-2284", "1998-3670")
     assert got["Indian Journal of Community Medicine"] == ("0970-0218", "1998-3581")
     assert got["Neurology India"] == ("0028-3886", "1998-4022")
+
+
+# D-1 (final review I-1): a missed plural or site term silently removes an includable study and raises the
+# "no Indian study" count, which is the headline direction.
+def _spec():
+    import yaml
+    return yaml.safe_load(YAML.read_text(encoding="utf-8"))
+
+
+def test_every_single_word_outcome_term_has_a_wildcard_or_a_written_reason():
+    spec = _spec()
+    reasons = spec["no_wildcard_reason"]
+    seen = set()
+    for block in ("cancers", "neurological", "biomarkers"):
+        for term in map(str, spec[block]):
+            if " " in term or "-" in term:
+                continue  # a phrase cannot take a wildcard in PubMed, so its variants are listed out
+            seen.add(term)
+            assert "*" in term or term in reasons, f"{block}: {term!r} has no wildcard and no written reason"
+    stale = set(reasons) - seen
+    assert not stale, f"a reason for a term that is not in an outcome block: {sorted(stale)}"
+    for term, why in reasons.items():
+        assert "*" not in term and len(str(why).strip()) > 10, term
+
+
+def test_the_cancer_and_neuro_terms_the_review_found_missing_are_searched(queries):
+    for key in ("main_pubmed", "main_europepmc"):
+        q = queries[key]
+        for stem in ("leukaemia*", "leukemia*", "sarcoma*", "glioma*", "dementia*", "neuropath*", "polyneuropath*"):
+            assert stem in q, (key, stem)
+
+
+def test_plural_forms_are_reachable_by_the_stems_in_the_query(queries):
+    # PubMed [tiab] does no stemming: a plural is found only if a wildcard stem covers it
+    q = queries["main_pubmed"]
+    stems = {m.rstrip("*").lower() for m in re.findall(r"([\w]+\*)\[tiab\]", q)}
+    for word in ("leukaemias", "leukemias", "sarcomas", "gliomas", "dementias", "neuropathies", "polyneuropathies",
+                 "tremors", "autistic", "malignancies", "malignant", "neurotoxicity", "cognition"):
+        assert any(word.lower().startswith(s) for s in stems), word

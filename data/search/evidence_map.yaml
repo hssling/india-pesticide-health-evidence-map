@@ -4,24 +4,32 @@
 # and no term for acute poisoning or self-harm: those records are excluded at screening, not by the search.
 # A term with a space is searched as a phrase, and a phrase never carries a wildcard (PubMed ignores it).
 pesticides: [pesticide*, insecticide*, herbicide*, fungicide*, rodenticide*, agrochemical*, "agricultural chemical", "agricultural chemicals",
-             organochlorine*, organophosphate*, "organophosphorus", carbamate*, dithiocarbamate*, pyrethroid*,
-             neonicotinoid*, DDT, DDE, endosulfan, HCH, "hexachlorocyclohexane", lindane, aldrin, dieldrin, malathion,
-             monocrotophos, chlorpyrifos, glyphosate, paraquat, mancozeb, atrazine]
+             organochlorine*, "organophosph*", carbamate*, dithiocarbamate*, pyrethroid*,
+             neonicotinoid*, DDT, DDE, endosulfan, endosulphan, HCH, "hexachlorocyclohexane", lindane, aldrin, dieldrin, malathion,
+             monocrotophos, chlorpyrifos, chlorpyriphos, glyphosate, paraquat, mancozeb, atrazine]
 india_terms: [India, Indian, "Andhra Pradesh", "Arunachal Pradesh", Assam, Bihar, Chhattisgarh, Goa, Gujarat, Haryana,
               "Himachal Pradesh", Jharkhand, Karnataka, Kerala, "Madhya Pradesh", Maharashtra, Manipur, Meghalaya,
               Mizoram, Nagaland, Odisha, Orissa, Punjab, Rajasthan, Sikkim, "Tamil Nadu", Telangana, Tripura,
               "Uttar Pradesh", Uttarakhand, "West Bengal", Delhi, Chandigarh, Puducherry, Pondicherry, Jammu, Kashmir,
               Ladakh, Lakshadweep, Andaman, Nicobar, Dadra, Daman]
-cancers: ["cancer*", "neoplasm*", "carcinoma*", "tumor*", "tumour*", leukaemia, leukemia, "lymphoma*", "myeloma*", Hodgkin, mesothelioma,
-          malignancy, malignancies, oncogenic]
-neurological: ["Parkinson*", dementia, "Alzheimer*", "motor neuron", "motor neurone",
-               "amyotrophic lateral sclerosis", neuropathy, polyneuropathy, "peripheral nerve", "neurodevelopment*",
-               autism, autistic, ADHD, "attention deficit", "intellectual disability", "mental retardation", "cerebral palsy",
-               "psychomotor", "neurodegenerat*", tremor, tremors, "motor deficit", "motor deficits", cognitive,
-               cognition, neurobehavioral, neurobehavioural, neurotoxicity, "neurotoxic*", neurological, "nerve conduction", IQ]
-biomarkers: [micronucleus, micronuclei, comet, "comet assay", "chromosomal aberration", "chromosomal aberrations",
-             "sister chromatid exchange", "sister-chromatid exchange", cholinesterase, acetylcholinesterase,
-             butyrylcholinesterase, genotoxic, genotoxicity, cytogenetic, "DNA damage"]
+cancers: ["cancer*", "neoplasm*", "carcinoma*", "tumor*", "tumour*", "leukaemia*", "leukemia*", "lymphoma*", "myeloma*",
+          "sarcoma*", "glioma*", "glioblastoma*", "melanoma*", "neuroblastoma*", "Hodgkin*", "mesothelioma*", "malignan*",
+          "oncogen*"]
+neurological: ["Parkinson*", "dementia*", "Alzheimer*", "motor neuron", "motor neurone",
+               "amyotrophic lateral sclerosis", "neuropath*", "polyneuropath*", "peripheral nerve", "neurodevelopment*",
+               "autis*", ADHD, "attention deficit", "intellectual disability", "mental retardation", "cerebral palsy",
+               "psychomotor*", "neurodegenerat*", "tremor*", "motor deficit", "motor deficits", "cogniti*",
+               "neurobehavio*", "neurotoxic*", "neurologic*", "nerve conduction", IQ]
+# A single-word outcome term carries a wildcard (PubMed [tiab] does no stemming, so "leukaemias" is missed by "leukaemia",
+# and every miss removes an includable study, which raises the "no Indian study" count). The only single words without
+# one are listed here with the reason; tests/test_queries.py refuses any other, and refuses a reason with no term.
+no_wildcard_reason:
+  ADHD: "an acronym; it has no plural or inflected form that a wildcard would reach"
+  IQ: "an acronym; a wildcard would match every word beginning iq"
+  comet: "the assay name; 'comet*' would add astronomy and no pesticide record, and 'comet assay' is also searched"
+biomarkers: ["micronucle*", comet, "comet assay", "chromosomal aberration", "chromosomal aberrations",
+             "sister chromatid exchange", "sister-chromatid exchange", "cholinesterase*", "acetylcholinesterase*",
+             "butyrylcholinesterase*", "genotox*", "cytogenetic*", "DNA damage"]
 main_pubmed: '(({pesticides:tiab}) OR "Pesticides"[Mesh]) AND ({cancers:tiab} OR {neurological:tiab}) AND ({india_terms:tiab} OR India[ad] OR "India"[Mesh])'
 main_europepmc: '(({pesticides:epmc}) OR MESH:"Pesticides") AND ({cancers:epmc} OR {neurological:epmc}) AND ({india_terms:epmc} OR AFF:India)'
 biomarker_pubmed: '(({pesticides:tiab}) OR "Pesticides"[Mesh]) AND ({biomarkers:tiab}) AND ({india_terms:tiab} OR India[ad] OR "India"[Mesh])'
