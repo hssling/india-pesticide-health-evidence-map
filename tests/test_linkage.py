@@ -1,0 +1,144 @@
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from pem.linkage import gap_targets, register_to_studies, status_shares, studies_to_register
+
+DATA = Path(__file__).resolve().parents[1] / "data"
+COLS = ["study_id", "layer", "design_group", "level", "active", "cls", "outcome_group", "direction", "rob_tier"]
+
+
+def _rec(study, level, active="", cls="", layer="main", design="cross_sectional", outcome="cancer", direction="positive"):
+    return (study, layer, design, level, active, cls, outcome, direction, "moderate")
+
+
+recs_fx = pd.DataFrame([
+    # S1 names the class organochlorines and, separately, three members of it
+    _rec("S1", "class", cls="organochlorine"), _rec("S1", "molecule", "ddt"), _rec("S1", "molecule", "hch"),
+    _rec("S1", "molecule", "endosulfan", direction="null"),
+    # S2: one molecule, three outcome groups
+    _rec("S2", "molecule", "chlorpyrifos", design="cohort", outcome="parkinson"),
+    _rec("S2", "molecule", "chlorpyrifos", design="cohort", outcome="dementia", direction="null"),
+    _rec("S2", "molecule", "chlorpyrifos", design="cohort", outcome="als"),
+    # S3 is ecological; S4 measures biomarkers of chlorpyrifos; S5 says only "pesticides"
+    _rec("S3", "molecule", "endosulfan", design="ecological"),
+    _rec("S4", "molecule", "chlorpyrifos", layer="biomarker"),
+    _rec("S5", "unspecified"),
+], columns=COLS)
+targets_fx = pd.DataFrame({"active": ["ddt", "dicofol", "mancozeb", "chlorpyrifos"], "tier": ["3", "2", "3", "3"],
+                           "n_food_pairs_no_mrl": [2, 1, 3, 3],
+                           "cls": ["organochlorine", "organochlorine", "dithiocarbamate", "organophosphate"]})
+hazard_fx = pd.DataFrame({"pesticide_key": ["mancozeb", "chlorpyrifos", "dicofol", "ddt", "carbofuran", "atrazine", "paraquat"],
+                          "tier": ["3", "3", "2", "3", "1", "3", "data_poor"]})
+census_fx = pd.DataFrame([
+    ("mancozeb", "rice", "registered_no_mrl", "field_crop"), ("mancozeb", "tea", "registered_with_mrl", "field_crop"),
+    ("chlorpyrifos", "sugarcane", "registered_no_mrl", "field_crop"),
+    ("chlorpyrifos", "rice", "registered_with_mrl", "field_crop"),
+    ("chlorpyrifos", "brinjal", "registered_with_mrl", "field_crop"),
+    ("dicofol", "tomato", "registered_no_mrl", "field_crop"),
+    ("ddt", "rice", "registered_with_mrl", "field_crop"),        # tier 3 but every food pair has a limit
+    ("carbofuran", "rice", "registered_no_mrl", "field_crop"),   # a pair without a limit, but tier 1
+    ("atrazine", "household", "registered_no_mrl", "non_food"),  # tier 3, but not a food pair
+    ("paraquat", "rice", "registered_no_mrl", "field_crop"),     # no tier
+], columns=["pesticide_key", "crop_key", "category", "stratum"])
+
+
+def _stub_hazard(active):
+    return {"tier": "3", "basis": "study 25 tier", "iarc_group": "2A", "epa_descriptor": "", "clp_carc": "", "clp_stot_re_ns": "",
+            "who_class": "II", "ache_inhibitor": False}
+
+
+def test_class_and_members_never_double_count():
+    out = register_to_studies(recs_fx, targets_fx).set_index("active")
+    assert out.loc["ddt", ["n_molecule_studies", "n_class_only_studies"]].tolist() == [1, 0]
+    assert out.loc["dicofol", ["n_molecule_studies", "n_class_only_studies"]].tolist() == [0, 1]
+
+
+def test_zero_rows_are_zero():
+    out = register_to_studies(recs_fx, targets_fx).set_index("active")
+    assert out.loc["mancozeb"].filter(like="n_").tolist() == [0, 0, 0]
+    assert out[[c for c in out if c.startswith("n_")]].dtypes.map(pd.api.types.is_integer_dtype).all()
+
+
+def test_ecological_and_biomarker_kept_apart():
+    t2 = studies_to_register(recs_fx, census_fx, hazard=_stub_hazard).set_index("active")
+    assert t2.loc["endosulfan", "n_studies"] == 1           # the ecological study is not counted
+    out = register_to_studies(recs_fx, targets_fx).set_index("active")
+    assert out.loc["chlorpyrifos", "n_biomarker_studies"] == 1
+    assert out.loc["chlorpyrifos", "n_molecule_studies"] == 1   # the biomarker study is not a molecule study
+
+
+def test_studies_not_records():
+    # S2 reports chlorpyrifos with three outcome groups
+    t2 = studies_to_register(recs_fx, census_fx, hazard=_stub_hazard).set_index("active")
+    assert t2.loc["chlorpyrifos", ["n_studies", "n_records"]].tolist() == [1, 3]
+    assert t2.loc["chlorpyrifos", "directions"] == "positive 2; null 1"
+
+
+def test_studies_to_register_carries_status_crops_and_hazard():
+    t2 = studies_to_register(recs_fx, census_fx, hazard=_stub_hazard).set_index("active")
+    assert set(t2.index) == {"ddt", "hch", "endosulfan", "chlorpyrifos"}   # molecule level, main layer only
+    assert t2.loc["chlorpyrifos", ["status", "n_food_crops", "n_food_pairs_no_mrl"]].tolist() == [
+        "restricted_registered", 3, 1]
+    assert "ber, citrus and tobacco" in t2.loc["chlorpyrifos", "use_note"]
+    assert t2.loc["ddt", "use_note"].startswith("banned for agriculture")
+    assert t2.loc["endosulfan", ["status", "n_food_crops", "n_food_pairs_no_mrl"]].tolist() == ["banned", 0, 0]
+    assert t2.loc["ddt", ["hazard_basis", "iarc_group", "who_class"]].tolist() == ["study 25 tier", "2A", "II"]
+
+
+def test_unspecified_never_counts_for_a_target():
+    only = recs_fx[recs_fx["study_id"].isin(["S5"])]
+    out = register_to_studies(only, targets_fx)
+    assert out.filter(like="n_").sum().sum() == 0
+    assert studies_to_register(only, census_fx, hazard=_stub_hazard).empty
+
+
+def test_class_only_counts_a_study_once_however_many_class_records():
+    recs = pd.DataFrame([_rec("S9", "class", cls="organochlorine", outcome="a"),
+                         _rec("S9", "class", cls="organochlorine", outcome="b"),
+                         _rec("S9", "class", cls="organophosphate")], columns=COLS)
+    out = register_to_studies(recs, targets_fx).set_index("active")
+    assert out.loc["ddt", "n_class_only_studies"] == 1 and out.loc["chlorpyrifos", "n_class_only_studies"] == 1
+    assert out.loc["mancozeb", "n_class_only_studies"] == 0
+
+
+def test_gap_targets_require_food_pair_without_limit():
+    assert set(gap_targets(hazard_fx, census_fx).active) == {"mancozeb", "chlorpyrifos", "dicofol"}
+
+
+def test_gap_targets_columns_and_order():
+    out = gap_targets(hazard_fx, census_fx)
+    assert out.columns.tolist() == ["active", "tier", "n_food_pairs_no_mrl", "cls"]
+    assert out["active"].tolist() == ["chlorpyrifos", "mancozeb", "dicofol"]  # tier 3 first, then tier 2
+    assert out.set_index("active").loc["mancozeb", ["tier", "n_food_pairs_no_mrl", "cls"]].tolist() == [
+        "3", 1, "dithiocarbamate"]
+
+
+def test_status_shares_count_each_study_once_per_group_and_keep_zeros():
+    out = status_shares(recs_fx).set_index("fig3_group")["n_studies"]
+    # S1: ddt is banned for agriculture, hch and endosulfan banned, plus the class -> banned_or_withdrawn + class_only
+    assert out.to_dict() == {"registered": 1, "banned_or_withdrawn": 2, "refused_or_never_registered": 0,
+                             "class_only": 1, "unspecified": 1}
+
+
+def test_malformed_records_are_refused():
+    bad = recs_fx.copy()
+    bad.loc[0, "direction"] = "protective"
+    with pytest.raises(ValueError, match="direction"):
+        register_to_studies(bad, targets_fx)
+    with pytest.raises(ValueError, match="columns"):
+        register_to_studies(recs_fx.drop(columns="rob_tier"), targets_fx)
+    noname = recs_fx.copy()
+    noname.loc[1, "active"] = ""
+    with pytest.raises(ValueError, match="no active"):
+        register_to_studies(noname, targets_fx)
+
+
+def test_full_gap_targets_counts():
+    """Register data only, no literature: the 35 tier 3 and 91 tier 2 disclosed in the design document."""
+    hazard = pd.read_csv(DATA / "pinned/pesticide_hazard.csv", dtype=str, keep_default_na=False)
+    census = pd.read_csv(DATA / "pinned/census_pairs.csv", dtype=str, keep_default_na=False)
+    out = gap_targets(hazard, census)
+    assert out["tier"].value_counts().to_dict() == {"3": 35, "2": 91}
+    assert out["active"].is_unique and (out["n_food_pairs_no_mrl"] > 0).all()
