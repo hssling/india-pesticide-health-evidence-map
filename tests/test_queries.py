@@ -13,7 +13,8 @@ PESTICIDE = ["pesticide", "insecticide", "herbicide", "fungicide", "organochlori
 STATES = ["andhra pradesh", "bihar", "kerala", "punjab", "tamil nadu", "uttar pradesh", "west bengal", "maharashtra",
           "delhi", "jammu", "ladakh", "puducherry", "andaman"]
 MAIN_OUTCOMES = ["cancer", "neoplasm", "leukaemia", "lymphoma", "parkinson", "dementia", "alzheimer", "motor neuron",
-                 "neuropathy", "neurodevelopment", "autism", "adhd", "cognitive", "nerve conduction"]
+                 "neuropathy", "neurodevelopment", "autism", "adhd", "cognitive", "nerve conduction", "neurodegenerat",
+                 "tremor", "mental retardation", "cerebral palsy", "psychomotor", "hodgkin", "mesothelioma", "neurotoxic"]
 BIOMARKERS = ["micronucleus", "comet", "chromosomal aberration", "sister chromatid", "cholinesterase"]
 JOURNALS = ["Indian Journal of Occupational and Environmental Medicine", "Indian Journal of Medical Research",
             "Indian Journal of Community Medicine", "Asian Pacific Journal of Cancer Prevention", "Neurology India"]

@@ -44,10 +44,12 @@ Fixed before any search. Rules in code: `src/pem/evidence.py`; queries `data/sea
    - `acute_poisoning` acute pesticide poisoning, as exposure or outcome;
    - `poisoning_sequelae` survivors of poisoning, and their long-term outcomes (delayed neuropathy, cognitive deficit
      after poisoning), excluded with acute poisoning (author's decision, 17 Dec 2026);
-   - `out_of_scope_outcome` psychiatric (depression, anxiety, suicide), reproductive, endocrine, or any outcome not in
-     the ten groups or the biomarker list;
+   - `out_of_scope_outcome` an outcome named as psychiatric (depression, anxiety, suicide), reproductive or endocrine;
    - `no_comparison` a case report, a case series without comparison, or a cohort or cross-sectional study with no
      comparison group or gradient.
+   Two codes are not exclusions: `outcome_unclassified` (an outcome the rules cannot place, or none given) and
+   `india_separability_unclear` (a multi-country paper with no answer on separable Indian results). The study is kept
+   and goes to adjudication; only an outcome named as psychiatric, reproductive or endocrine is `out_of_scope_outcome`.
    Poisoning and suicide are never search terms; those records are met at screening and excluded here.
 8. **Study and association record.** A study is one population; its papers are linked, with the most complete report as
    primary (`pem.evidence.link_reports`). An association record is one study x pesticide x outcome group. Tables report

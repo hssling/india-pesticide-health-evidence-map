@@ -10,7 +10,8 @@ from pem.linkage import RECORD_COLUMNS
 DOCS = Path(__file__).resolve().parents[1] / "docs"
 PROMPTS = DOCS / "prompts"
 REASONS = ["not_india", "diaspora", "india_not_separable", "animal_or_in_vitro", "review", "acute_poisoning",
-           "poisoning_sequelae", "out_of_scope_outcome", "no_comparison", "include"]
+           "poisoning_sequelae", "out_of_scope_outcome", "no_comparison", "include", "outcome_unclassified",
+           "india_separability_unclear"]
 
 
 def _text(path):

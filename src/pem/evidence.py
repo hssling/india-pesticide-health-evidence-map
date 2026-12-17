@@ -15,27 +15,41 @@ OUTCOME_GROUPS = ("haem_cancer", "breast_cancer", "other_solid_cancer", "childho
                   "dementia_cognitive", "mnd", "neuropathy", "neurodevelopment", "adult_function")
 
 _CANCER = re.compile(r"cancer|carcinoma|neoplas|tumou?r|malignan|sarcoma|melanoma|glioma|blastoma|leuk(a)?emia|"
-                     r"lymphoma|myeloma|myelodysplas|oncogen", re.I)
-_CHILD = re.compile(r"child|infant|adolescen|paediatric|pediatric|\bunder (?:15|5)\b|<\s?15", re.I)
+                     r"lymphoma|myeloma|myelodysplas|hodgkin|mesothelioma|oncogen", re.I)
+_CHILD = re.compile(r"\b(?:school)?child|\binfan|\badolescen|\bp(?:a)?ediatric|\bunder (?:15|5)\b|<\s?15", re.I)
+# a covariate, not a population: "breast cancer and number of children"
+_CHILDREN_AS_COVARIATE = re.compile(r"\b(?:number|no\.?|numbers) of (?:living )?children|children ever born|\bparity\b", re.I)
 _CHILD_ONLY_TUMOUR = re.compile(r"neuroblastoma|wilms|retinoblastoma|medulloblastoma|hepatoblastoma", re.I)
 _HAEM = re.compile(r"leuk(a)?emia|lymphoma|myeloma|hodgkin|myelodysplas", re.I)
 _BREAST = re.compile(r"breast", re.I)
 _PARKINSON = re.compile(r"parkinson", re.I)
 _MND = re.compile(r"motor neuron|amyotrophic|\bals\b", re.I)
-_NEURODEV = re.compile(r"autis|\badhd\b|attention[- ]deficit|intellectual disab|neurodevelopment|developmental delay|"
-                       r"\biq\b|intelligence quotient", re.I)
-_CHILD_FUNCTION = re.compile(r"cognit|neurobehavio|neuropsycholog|motor (?:function|development)|development|"
-                             r"behaviou?r|attention|memory", re.I)
+_NEURODEV = re.compile(r"autis|\badhd\b|attention[- ]deficit|intellectual disab|mental retardation|cerebral palsy|"
+                       r"neurodevelopment|developmental delay|psychomotor|\biq\b|intelligence quotient", re.I)
+_CHILD_FUNCTION = re.compile(r"cognit|neurobehavio|neuropsycholog|neurotox|neurolog|motor (?:function|development)|"
+                             r"(?:cognitive|mental|language|neuro)\s*development|behaviou?r|attention|memory", re.I)
 _NEUROPATHY = re.compile(r"neuropath|peripheral nerve", re.I)
 _DEMENTIA = re.compile(r"dementia|alzheimer|cognit|mini[- ]mental|\bmmse\b|\bmoca\b|memory", re.I)
 _FUNCTION = re.compile(r"nerve conduction|neurobehavio|neuropsycholog|vibration perception|reaction time|"
-                       r"neurological (?:function|examination)|motor function|postural", re.I)
+                       r"neurological (?:function|examination|symptom|disorder|deficit|disease)|motor (?:function|deficit)|postural|"
+                       r"tremor|neurodegenerat|neurotox", re.I)
+# psychiatric, reproductive and endocrine outcomes: out of scope by name (a cancer of these organs is a cancer, and
+# outcome_group sees it first). An outcome in neither list is "unclassified", never "out of scope".
+_OUT_OF_SCOPE = re.compile(r"depress|anxiety|suicid|psychiatr|schizophren|bipolar|psychosis|mood|stress disorder|"
+                           r"infertil|fertility|sperm|semen|abortion|miscarriage|stillbirth|preterm|birth weight|"
+                           r"birth defect|congenital|malformation|menstrua|pregnan|gestation|pubert|sex ratio|"
+                           r"cryptorchid|hypospadias|anogenital|menarche|menopaus|"
+                           r"thyroid|diabet|insulin|obes|hormon|testosterone|oestrogen|estrogen|cortisol|goit|"
+                           r"metabolic syndrome|polycystic", re.I)
 _BIOMARKER = re.compile(r"micronucle|comet|chromosom|sister[- ]chromatid|cholinesterase|genotoxic|dna damage|"
                         r"cytogenetic", re.I)
 _POISONING = re.compile(r"poison|intoxicat", re.I)
 # "no history of poisoning", "without any poisoning episode", "non-poisoned" describe people who were not poisoned
-_NOT_POISONED = re.compile(r"\b(?:no|without|never|non|excluding|excluded|free of|absence of)\b[\s-]+(?:\w+\s+){0,3}?"
-                           r"(?:poison|intoxicat)\w*", re.I)
+# ("excluded", "not included", "were not" after the word: "poisoning cases were excluded", "participants not poisoned")
+_NOT_POISONED = re.compile(
+    r"\b(?:no|not|without|never|non|excluding|excluded|free of|absence of)\b[\s-]+(?:\w+\s+){0,3}?(?:poison|intoxicat)\w*|"
+    r"(?:poison|intoxicat)\w*(?:\s+\w+){0,3}?\s+(?:(?:were|was|are|is|been|being|also|all)\s+)*"
+    r"(?:excluded|not included|not eligible|not enrolled|not recruited|ruled out|absent|not studied|omitted)", re.I)
 _SEQUELAE = re.compile(r"survivor|sequela|recovered|previous|prior|history of|delayed|long[- ]term|late effects?|"
                        r"\bafter\b.*(?:poison|intoxicat)", re.I)
 
@@ -56,8 +70,13 @@ _KEY_DOMAINS = ("confounding", "exposure", "outcome")
 _RATINGS = {"definitely_low": 0, "probably_low": 1, "probably_high": 2, "definitely_high": 3}
 
 
+def _blank(value) -> bool:
+    """None, NaN, an empty or whitespace string, or the words "nan", "none" and "unclear"."""
+    return value is None or bool(pd.isna(value)) or str(value).strip().lower() in ("", "nan", "none", "unclear")
+
+
 def _norm(text):
-    return " ".join(str(text).split()).lower()
+    return "" if _blank(text) else " ".join(str(text).split()).lower()
 
 
 def outcome_group(text: str) -> str | None:
@@ -65,8 +84,8 @@ def outcome_group(text: str) -> str | None:
     reproductive, endocrine and biomarker outcomes among them). Childhood cancer comes before the site groups, and
     haematological before breast before other solid sites; Parkinson and motor neurone disease come before the
     general neurodevelopmental and cognitive groups, neuropathy before objective function."""
-    text = str(text or "")
-    child = _CHILD.search(text)
+    text = "" if _blank(text) else str(text)
+    child = _CHILD.search(_CHILDREN_AS_COVARIATE.sub(" ", text))
     if _CANCER.search(text):
         if child or _CHILD_ONLY_TUMOUR.search(text):
             return "childhood_cancer"
@@ -92,6 +111,8 @@ def _flag(study: dict, name: str, required: bool = True) -> bool:
     """A yes/no field as a bool: the extraction CSV gives "yes" and "no", and "no" is a non-empty string. A blank optional
     field is no; a blank or unrecognised required field is refused."""
     value = study.get(name)
+    if not isinstance(value, bool) and _blank(value) and not required:
+        return False
     if isinstance(value, bool):
         return value
     text = str(value).strip().lower()
@@ -115,7 +136,12 @@ def eligible(study: dict) -> tuple[bool, str, str | None]:
     an in-scope outcome. layer is "main" (disease or measured function; wins when a study has both kinds of outcome) or
     "biomarker" (genotoxicity or cholinesterase only), and None for an exclusion. Poisoning, acute or as survivors'
     sequelae, is out; people with repeated occupational exposure are in, whenever they were tested. Language is not
-    read."""
+    read.
+
+    Two codes keep the study and send it to adjudication, because the rule cannot tell: `outcome_unclassified` (the
+    outcome is blank or matches neither an in-scope group nor the named psychiatric, reproductive and endocrine list;
+    layer None) and `india_separability_unclear` (a multi-country paper with no answer on separable Indian results).
+    Only outcomes named as out of scope are excluded as `out_of_scope_outcome`."""
     missing = [k for k in REQUIRED if k not in study]
     if missing:
         raise ValueError(f"study lacks fields {missing}")
@@ -125,8 +151,12 @@ def eligible(study: dict) -> tuple[bool, str, str | None]:
         return False, "diaspora", None
     if not _flag(study, "india"):
         return False, "not_india", None
-    if _flag(study, "multi_country", required=False) and not _flag(study, "india_separable", required=False):
-        return False, "india_not_separable", None
+    pending = None  # a question for adjudication: the study is kept, never dropped for what was not read
+    if _flag(study, "multi_country", required=False):
+        if _blank(study.get("india_separable")):
+            pending = "india_separability_unclear"
+        elif not _flag(study, "india_separable"):
+            return False, "india_not_separable", None
     if not _flag(study, "human"):
         return False, "animal_or_in_vitro", None
     if _flag(study, "review"):
@@ -134,16 +164,20 @@ def eligible(study: dict) -> tuple[bool, str, str | None]:
     poisoning = _poisoning(str(study["exposure"]), str(study["outcome"]))
     if poisoning:
         return False, poisoning, None
-    if outcome_group(study["outcome"]):
+    outcome = study["outcome"]
+    layer = None
+    if not _blank(outcome) and outcome_group(outcome):
         layer = "main"
-    elif _BIOMARKER.search(str(study["outcome"])):
+    elif not _blank(outcome) and _BIOMARKER.search(str(outcome)):
         layer = "biomarker"
-    else:
+    elif not _blank(outcome) and _OUT_OF_SCOPE.search(str(outcome)):
         return False, "out_of_scope_outcome", None
+    else:
+        pending = pending or "outcome_unclassified"  # not recognised or not given: not the same as out of scope
     if study["design"] in ("case_report", "case_series") or (
             study["design"] not in _COMPARISON_BUILT_IN and not _flag(study, "comparison")):
         return False, "no_comparison", None
-    return True, "include", layer
+    return True, pending or "include", layer
 
 
 def link_reports(papers: pd.DataFrame) -> pd.DataFrame:

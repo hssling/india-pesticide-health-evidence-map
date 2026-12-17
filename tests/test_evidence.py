@@ -229,3 +229,87 @@ def test_a_blank_or_unrecognised_flag_is_refused_when_required():
         eligible({**BASE, "india": ""})
     with pytest.raises(ValueError, match="review"):
         eligible({**BASE, "review": "maybe"})
+
+
+# ---- review fixes: an includable study must never be dropped silently ----
+
+IN_SCOPE_OUTCOMES = {
+    "tremor": "adult_function", "neurodegenerative disease": "adult_function",
+    "neurological symptoms": "adult_function", "neurological disorders": "adult_function",
+    "neurotoxicity": "adult_function", "motor deficits": "adult_function",
+    "mental retardation": "neurodevelopment", "cerebral palsy": "neurodevelopment",
+    "psychomotor development": "neurodevelopment", "Hodgkin disease": "haem_cancer",
+    "mesothelioma": "other_solid_cancer", "neurotoxicity in children": "neurodevelopment",
+}
+
+
+@pytest.mark.parametrize("text,group", IN_SCOPE_OUTCOMES.items())
+def test_in_scope_outcomes_the_first_vocabulary_missed(text, group):
+    assert outcome_group(text) == group
+    assert eligible({**BASE, "outcome": text}) == (True, "include", "main")
+
+
+@pytest.mark.parametrize("outcome", ["serum zinc and some novel marker", "unusual finding X", "xyzzy"])
+def test_an_unrecognised_outcome_is_not_excluded(outcome):
+    # the function must be able to say "I do not know" without dropping the study
+    assert eligible({**BASE, "outcome": outcome}) == (True, "outcome_unclassified", None)
+
+
+@pytest.mark.parametrize("outcome", ["", "  ", None, float("nan")])
+def test_a_blank_or_missing_outcome_is_not_excluded(outcome):
+    assert eligible({**BASE, "outcome": outcome}) == (True, "outcome_unclassified", None)
+
+
+def test_an_unclassified_outcome_still_meets_the_other_exclusions():
+    assert eligible({**BASE, "outcome": "xyzzy", "review": True})[:2] == (False, "review")
+    assert eligible({**BASE, "outcome": "xyzzy", "comparison": False})[:2] == (False, "no_comparison")
+
+
+@pytest.mark.parametrize("outcome", [
+    "depression", "anxiety", "suicidal ideation", "schizophrenia", "male infertility", "sperm count", "semen quality",
+    "spontaneous abortion", "stillbirth", "preterm birth", "low birth weight", "congenital malformations",
+    "pubertal development in adolescent boys", "menstrual irregularity", "hypothyroidism", "thyroid function",
+    "diabetes", "insulin resistance", "testosterone level", "obesity"])
+def test_psychiatric_reproductive_and_endocrine_outcomes_are_named_and_out(outcome):
+    assert eligible({**BASE, "outcome": outcome})[:2] == (False, "out_of_scope_outcome")
+
+
+def test_a_cancer_of_an_endocrine_or_reproductive_organ_is_still_in():
+    assert eligible({**BASE, "outcome": "thyroid cancer"}) == (True, "include", "main")
+    assert eligible({**BASE, "outcome": "testicular cancer"}) == (True, "include", "main")
+
+
+@pytest.mark.parametrize("exposure", [
+    "sprayers; poisoning cases were excluded", "participants not poisoned", "poisoning cases not included",
+    "farmers (those with poisoning were excluded)", "intoxication cases ruled out", "sprayers, never poisoned",
+    "workers; no poisoning"])
+def test_a_negation_after_the_word_keeps_the_study(exposure):
+    assert eligible({**BASE, "exposure": exposure}) == (True, "include", "main")
+
+
+def test_a_real_poisoning_study_with_a_nearby_negation_is_still_out():
+    assert eligible({**BASE, "exposure": "acute poisoning cases; controls were not exposed"})[1] == "acute_poisoning"
+
+
+def test_link_reports_treats_missing_labels_as_blank_not_as_one_population():
+    for missing in (float("nan"), None, pd.NA):
+        papers = three_fx.assign(population=["Kerala sprayers cohort", missing, missing]).astype({"population": object})
+        with pytest.raises(ValueError, match="population"):
+            link_reports(papers)
+
+
+@pytest.mark.parametrize("text,group", [
+    ("breast cancer and number of children", "breast_cancer"), ("lymphoma, no. of children as covariate", "haem_cancer"),
+    ("cancer; children ever born", "other_solid_cancer"), ("cancer in schoolchildren", "childhood_cancer"),
+    ("pubertal development in adolescent boys", None), ("growth and development of infants", None),
+    ("cognitive development in infants", "neurodevelopment"),
+])
+def test_child_word_and_development_word_are_not_over_read(text, group):
+    assert outcome_group(text) == group
+
+
+@pytest.mark.parametrize("blank", ["", None, float("nan"), "unclear"])
+def test_a_blank_india_separable_on_a_multi_country_paper_is_not_an_exclusion(blank):
+    study = {**BASE, "multi_country": "yes", "india_separable": blank}
+    assert eligible(study) == (True, "india_separability_unclear", "main")
+    assert eligible({**study, "review": True})[:2] == (False, "review")

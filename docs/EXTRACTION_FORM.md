@@ -74,8 +74,10 @@ items, so "most other applicable items" cannot be applied. The function therefor
 - tier `2`: everything else, including a single probably-high item;
 - `not_assessable`: `fulltext_status` is `abstract_only`, whatever the ratings.
 No study is excluded for its tier; the tier is reported with each association record (`rob_tier`) and the counts are
-shown by tier. This departure (a single definitely-high key item makes tier 3, because no other items are rated) is
-recorded for the analysis plan as a deviation from Table 6.
+shown by tier. Tier 1 also departs from Table 6, which asks for low risk on "most other applicable items" as well; with only three
+domains rated that condition is unavailable, so tier 1 is all three key items low. Tier 3 departs too: a single
+definitely-high key item makes tier 3, because no other items are rated. Both are recorded for the analysis plan as
+deviations from Table 6.
 
 **Biomarker layer.** A four-item checklist (`bm_comparison`: a comparison group; `bm_lab_blinded`: laboratory blind to
 exposure group; `bm_n_adequate`: sample size stated and adequate; `bm_smoking_age`: smoking and age controlled or
