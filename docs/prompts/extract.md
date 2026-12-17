@@ -73,8 +73,21 @@ highest-level estimate it reports, and say which in `notes`).
 | outcome_group | `haem_cancer`, `breast_cancer`, `other_solid_cancer`, `childhood_cancer`, `parkinson`, `dementia_cognitive`, `mnd`, `neuropathy`, `neurodevelopment` or `adult_function`; for the biomarker layer `genotoxicity` or `cholinesterase`. Childhood cancer takes precedence over a site group |
 | effect_measure | OR, RR, HR, IRR, PR, SMR, mean_difference, correlation, beta, prevalence_difference, none (as printed) |
 | estimate, ci_low, ci_high | numbers as printed (do not recompute); empty if not given |
-| direction | the paper's reported finding: `positive` (higher frequency or worse function in the exposed or higher-exposure group, reported as an association by the authors, or with a confidence interval that excludes no difference), `null` (no difference or no association reported), `inverse` (lower frequency or better function in the exposed, reported as such), `mixed` (different directions across the sites or tests you pooled in this row), `not_reported` (no estimate or finding for this exposure and outcome) |
+| direction | the paper's reported finding, decided by the rule below: `positive` (higher frequency or worse function in the exposed or higher-exposure group), `null` (no difference or no association), `inverse` (lower frequency or better function in the exposed), `mixed` (different directions across the sites or tests you pooled in this row), `not_reported` (no estimate or finding for this exposure and outcome) |
+| direction_rule | which rule decided `direction`: `interval`, `authors` or `not_applicable` (see below) |
 | notes | anything needed to read the row (one short sentence) |
+
+**How `direction` is decided, and `direction_rule`.** Where the paper prints a confidence interval for the estimate (both
+`ci_low` and `ci_high`), the confidence interval decides, and `direction_rule` is `interval`: `positive` or `inverse` if
+the interval excludes the no-difference value (1 for a ratio, 0 for a difference, correlation or coefficient), on the
+side of higher frequency or worse function (`positive`) or lower frequency or better function (`inverse`), and `null` if
+the interval contains it. The interval decides even when it conflicts with the authors' wording: a paper that says "no
+significant association" but prints an interval that excludes no difference is `positive` (or `inverse`), and a paper
+that says "significant" but prints an interval that contains it is `null`. Where the paper prints no interval, the
+authors' stated significance decides, and `direction_rule` is `authors`: `positive` or `inverse` if they report the
+difference as significant or as an association (by the direction of the estimate or finding), `null` if they report no
+significant difference or no association. `not_applicable` is for `not_reported` and `mixed` rows only. A p-value we
+compute ourselves is never used, and the interval is never recomputed: only one the paper prints counts.
 
 Leave the paper-only columns empty on association rows, and the association columns empty on the paper row. When an
 exposure is measured as a metabolite (p,p'-DDE, 3-PBA, dialkyl phosphates), name the metabolite in
@@ -86,7 +99,7 @@ class.
 A CSV file with exactly this header, then the paper row and association rows of every paper in batch order:
 
 ```
-paper,row_type,language,report_type,fulltext_status,population,india,diaspora,human,review,multi_country,india_separable,design,design_group,comparison,state,period,n_total,exposure,exposure_route,exposure_method,outcome,layer,eligibility,reason,rob_confounding,rob_exposure,rob_outcome,bm_comparison,bm_lab_blinded,bm_n_adequate,bm_smoking_age,linked_reports,pesticide_as_named,active,cls,level,outcome_text,outcome_group,effect_measure,estimate,ci_low,ci_high,direction,notes
+paper,row_type,language,report_type,fulltext_status,population,india,diaspora,human,review,multi_country,india_separable,design,design_group,comparison,state,period,n_total,exposure,exposure_route,exposure_method,outcome,layer,eligibility,reason,rob_confounding,rob_exposure,rob_outcome,bm_comparison,bm_lab_blinded,bm_n_adequate,bm_smoking_age,linked_reports,pesticide_as_named,active,cls,level,outcome_text,outcome_group,effect_measure,estimate,ci_low,ci_high,direction,direction_rule,notes
 ```
 
 Quote any cell that contains a comma. Every paper in the batch has exactly one paper row.

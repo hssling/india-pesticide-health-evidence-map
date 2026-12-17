@@ -318,7 +318,13 @@ and the direction of the reported associations.
 worse function in the exposed or higher-exposure group, reported as an association by the authors or with a confidence
 interval that excludes no difference), `null` (no difference or no association reported), `inverse` (lower frequency or
 better function in the exposed, reported as such), `mixed` (different directions across the sites or tests pooled in one
-row), `not_reported`. The authors' statement and the interval decide, not a p-value threshold of ours. Table 2 reports the
+row), `not_reported`. **Tie-break:** where the paper prints a confidence interval, the confidence interval decides when it conflicts with the
+authors' wording (a paper that says "no significant association" but prints an interval that excludes no difference is
+`positive` or `inverse`; one that says "significant" with an interval that contains it is `null`); where there is no
+interval, the authors' stated significance decides. The rule that fired is recorded on every association row in
+`direction_rule` (`interval`, `authors`, or `not_applicable` for `not_reported` and `mixed` rows;
+`pem.evidence.direction_rule_problem` checks it), and the verification pass checks `direction` against the same rule. We
+compute no p-value of our own and recompute no interval. Table 2 reports the
 number of association records in each direction as extracted; the records are not summed into a vote, and no direction
 is derived for a study from several records.
 

@@ -110,3 +110,36 @@ def test_full_text_sources_named_in_the_protocol_and_the_plan_are_the_ones_the_c
         assert "Unpaywall" not in flat, name
         assert "Europe PMC, PubMed Central and OpenAlex" in flat, name
     assert "openalex" in fulltext.OPENALEX and not hasattr(fulltext, "UNPAYWALL")
+
+
+# D-13 (deferred 25): "positive" and "null" could both be satisfied by "no significant association" with an interval that
+# excludes no difference. The ruling: the interval decides when it conflicts with the authors' wording; with no interval
+# the authors' stated significance decides; the rule that fired is recorded on every association row.
+def test_direction_tie_break_is_in_the_prompt_the_form_and_the_plan_and_the_rule_is_a_column():
+    from pem.evidence import ASSOCIATION_COLUMNS, DIRECTION_RULES
+    assert DIRECTION_RULES == ("interval", "authors", "not_applicable")
+    assert ASSOCIATION_COLUMNS.index("direction_rule") == ASSOCIATION_COLUMNS.index("direction") + 1
+    for path in (PROMPTS / "extract.md", DOCS / "EXTRACTION_FORM.md", DOCS / "ANALYSIS_PLAN.md"):
+        flat = " ".join(_text(path).split())
+        assert "confidence interval decides" in flat, path.name
+        assert "stated significance decides" in flat, path.name
+        for rule in DIRECTION_RULES:
+            assert f"`{rule}`" in flat, (path.name, rule)
+    assert "no significant association" in " ".join(_text(PROMPTS / "extract.md").split())
+    assert "direction_rule" in _text(PROMPTS / "verify.md")
+
+
+def test_direction_rule_problems_are_found_on_a_row():
+    from pem.evidence import direction_rule_problem
+    row = lambda **kw: {"direction": "positive", "direction_rule": "interval", "ci_low": "1.2", "ci_high": "2.4", **kw}  # noqa: E731
+    assert direction_rule_problem(row()) is None
+    assert direction_rule_problem(row(direction_rule="authors", ci_low="", ci_high="")) is None
+    assert direction_rule_problem(row(direction="not_reported", direction_rule="not_applicable", ci_low="", ci_high="")) is None
+    assert direction_rule_problem(row(direction="mixed", direction_rule="not_applicable")) is None
+    assert "interval" in direction_rule_problem(row(ci_low="", ci_high=""))                 # rule says interval, none given
+    assert "authors" in direction_rule_problem(row(direction_rule="authors"))               # an interval exists, so it decides
+    assert "not_applicable" in direction_rule_problem(row(direction_rule="not_applicable"))
+    assert "not_applicable" in direction_rule_problem(row(direction="not_reported", direction_rule="authors", ci_low="", ci_high=""))
+    assert "direction_rule" in direction_rule_problem(row(direction_rule=""))
+    assert "direction_rule" in direction_rule_problem(row(direction_rule="p-value"))
+    assert direction_rule_problem(row(ci_high="")) is not None                              # half an interval is not one

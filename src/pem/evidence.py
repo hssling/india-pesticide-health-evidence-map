@@ -73,7 +73,11 @@ PAPER_COLUMNS = ["language", "report_type", "fulltext_status", "population", "in
                  "rob_confounding", "rob_exposure", "rob_outcome", "bm_comparison", "bm_lab_blinded", "bm_n_adequate",
                  "bm_smoking_age", "linked_reports"]
 ASSOCIATION_COLUMNS = ["pesticide_as_named", "active", "cls", "level", "outcome_text", "outcome_group", "effect_measure",
-                       "estimate", "ci_low", "ci_high", "direction", "notes"]
+                       "estimate", "ci_low", "ci_high", "direction", "direction_rule", "notes"]
+# Which rule decided `direction` on a row (docs/prompts/extract.md): the confidence interval where one is printed, else the
+# authors' stated significance; `not_applicable` where there is no finding (`not_reported`) or the row pools opposite findings
+# (`mixed`). Recorded on every association row so that a reader can see what decided it.
+DIRECTION_RULES = ("interval", "authors", "not_applicable")
 EXTRACT_COLUMNS = ["paper", "row_type"] + PAPER_COLUMNS + ASSOCIATION_COLUMNS
 
 _REPORT_RANK = {"full_paper": 0, "preprint": 1, "short_report": 2, "conference_abstract": 3}
@@ -89,6 +93,27 @@ def _blank(value) -> bool:
 
 def _norm(text):
     return "" if _blank(text) else " ".join(str(text).split()).lower()
+
+
+def direction_rule_problem(row: dict) -> str | None:
+    """Why an association row's `direction_rule` is not consistent with its `direction` and interval, or None if it is.
+
+    `interval` needs both ends of a printed interval, `authors` needs none (an interval that exists always decides, so a row
+    that has one cannot say `authors`), and `not_applicable` goes with `not_reported` and `mixed` and with nothing else."""
+    rule = str(row.get("direction_rule") or "").strip()
+    direction = str(row.get("direction") or "").strip()
+    if rule not in DIRECTION_RULES:
+        return f"direction_rule must be one of {DIRECTION_RULES}, not {rule!r}"
+    low, high = (not _blank(row.get("ci_low"))), (not _blank(row.get("ci_high")))
+    if low != high:
+        return "ci_low and ci_high must both be given or both empty"
+    if (direction in ("not_reported", "mixed")) != (rule == "not_applicable"):
+        return "direction_rule is not_applicable exactly when direction is not_reported or mixed"
+    if rule == "interval" and not low:
+        return "direction_rule is interval but no confidence interval is given"
+    if rule == "authors" and low:
+        return "an interval is given, so the interval decides: direction_rule is interval, not authors"
+    return None
 
 
 def outcome_group(text: str) -> str | None:

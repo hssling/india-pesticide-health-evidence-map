@@ -10,7 +10,10 @@ extraction is right.
 For each row decide whether the extracted value of each of these fields matches what the paper reports for that
 pesticide and outcome: `effect_measure`, `estimate`, `ci_low`, `ci_high`, `direction`. Numbers match if they are the same
 as printed (1.8 and 1.80 are the same; 1.83 and 1.8 are not). `direction` follows the definitions in
-`docs/prompts/extract.md` (`positive`, `null`, `inverse`, `mixed`, `not_reported`).
+`docs/prompts/extract.md` (`positive`, `null`, `inverse`, `mixed`, `not_reported`), including its tie-break: the printed
+confidence interval decides, and only where there is none do the authors' words. Do not change the `direction_rule` column;
+if it is wrong for the row (it says `authors` where the paper prints an interval, or `interval` where it prints none), say so
+in `where`.
 
 **Output:** a CSV file with the header `record_id,paper,verdict,field,extracted,paper_value,where`, one row per input
 row. `verdict` is `ok` (all five fields match: leave `field, extracted, paper_value` empty and give in `where` the

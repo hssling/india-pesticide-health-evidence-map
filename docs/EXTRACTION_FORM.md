@@ -41,7 +41,8 @@ compares them). Two independent passes read every text; `pem.review.reconcile` f
 | `outcome_text` | the outcome(s) as printed; several sites of one group in one row, listed |
 | `outcome_group` | main layer: `haem_cancer`, `breast_cancer`, `other_solid_cancer`, `childhood_cancer` (takes precedence over a site group), `parkinson`, `dementia_cognitive`, `mnd`, `neuropathy`, `neurodevelopment`, `adult_function`. Biomarker layer: `genotoxicity` or `cholinesterase` (`pem.evidence.outcome_group` returns None for these) |
 | `effect_measure`, `estimate`, `ci_low`, `ci_high` | as printed, never recomputed; the verification pass compares them to the paper |
-| `direction` | the paper's reported finding: `positive`, `null`, `inverse`, `mixed`, `not_reported` |
+| `direction` | the paper's reported finding: `positive`, `null`, `inverse`, `mixed`, `not_reported`, decided by the rule in `direction_rule`: where the paper prints a confidence interval, the confidence interval decides (even against the authors' wording, so "no significant association" with an interval that excludes no difference is `positive` or `inverse`); where it prints none, the authors' stated significance decides |
+| `direction_rule` | which rule decided `direction`: `interval` (both `ci_low` and `ci_high` given), `authors` (no interval printed) or `not_applicable` (`not_reported` and `mixed` rows only); `pem.evidence.direction_rule_problem` checks a row for consistency |
 | `notes` | one short sentence |
 
 ## Risk of bias (main layer)
