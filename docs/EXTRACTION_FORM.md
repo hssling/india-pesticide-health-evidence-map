@@ -37,7 +37,7 @@ compares them). Two independent passes read every text; `pem.review.reconcile` f
 |---|---|
 | `pesticide_as_named` | name as printed; `active`, `cls` and `level` follow from it through `pem.names.resolve` |
 | `active`, `cls` | filled by the code, not the readers |
-| `level` | `molecule` (an active, a metabolite or an isomer, mapped to its parent; lindane stays its own molecule), `class`, or `unspecified` ("pesticides", "agrochemicals": counts in the map, never for a molecule or class) |
+| `level` | written by the code (`pem.names.resolve`), which replaces the reader's value: `molecule` (an active, a metabolite or an isomer, mapped to its parent; lindane stays its own molecule), `class`, or `unspecified` ("pesticides", "agrochemicals": counts in the map, never for a molecule or class) |
 | `outcome_text` | the outcome(s) as printed; several sites of one group in one row, listed |
 | `outcome_group` | main layer: `haem_cancer`, `breast_cancer`, `other_solid_cancer`, `childhood_cancer` (takes precedence over a site group), `parkinson`, `dementia_cognitive`, `mnd`, `neuropathy`, `neurodevelopment`, `adult_function`. Biomarker layer: `genotoxicity` or `cholinesterase` (`pem.evidence.outcome_group` returns None for these) |
 | `effect_measure`, `estimate`, `ci_low`, `ci_high` | as printed, never recomputed; the verification pass compares them to the paper |

@@ -209,6 +209,35 @@ def test_a_field_that_applies_to_fewer_than_twenty_records_cannot_trigger_a_redo
     assert MIN_APPLICABLE == 20
 
 
+def test_a_class_only_majority_does_not_dilute_the_molecule_field_and_the_floor_counts_applicable_records():
+    molecule_level = _full(20)
+    class_only = pd.concat([author_key(_assoc("class", "", "organochlorine")).assign(record_id=f"C{i}") for i in range(40)],
+                           ignore_index=True)
+    key = pd.concat([class_only, molecule_level], ignore_index=True)
+    ans = key.copy()
+    ans.loc[40:41, "molecule"] = "endosulfan"                        # 2 of the 20 molecule-level records are wrong
+    table = error_rate_by_field(key, ans)
+    assert table.loc["molecule", "n_na_both"] == 40 and table.loc["molecule", "n_applicable"] == 20
+    assert table.loc["molecule", "rate_applicable"] == pytest.approx(0.10)       # true 10%, not 2/60 = 3.3%
+    assert fields_to_redo(key, ans) == ["molecule"]
+    few = pd.concat([class_only, _full(19)], ignore_index=True)                  # 19 applicable: below the floor
+    wrong = few.copy()
+    wrong.loc[40, "molecule"] = "endosulfan"
+    assert error_rate_by_field(few, wrong).loc["molecule", "n_applicable"] == 19
+    assert fields_to_redo(few, wrong) == []
+
+
+def test_the_word_none_is_a_value_not_a_blank_so_a_none_effect_measure_is_an_agreement():
+    key = _full(60)
+    key.loc[:7, "effect_measure"] = "none"                            # 8 of 60 records report no estimate
+    ans = key.copy()
+    assert error_rate(key, ans)[0] == 0.0 and fields_to_redo(key, ans) == []
+    assert error_rate_by_field(key, ans).loc["effect_measure", "n_disagree"] == 0
+    ans.loc[0, "effect_measure"] = "OR"                               # but "none" against "OR" is a disagreement
+    assert error_rate(key, ans)[1]["field"].tolist() == ["effect_measure"]
+    assert error_rate_by_field(key, ans).loc["effect_measure", "n_applicable"] == 60
+
+
 def test_the_overall_rate_still_applies_when_no_field_qualifies_for_a_redo_on_its_own():
     optional = list(OPTIONAL_FIELDS)
     key = _full(60).assign(ci_low=[None] * 41 + [1.1] * 19, ci_high=[None] * 41 + [2.9] * 19,

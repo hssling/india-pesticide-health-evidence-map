@@ -68,7 +68,7 @@ highest-level estimate it reports, and say which in `notes`).
 | paper, row_type | the paper key from the `###` line; `association` |
 | pesticide_as_named | the name exactly as printed (`endosulfan`, `organochlorines`, `pesticides`); metabolites and isomers as printed (`p,p'-DDE`, `beta-HCH`): the code maps them to the parent |
 | active, cls | leave empty: the code fills them from `pesticide_as_named` |
-| level | `molecule` if a single named active, metabolite or isomer; `class` if a chemical class only; `unspecified` if "pesticides", "agrochemicals" or similar |
+| level | `molecule` if a single named active, metabolite or isomer; `class` if a chemical class only; `unspecified` if "pesticides", "agrochemicals" or similar. Give your best reading: the code overwrites it with the value from `pem.names.resolve` |
 | outcome_text | the outcome as printed |
 | outcome_group | `haem_cancer`, `breast_cancer`, `other_solid_cancer`, `childhood_cancer`, `parkinson`, `dementia_cognitive`, `mnd`, `neuropathy`, `neurodevelopment` or `adult_function`; for the biomarker layer `genotoxicity` or `cholinesterase`. Childhood cancer takes precedence over a site group |
 | effect_measure | OR, RR, HR, IRR, PR, SMR, mean_difference, correlation, beta, prevalence_difference, none (as printed) |

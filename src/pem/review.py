@@ -12,7 +12,7 @@ def _poisoning_reason(reason) -> bool:
     return bool(re.search(r"poison|intoxicat", str(reason or ""), re.I))
 
 
-def ta_route(pass1, pass2, reason1="", reason2=""):
+def ta_route(pass1, pass2, reason1, reason2):
     """Where a title-and-abstract record goes: "full_text" (either pass includes it), "adjudicate" or "exclude".
 
     A record both passes exclude goes to the adjudicator, with the reasons and the abstract, when either pass gave a
@@ -27,8 +27,9 @@ def ta_route(pass1, pass2, reason1="", reason2=""):
     return "exclude"
 
 
-def ta_keep(pass1, pass2, reason1="", reason2=""):
-    """Title and abstract: kept for full text if either pass keeps it, or for adjudication under `ta_route`."""
+def ta_keep(pass1, pass2, reason1, reason2):
+    """Title and abstract: kept for full text if either pass keeps it, or for adjudication under `ta_route`. The reasons
+    are required: a call without them would drop a poisoning-worded record silently."""
     return ta_route(pass1, pass2, reason1, reason2) != "exclude"
 
 

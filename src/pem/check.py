@@ -26,12 +26,13 @@ AUTHOR_FIELD_COLUMNS = {"molecule": "active", "class": "cls", "outcome": "outcom
                         "design": "design_group", "comparison": "comparison", "effect_measure": "effect_measure",
                         "effect_estimate": "estimate", "ci_low": "ci_low", "ci_high": "ci_high",
                         "direction": "direction", "rob_tier": "rob_tier"}
-_BLANK = ("", "nan", "none", "nat", "<na>")
+# the literal text "none" is a value, not a blank: `effect_measure` is `none` for a paper that reports no estimate
+_BLANK = ("", "nan", "nat", "<na>")
 
 
 def _cell(value) -> str | Decimal | None:
     """A comparable form: None for a blank, a Decimal for a number (so 1.8 and 1.80 are the same printed number, and
-    1.83 and 1.8 are not), otherwise the trimmed lower-case text."""
+    1.83 and 1.8 are not), otherwise the trimmed lower-case text. The words "none" and "n/a" are values."""
     if value is None or (not isinstance(value, str) and bool(pd.isna(value))):
         return None
     text = " ".join(str(value).split()).lower()
@@ -168,7 +169,8 @@ def author_key(records: pd.DataFrame) -> pd.DataFrame:
 
 
 def _author_cells(key: pd.DataFrame, answers: pd.DataFrame, fields, optional):
-    """(disagreements, records checked, blank-in-both counts per field) for the author's answers against the key."""
+    """(disagreements, records checked, blank-in-both counts per field, `n/a`-in-both counts per field) for the author's
+    answers against the key."""
     fields = list(fields)
     left, right = _prepare(key, fields, "key"), _prepare(answers, fields, "answers")
     unanswered, extra = sorted(set(left.index) - set(right.index)), sorted(set(right.index) - set(left.index))
@@ -176,7 +178,7 @@ def _author_cells(key: pd.DataFrame, answers: pd.DataFrame, fields, optional):
         raise ValueError(f"records with no answer: {unanswered}")
     if extra:
         raise ValueError(f"answers for records that are not in the key: {extra}")
-    rows, blank_both = [], dict.fromkeys(fields, 0)
+    rows, blank_both, na_both = [], dict.fromkeys(fields, 0), dict.fromkeys(fields, 0)
     for rid in sorted(left.index):
         for name in fields:
             k, a = _cell(left.at[rid, name]), _cell(right.at[rid, name])
@@ -185,10 +187,12 @@ def _author_cells(key: pd.DataFrame, answers: pd.DataFrame, fields, optional):
                 if name in optional:
                     continue
             elif k == a:
+                if k == NOT_APPLICABLE:
+                    na_both[name] += 1
                 continue
             rows.append((rid, name, _show(left.at[rid, name]), _show(right.at[rid, name])))
     bad = pd.DataFrame(rows, columns=["record_id", "field", "key", "answer"])
-    return bad, len(left), pd.Series(blank_both)
+    return bad, len(left), pd.Series(blank_both), pd.Series(na_both)
 
 
 def error_rate(key: pd.DataFrame, answers: pd.DataFrame, fields=AUTHOR_CHECK_FIELDS,
@@ -197,20 +201,23 @@ def error_rate(key: pd.DataFrame, answers: pd.DataFrame, fields=AUTHOR_CHECK_FIE
     rate is the share of checked cells (record x field) that differ, over all cells; the frame lists each difference.
     A record the author did not answer, or an answer for a record that is not in the key, is refused: a blank would be
     counted as an error or as agreement without being either. A blank in both is an agreement only for `optional`."""
-    bad, n_records, _ = _author_cells(key, answers, fields, optional)
+    bad, n_records, _, _ = _author_cells(key, answers, fields, optional)
     return len(bad) / (n_records * len(list(fields))), bad
 
 
 def error_rate_by_field(key: pd.DataFrame, answers: pd.DataFrame, fields=AUTHOR_CHECK_FIELDS,
                         optional=OPTIONAL_FIELDS) -> pd.DataFrame:
-    """One row per field: n_checked (records), n_blank_both, n_disagree, `rate` over all records and `rate_applicable`
-    over the records where the field was not blank in both, so the dilution by empty optional fields is visible. The
-    redo is judged on `rate_applicable` (see `fields_to_redo`)."""
+    """One row per field: n_checked (records), n_blank_both, n_disagree, n_na_both, `rate` over all records and
+    `rate_applicable` over the records where the field applies. A field does not apply to a record where key and answer
+    are both `n/a` (any field), or both blank for an optional field; those records are not in `n_applicable`, so the
+    dilution is visible and cannot hide an error rate. The redo, and the floor of `MIN_APPLICABLE`, are judged on
+    `n_applicable` and `rate_applicable` (see `fields_to_redo`)."""
     fields = list(fields)
-    bad, n, blank = _author_cells(key, answers, fields, optional)
+    bad, n, blank, na = _author_cells(key, answers, fields, optional)
     n_bad = bad["field"].value_counts().reindex(fields, fill_value=0)
-    applicable = pd.Series({f: n - (blank[f] if f in optional else 0) for f in fields})
-    out = pd.DataFrame({"n_checked": n, "n_blank_both": blank, "n_disagree": n_bad, "n_applicable": applicable})
+    applicable = pd.Series({f: n - na[f] - (blank[f] if f in optional else 0) for f in fields})
+    out = pd.DataFrame({"n_checked": n, "n_blank_both": blank, "n_disagree": n_bad, "n_na_both": na,
+                        "n_applicable": applicable})
     out["rate"] = out["n_disagree"] / out["n_checked"]
     out["rate_applicable"] = (out["n_disagree"] / out["n_applicable"].where(out["n_applicable"] > 0)).fillna(0.0)
     return out.rename_axis("field")

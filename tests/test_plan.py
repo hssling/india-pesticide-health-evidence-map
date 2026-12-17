@@ -268,14 +268,35 @@ def test_the_outcome_group_order_in_the_plan_is_the_order_the_code_tests():
     assert evidence.outcome_group("MMSE score in adults") == "dementia_cognitive" and "Adult cognitive test scores" in flat
 
 
-def test_every_reason_code_the_code_can_return_or_the_prompts_allow_is_in_the_plan():
-    for code in ("not_india", "diaspora", "india_not_separable", "animal_or_in_vitro", "review", "acute_poisoning",
-                 "poisoning_sequelae", "out_of_scope_outcome", "no_comparison", "outcome_unclassified",
-                 "india_separability_unclear", "comparison_not_stated", "poisoning_to_adjudicate", "duplicate_text",
-                 "not_obtained_text", "retracted"):
+def _backticked_codes(text):
+    return set(re.findall(r"`([a-z]+(?:_[a-z]+)*)`", text))
+
+
+def test_every_reason_code_the_prompts_and_protocol_allow_is_in_the_plan_and_the_documents_agree():
+    docs = ROOT / "docs"
+    extract = (docs / "prompts" / "extract.md").read_text(encoding="utf-8")
+    ta = (docs / "prompts" / "ta_screen.md").read_text(encoding="utf-8")
+    protocol = (docs / "SCREENING_PROTOCOL.md").read_text(encoding="utf-8")
+    line = next(row for row in extract.splitlines() if row.startswith("| eligibility, reason |"))
+    full_text_codes = {c.strip() for c in re.sub(r"\(.*?\)", "", line.split("one of:")[1].split("|")[0]).split(",")}
+    exclude_block = ta.split("**Exclude**")[1].split("When in doubt")[0]
+    ta_codes = set(re.findall(r"^- `([a-z_]+)` ", exclude_block, re.M))
+    assert len(full_text_codes) == 11 and len(ta_codes) >= 8, (full_text_codes, ta_codes)
+    # the title-and-abstract list is a subset of the full-text list, except the one code folded into another
+    assert ta_codes <= full_text_codes, ta_codes - full_text_codes
+    assert full_text_codes - ta_codes <= {"india_not_separable", "not_obtained_text"}, full_text_codes - ta_codes
+    assert "`india_not_separable` into `not_india`" in " ".join(PLAN.split())
+    exclude_items = protocol.split("7. **Exclude**")[1].split("Poisoning and suicide are never search terms")[0]
+    protocol_codes = _backticked_codes(exclude_items) - {"include"}
+    protocol_codes = {c for c in protocol_codes if "." not in c and c not in {"provisional_reason", "matched_phrase", "keep"}}
+    assert full_text_codes <= protocol_codes | {"india_not_separable"}, full_text_codes - protocol_codes
+    for code in sorted(full_text_codes | ta_codes | protocol_codes | set(evidence.ROUTING_CODES)):
         assert f"`{code}`" in PLAN, code
+    assert "`retracted`" in PLAN
     assert set(evidence.ROUTING_CODES) == {"outcome_unclassified", "india_separability_unclear",
                                            "comparison_not_stated", "poisoning_to_adjudicate"}
+    for code in full_text_codes - {"duplicate_text", "not_obtained_text"}:      # the rules in code produce the others
+        assert code in inspect.getsource(evidence), code
 
 
 def test_zenodo_metadata_cites_study_30_as_a_source_and_study_31_as_the_pipeline():
@@ -341,3 +362,26 @@ def test_retracted_is_not_listed_as_a_reader_code_and_the_update_search_and_rele
     assert "**No update search is planned.**" in flat and "one run before publication" not in flat
     assert '"The relevant reviews" are the three reviews named under' in flat
     assert "The Cureus review and the novelty claim" in flat and "PMID 41658654" in flat
+
+
+def test_round_three_rules_are_in_the_plan_and_the_prompts_and_agree_with_the_code():
+    flat = " ".join(PLAN.split())
+    for phrase in ("What is counted is **main-layer association records**",
+                   "names a molecule only in a biomarker record does **not** count for that molecule in the primary measure",
+                   "**All reports of a linked study keep their association records.**",
+                   "taken from the primary report",
+                   "A molecule named only in a non-primary report still counts",
+                   "**Title-and-abstract exclusions are not audited by the author check.**",
+                   "both go to adjudication", "`unverifiable`", "converted to a verifier value frame",
+                   "**The code writes `level`, not the reader.**", "returns more records", "both reasons and the abstract"):
+        assert phrase in flat, phrase
+    assert "which is broader" not in flat and "the reasons and the matched phrase" not in flat
+    docs = ROOT / "docs"
+    verify = " ".join((docs / "prompts" / "verify.md").read_text(encoding="utf-8").split())
+    assert "round only" not in verify
+    adjudicate = (docs / "prompts" / "adjudicate.md").read_text(encoding="utf-8")
+    assert "**Records routed at title and abstract.**" in adjudicate and "`id,decision,reason`" in adjudicate
+    protocol = " ".join((docs / "SCREENING_PROTOCOL.md").read_text(encoding="utf-8").split())
+    assert "at least 20 sampled records" in protocol and "overall rate" in protocol and "the three reviews" in protocol
+    for name in ("prompts/extract.md", "EXTRACTION_FORM.md"):
+        assert "pem.names.resolve" in (docs / name).read_text(encoding="utf-8")

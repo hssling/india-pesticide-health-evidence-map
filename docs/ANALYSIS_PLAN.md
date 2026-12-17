@@ -40,10 +40,12 @@ Page numbers in this plan and in the data files are PDF page numbers unless "pri
 ## Primary measure, hypothesis and sensitivity analyses
 
 - **Primary measure.** The number of the 35 tier 3 pesticides, out of 35, with **zero** included main-layer,
-  individual-level, molecule-level Indian studies (`pem.linkage.headline`, `n_no_study`). A study counts for a pesticide
-  only if it is an included main-layer study, is not ecological, and names the molecule itself, or its parent,
-  metabolite or isomer (see "Naming"). Class-only studies, biomarker-layer studies and ecological studies do not count
-  toward it.
+  individual-level, molecule-level Indian studies (`pem.linkage.headline`, `n_no_study`). What is counted is
+  **main-layer association records**: a study counts for a pesticide only through an included, non-ecological,
+  main-layer association record that names the molecule itself, or its parent, metabolite or isomer (see "Naming"). A
+  study with outcomes in both layers that names a molecule only in a biomarker record does **not** count for that
+  molecule in the primary measure; that record counts only in sensitivity analysis (b). Class-only records, biomarker
+  records and ecological records do not count toward the primary measure.
 - **What the measure covers.** The 35 tier 3 pesticides that have at least one registered food pair without a residue
   limit. Study 25 graded only the 226 pesticides that have such a pair, so "all high-hazard registered pesticides" is
   not a population this study can speak to, and the paper does not claim to.
@@ -69,7 +71,8 @@ Page numbers in this plan and in the data files are PDF page numbers unless "pri
   exchange) and cholinesterase activity (AChE, BChE).
 - **Studies with both kinds of outcome are extracted for both.** Such a study sits in the main layer for Table 1 and
   Fig. 2; its biomarker outcomes are extracted as their own association records and counted in the biomarker layer and
-  Table 4. The number of studies in both layers is reported (`pem.linkage.layer_overlap`), so the two layers are not
+  Table 4, and in sensitivity analysis (b) but not in the primary measure (the primary measure counts main-layer
+  records). The number of studies in both layers is reported (`pem.linkage.layer_overlap`), so the two layers are not
   mistaken for disjoint sets of studies.
 - **Linkage in both directions** (questions 3 and 4).
 - **Outcome groups** (`pem.evidence.OUTCOME_GROUPS`). The rules test them in this order:
@@ -174,7 +177,10 @@ freeze is logged in `docs/DEVIATIONS.md` before it is used.
   extraction. A model is not changed without a dated entry in `docs/DEVIATIONS.md`. **Both readers are Claude-family
   models, so their errors may be correlated**: agreement between them is weaker evidence of correctness than agreement
   between independent human readers would be. That is why every estimate is verified against the paper, and why the
-  author checks a sample of included records and of exclusions.
+  author checks a sample of included records and of exclusions at full text. **Title-and-abstract exclusions are not
+  audited by the author check.** Their safeguards are the second pass (a record goes to full text if either pass keeps
+  it), the rule "include when in doubt" (`docs/prompts/ta_screen.md`), the adjudication of poisoning-worded
+  exclusions, the hand search of five journals, and the backward citations of every included study.
 - **Agreement, pre-specified.** The paper reports, between the two reader passes, percent agreement and Cohen's kappa for
   the title-and-abstract decision and for full-text eligibility, and percent agreement for each extracted field.
 - **Title and abstract.** Two independent passes that do not see each other's decisions. A record goes to full text if
@@ -213,7 +219,8 @@ freeze is logged in `docs/DEVIATIONS.md` before it is used.
   decision of 17 December 2026); `out_of_scope_outcome` (an outcome named as psychiatric, reproductive or endocrine);
   `no_comparison` (a case report, a case series without comparison, or a cohort or cross-sectional study with no
   comparison group or gradient). The readers may also write `duplicate_text` and `not_obtained_text` before the rules
-  run. `retracted` is not a reader's code: it is set by the retraction check (see "Retractions") and appears as its own
+  run. At title and abstract the readers use a shorter list (`docs/prompts/ta_screen.md`) and fold
+  `india_not_separable` into `not_india`; the two are told apart at full text. `retracted` is not a reader's code: it is set by the retraction check (see "Retractions") and appears as its own
   line in the PRISMA flow.
 - **Four codes are not exclusions**: `outcome_unclassified`, `india_separability_unclear`, `comparison_not_stated` and
   `poisoning_to_adjudicate` (see "Deviations and adaptations").
@@ -223,7 +230,7 @@ freeze is logged in `docs/DEVIATIONS.md` before it is used.
   the paper: chronic or repeated exposure that people were tested for stays in, however the paper words the condition
   ("chronic poisoning", "intoxication"); an acute episode, or survivors' later outcomes, go out with the matching code.
   **At title and abstract** (`pem.review.ta_route`), a record that either pass includes goes to full text. A record both
-  passes exclude goes to the adjudicator, with the reasons and the matched phrase, whenever either pass gave a poisoning
+  passes exclude goes to the adjudicator, with both reasons and the abstract, whenever either pass gave a poisoning
   reason: both passes saying poisoning, or one saying poisoning and the other a different exclusion reason. It is never
   dropped silently. If the adjudicator keeps it, it proceeds to full text as an ordinary include, and the full-text
   poisoning rule above applies there independently. The author is not asked to settle poisoning records: the author check
@@ -237,6 +244,10 @@ freeze is logged in `docs/DEVIATIONS.md` before it is used.
     (`data/extraction/population_map.csv`), and `link_reports` runs on the reconciled labels.
   - An **association record** is one study x pesticide (molecule or class) x outcome group. Tables report studies and
     records side by side, so neither inflates the other.
+  - **All reports of a linked study keep their association records.** The study is the unit for counting studies, but
+    the molecules a study names are collected across every one of its reports. If the same study x pesticide x outcome
+    group is reported in two papers it is one record, taken from the primary report. A molecule named only in a
+    non-primary report still counts for the study.
 
 ### Naming and the three linkage levels
 
@@ -253,6 +264,9 @@ with "results seen: yes", because the study that carried the name has been read.
 - **Metabolites map to their parent** (p,p'-DDE to DDT) and **isomers to the parent active** (alpha-, beta- and
   gamma-HCH to HCH), with lindane kept as its own registered entry (a decision of the study design, listed here).
 - Every record has one of three linkage levels (`pem.linkage`):
+  - **The code writes `level`, not the reader.** The value from `pem.names.resolve` replaces whatever the reader wrote,
+    as it does for `active` and `cls`, so a reader's slip cannot move a record between levels. The one exception is a name
+    the tables return as `unresolved`, which the adjudicator settles (see below).
   - `molecule`: an active, metabolite or isomer, linked to the register;
   - `class`: a study that names only a class (for example "organochlorines"); it is reported as "class only, not
     linkable to a molecule". It counts in the evidence map but not in the molecule-level linkage;
@@ -354,8 +368,11 @@ measure), with the same share for the 91 tier 2 pesticides beside it.
 - **Verification of every estimate.** Every extracted effect estimate and direction gets a full second-model
   verification pass (`docs/prompts/verify.md`, `claude-sonnet-5-5`, in a session that took no part in extraction). It
   compares `estimate`, `ci_low`, `ci_high`, `direction` and `effect_measure` (`pem.check.verify_compare`). Numbers are
-  compared as printed numbers (1.8 equals 1.80; 1.83 does not equal 1.8) and text without regard to case. Every
-  disagreement is settled against the paper by a `claude-sonnet-5-5` adjudication read and logged.
+  compared as printed numbers (1.8 equals 1.80; 1.83 does not equal 1.8; the comparison is exact, with no rounding) and
+  text without regard to case. A verifier row of `wrong` and a row of `unverifiable` both go to adjudication: every
+  disagreement is settled against the paper by a `claude-sonnet-5-5` adjudication read and logged. The verdict file the
+  verifier writes is converted to a verifier value frame by the code that calls `pem.check.verify_compare`, so the
+  comparison is made by code and not by the verifier's own judgement of "close enough".
 - **The author check is one hold of up to 80 items**, drawn with **seed 27**, and the drawn ids are written into the
   workbook sent to the author at draw time (`pem.check.write_sample`):
   - **60 association records**, stratified by layer (`pem.check.draw_sample`): allocation proportional to stratum size,
@@ -488,7 +505,7 @@ something that must not be misread. They are stated here so that they are not di
   It was later widened with `fungicid*[tiab]` and then `carbamate*[tiab]` for the class-stratified counts, so those
   counts and the 229 did not come from an identical string. **The India block and the cancer-or-neurological outcome
   block were not retained**, so the feasibility counts are **not reproducible**, and nothing in the analysis depends on
-  them. The feasibility query is **not** the registered `main_pubmed` string, which is broader. The reproducible figure
+  them. The feasibility query is **not** the registered `main_pubmed` string, which returns more records. The reproducible figure
   is the registered string's count: run as a count only, on 17 December 2026, it returns **1,178** records in PubMed. A
   count is not a retrieval of records, and it is given here so that the difference between the two strings is stated
   and not left to be inferred.
@@ -595,6 +612,21 @@ Changes made after the second review (17 December 2026):
 - `retracted` is no longer listed among the codes readers write; the Cureus review is distinguished from the novelty
   claim; "child bearing" is not a child population; the wording on the update search is flat ("none is planned") and
   "the relevant reviews" for backward citation is defined.
+
+Changes made after the third review (17 December 2026):
+- The author-check redo denominator excludes records where a field is `n/a` in both key and answer, so a majority of
+  class-only records can no longer dilute the `molecule` error rate; the floor of 20 applies to the same applicable count.
+- The literal word `none` is a value and not a blank: `effect_measure = none` is a legitimate extraction.
+- Title-and-abstract readers' reasons are now required inputs to the route (`pem.review.ta_route`, `ta_keep`) and are
+  read from the pass files (`pem.screen.routes`), so a poisoning-worded exclusion cannot be dropped by a call that omits
+  them; `docs/prompts/adjudicate.md` has a title-and-abstract section.
+- The primary measure is stated as counting main-layer association records; a biomarker record counts only in
+  sensitivity analysis (b). All reports of a linked study keep their records.
+- The reason-code lists in the prompts, the screening protocol and the plan agree (`duplicate_text`; `india_not_separable`
+  folded into `not_india` at title and abstract) and are checked against each other by a test.
+- The author-check redo rule in the screening protocol carries the floor and the overall-rate fallback; the verifier
+  prompt no longer allows rounding; who writes `level` is stated.
+- The plan says plainly that title-and-abstract exclusions are not audited by the author.
 
 ## Appendix: the registered searches
 

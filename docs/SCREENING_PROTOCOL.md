@@ -10,7 +10,8 @@ Fixed before any search. Rules in code: `src/pem/evidence.py`; queries `data/sea
      Medical Research*, *Indian Journal of Community Medicine*, *Asian Pacific Journal of Cancer Prevention* and
      *Neurology India* (ISSNs in the YAML, with where each was read) is checked for records the searches missed;
    - the backward citations of every included study (its reference list, screened for Indian human studies);
-   - the reference lists of relevant reviews, which are themselves excluded as `review`.
+   - the reference lists of the relevant reviews (the three reviews the analysis plan names under "What had been seen
+     before registration"), which are themselves excluded as `review`.
    All records are merged on PMID, DOI, or title and year (`pem.search.dedupe`).
 2. **Language.** There is no language restriction. The language of every record is recorded. A record not in English is
    read as written (the model translates it for its own reading), and the PRISMA flow reports how many records were not
@@ -76,4 +77,6 @@ Fixed before any search. Rules in code: `src/pem/evidence.py`; queries `data/sea
     (`docs/prompts/verify.md`, `claude-sonnet-5-5` in a session that took no part in extraction). The author then
     checks, in one hold, a random 60 association records stratified by layer (all of them if there are fewer) and a
     random 20 papers excluded at full text, both drawn with seed 27; an error rate above 5% in a field means a
-    targeted redo of that field. The unit, key, fields and rules are in the analysis plan.
+    targeted redo of that field, judged on the records where the field applies and only if at least 20 sampled records
+    have it applicable; below that floor the overall rate (also above 5%) decides, and sends back every field with a
+    disagreement. The unit, key, fields and rules are in the analysis plan.

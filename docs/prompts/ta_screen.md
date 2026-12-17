@@ -37,7 +37,7 @@ named), include.
 - `review` review, editorial, guideline or commentary (a review's primary studies are screened on their own)
 - `animal_or_in_vitro` animal, cell or other laboratory study
 - `no_comparison` case report, or case series without a comparison group
-- `duplicate` the same report as another record in your batch (give that record's id in the reason)
+- `duplicate_text` the same report as another record in your batch (give that record's id in the reason)
 
 When in doubt, include. A record with no abstract: include unless the title alone makes an exclusion certain. Describe
 what a study reports as a studied or reported association; do not judge what the exposure leads to.

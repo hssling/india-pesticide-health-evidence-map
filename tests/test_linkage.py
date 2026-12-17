@@ -206,6 +206,19 @@ def test_headline_counts_only_main_individual_molecule_studies_and_the_three_sen
         "a0": 0, "a1": 0, "a2": 1, "a3": 0, "a4": 0}
 
 
+def test_a_study_in_both_layers_counts_for_a_molecule_only_through_its_main_layer_records():
+    t = _targets(3)
+    recs = pd.DataFrame([
+        _rec("S1", "molecule", "a0"),                                   # S1 names a0 in the main layer
+        _rec("S1", "molecule", "a1", layer="biomarker"),                # ... and a1 only in a biomarker record
+        _rec("S2", "molecule", "a2", layer="biomarker"),                # S2 is biomarker only
+    ], columns=COLS)
+    h = headline(recs, t)
+    assert h["n_with_study"] == 1 and h["n_no_study"] == 2              # a1 and a2 have no main-layer study
+    assert h["sensitivity_biomarker"] == 0                              # counting biomarker records reaches both
+    assert layer_overlap(recs) == 1
+
+
 def test_the_hypothesis_is_refuted_at_eighteen_of_thirty_five_and_not_at_seventeen():
     t = _targets(35)
     def with_studies(k):

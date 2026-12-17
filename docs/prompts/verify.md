@@ -9,7 +9,7 @@ extraction is right.
 
 For each row decide whether the extracted value of each of these fields matches what the paper reports for that
 pesticide and outcome: `effect_measure`, `estimate`, `ci_low`, `ci_high`, `direction`. Numbers match if they are the same
-as printed (1.8 and 1.80 are the same; round only to the printed precision). `direction` follows the definitions in
+as printed (1.8 and 1.80 are the same; 1.83 and 1.8 are not). `direction` follows the definitions in
 `docs/prompts/extract.md` (`positive`, `null`, `inverse`, `mixed`, `not_reported`).
 
 **Output:** a CSV file with the header `record_id,paper,verdict,field,extracted,paper_value,where`, one row per input
