@@ -79,3 +79,37 @@ def test_http_get_can_return_bytes_and_use_a_shorter_timeout():
         return Reply(b"%PDF-1.4 \xe2")
     assert http_get("https://x", open_, lambda s: None, raw=True, timeout=45) == b"%PDF-1.4 \xe2"
     assert used == [45]
+
+
+# E-1: the registered strings are several thousand characters long, beyond what a GET request line carries, so a long
+# query is POSTed (NCBI esearch and Europe PMC searchPOST both accept a form body) and a short one is still a GET.
+def test_a_long_query_is_posted_and_a_short_one_is_a_get():
+    import json
+    from pem.fetch import EPMC_POST, EUTILS, URL_LIMIT, search_europepmc, search_pubmed
+    long_q = "x" * (URL_LIMIT + 10)
+    sent = []
+
+    def get(url):
+        sent.append(("GET", url))
+        return json.dumps({"esearchresult": {"count": "0", "idlist": []}})
+
+    def post(url, body):
+        sent.append(("POST", url, body))
+        return json.dumps({"esearchresult": {"count": "0", "idlist": []}})
+    assert search_pubmed("short", get, post) == [] and sent[-1][0] == "GET"
+    assert search_pubmed(long_q, get, post) == []
+    assert sent[-1][0] == "POST" and sent[-1][1] == EUTILS + "esearch.fcgi" and long_q in sent[-1][2]
+    with pytest.raises(ValueError, match="post"):
+        search_pubmed(long_q, get)          # never truncated, never sent as a URL that the server would cut
+    page = {"hitCount": 0, "resultList": {"result": []}}
+    sent.clear()
+    assert search_europepmc(long_q, lambda u: json.dumps(page), post=lambda u, b: sent.append((u, b)) or json.dumps(page)) == []
+    assert sent and sent[0][0] == EPMC_POST and long_q in sent[0][1]
+
+
+def test_http_post_sends_a_form_body_and_no_contact_details():
+    from pem.fetch import http_post
+    seen = []
+    assert http_post("https://x", "a=1", opener([b"ok"], seen), lambda s: None) == "ok"
+    assert seen[0].data == b"a=1" and seen[0].headers["Content-type"] == "application/x-www-form-urlencoded"
+    assert "@" not in seen[0].headers["User-agent"]

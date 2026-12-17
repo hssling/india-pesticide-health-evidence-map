@@ -170,3 +170,61 @@ def test_plural_forms_are_reachable_by_the_stems_in_the_query(queries):
     for word in ("leukaemias", "leukemias", "sarcomas", "gliomas", "dementias", "neuropathies", "polyneuropathies",
                  "tremors", "autistic", "malignancies", "malignant", "neurotoxicity", "cognition"):
         assert any(word.lower().startswith(s) for s in stems), word
+
+
+# E-1 (final review N-2): the claim is "no Indian study names molecule X", so a paper that names X must be retrieved
+# whether or not its abstract also says "pesticide". The molecule arm is checked against the name resolver and the register.
+def _molecule_terms():
+    return [str(t) for t in _spec()["molecules"]]
+
+
+def _required_actives():
+    import csv
+    import pandas as pd
+    from pem.linkage import gap_targets
+    pinned = Path(__file__).resolve().parents[1] / "data/pinned"
+    targets = gap_targets(pd.read_csv(pinned / "pesticide_hazard.csv", dtype=str, keep_default_na=False),
+                          pd.read_csv(pinned / "census_pairs.csv", dtype=str, keep_default_na=False))
+    tax = list(csv.DictReader(open(Path(__file__).resolve().parents[1] / "data/class_taxonomy.csv", encoding="utf-8")))
+    syn = pd.read_csv(pinned / "pesticide_synonyms.csv").dropna(subset=["iso_name"])
+    children = {i.lower() for i, p in zip(syn["iso_name"], syn["parent_for_mrl"]) if i.lower() != p.lower()}
+    biological = {"cymbopogon", "helicoverpa armigera nucleopolyhedrovirus", "spodoptera litura nucleopolyhedrovirus",
+                  "lecanicillium lecanii"}
+    classed = {r["active"] for r in tax if r["cls"] != "other"}
+    extras = {r["active"] for r in tax if r["register_flag"] == "not_in_register"}
+    return (set(targets["active"]) | classed | extras) - children - biological, set(targets["active"]), extras
+
+
+def test_every_molecule_term_resolves_to_a_molecule_through_the_name_resolver():
+    from pem.names import resolve
+    unresolved = [t for t in _molecule_terms() if resolve(t).level != "molecule"]
+    assert not unresolved, unresolved
+    assert len(_molecule_terms()) == len(set(t.casefold() for t in _molecule_terms()))
+
+
+def test_every_gap_list_target_every_extra_register_molecule_and_every_classed_active_is_searched_by_name():
+    from pem.names import resolve
+    required, targets, extras = _required_actives()
+    pesticide_block = [str(t).rstrip("*") for t in _spec()["pesticides"]]
+    reached = {resolve(t).active for t in _molecule_terms() + pesticide_block if resolve(t).level == "molecule"}
+    assert len(targets) == 126 and len(extras) == 6
+    missing = sorted(required - reached)
+    assert not missing, missing
+
+
+def test_the_molecule_arm_is_in_all_four_queries_and_the_register_names_are_in_the_strings(queries):
+    for key, query in queries.items():
+        for name in ("carbendazim", "abamectin", "chlorothalonil", "propiconazole", "rotenone", "hexachlorobenzene",
+                     "Bavistin", '"chlorpyrifos-methyl"', '"2,4-D acid"'):
+            assert name in query, (key, name)
+
+
+def test_the_new_cancer_terms_and_the_outcome_mesh_headings_are_in_the_main_queries_only(queries, built):
+    for key in ("main_pubmed", "main_europepmc"):
+        for stem in ("carcinogen*", "retinoblastoma*", "hepatoblastoma*", "astrocytoma*", "meningioma*", "medulloblastoma*"):
+            assert stem in queries[key], (key, stem)
+    for heading in ("Neoplasms", "Parkinson Disease", "Dementia", "Motor Neuron Disease", "Neurodegenerative Diseases",
+                    "Neurodevelopmental Disorders", "Peripheral Nervous System Diseases", "Cognitive Dysfunction"):
+        assert f'"{heading}"[Mesh]' in queries["main_pubmed"], heading
+        assert f'MESH:"{heading}"' in queries["main_europepmc"], heading
+        assert heading not in queries["biomarker_pubmed"] and heading not in queries["biomarker_europepmc"], heading

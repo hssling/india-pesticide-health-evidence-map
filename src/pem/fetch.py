@@ -8,6 +8,8 @@ from urllib.parse import quote
 from pem.search import parse_europepmc, parse_pubmed
 
 EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=1000"
+EPMC_POST = "https://www.ebi.ac.uk/europepmc/webservices/rest/searchPOST"
+URL_LIMIT = 2000  # a longer request line is POSTed: the registered search strings run to several thousand characters
 EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
 PUBMED_LIMIT, BATCH = 9999, 200
 
@@ -15,12 +17,14 @@ PUBMED_LIMIT, BATCH = 9999, 200
 AGENT = {"User-Agent": "nexus-studies-search/1.0"}  # no contact details go to outside services
 
 
-def http_get(url, opener=urllib.request.urlopen, sleep=time.sleep, tries=5, timeout=120, raw=False):
-    """GET with a pause between requests; a busy or failing server is retried, then the error is raised."""
+def http_get(url, opener=urllib.request.urlopen, sleep=time.sleep, tries=5, timeout=120, raw=False, data=None):
+    """GET (POST when `data`, bytes, is given) with a pause between requests; a busy or failing server is retried, then
+    the error is raised."""
+    headers = AGENT if data is None else {**AGENT, "Content-Type": "application/x-www-form-urlencoded"}
     for attempt in range(1, tries + 1):
         sleep(0.4)
         try:
-            with opener(urllib.request.Request(url, headers=AGENT), timeout=timeout) as reply:
+            with opener(urllib.request.Request(url, data=data, headers=headers), timeout=timeout) as reply:
                 data = reply.read()
                 return data if raw else data.decode("utf-8")
         except urllib.error.HTTPError as error:
@@ -32,16 +36,33 @@ def http_get(url, opener=urllib.request.urlopen, sleep=time.sleep, tries=5, time
         sleep(2 * attempt)
 
 
+def http_post(url, body, opener=urllib.request.urlopen, sleep=time.sleep, tries=5, timeout=120):
+    """POST a form body (a str) with the same pause, retry and contact-free agent as `http_get`."""
+    return http_get(url, opener, sleep, tries, timeout, data=body.encode("utf-8"))
+
+
+def _need_post(post):
+    if post is None:
+        raise ValueError("this query is too long for a URL; pass post=pem.fetch.http_post so that it is sent in the body, "
+                         "not truncated")
+
+
 def _check(found, total):
     if found != total:
         raise RuntimeError(f"found {found} of {total} records")
 
 
-def _europepmc_once(query, get):
+def _europepmc_once(query, get, post=None):
     """All pages of one pass, each record once, with the count the database reported last."""
     records, seen, cursor, total = [], set(), "*", 0
     while True:
-        page = json.loads(get(f"{EPMC}&cursorMark={quote(cursor)}&query={quote(query)}"))
+        url = f"{EPMC}&cursorMark={quote(cursor)}&query={quote(query)}"
+        if len(url) <= URL_LIMIT:
+            page = json.loads(get(url))
+        else:
+            _need_post(post)
+            page = json.loads(post(EPMC_POST, f"format=json&resultType=core&pageSize=1000&cursorMark={quote(cursor)}"
+                                              f"&query={quote(query)}"))
         total = page["hitCount"]
         batch = page["resultList"]["result"]
         for raw, record in zip(batch, parse_europepmc(page)):
@@ -55,17 +76,22 @@ def _europepmc_once(query, get):
         cursor = following
 
 
-def search_europepmc(query, get, passes=3):
+def search_europepmc(query, get, passes=3, post=None):
     """The index is updated while we page, so an unequal pass is repeated; a lasting mismatch stops the run."""
     for _ in range(passes):
-        records, total = _europepmc_once(query, get)
+        records, total = _europepmc_once(query, get, post)
         if len(records) == total:
             return records
     _check(len(records), total)
 
 
-def search_pubmed(query, get):
-    found = json.loads(get(f"{EUTILS}esearch.fcgi?db=pubmed&retmode=json&retmax={PUBMED_LIMIT}&term={quote(query)}"))
+def search_pubmed(query, get, post=None):
+    url = f"{EUTILS}esearch.fcgi?db=pubmed&retmode=json&retmax={PUBMED_LIMIT}&term={quote(query)}"
+    if len(url) <= URL_LIMIT:
+        found = json.loads(get(url))
+    else:
+        _need_post(post)
+        found = json.loads(post(f"{EUTILS}esearch.fcgi", f"db=pubmed&retmode=json&retmax={PUBMED_LIMIT}&term={quote(query)}"))
     found = found["esearchresult"]
     total, ids = int(found["count"]), found["idlist"]
     if total > PUBMED_LIMIT:

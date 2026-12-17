@@ -329,7 +329,7 @@ def test_the_feasibility_pesticide_block_is_printed_and_the_counts_are_said_not_
     for phrase in ("later widened with `fungicid*[tiab]` and then `carbamate*[tiab]`", "did not come from an identical string",
                    "The India block and the cancer-or-neurological outcome block were not retained",
                    "are **not reproducible**", "nothing in the analysis depends on them",
-                   "The reproducible figure is a count of the registered string", "**1,206**", "the pre-widening string"):
+                   "The reproducible figures are counts of the registered string", "**1,206**", "**1,795**", "**1,178**"):
         assert phrase in flat, phrase
     assert "not reconstruct" not in flat.lower()
 
@@ -414,10 +414,13 @@ def test_plan_discloses_the_class_na_rule_the_915_quirk_and_the_single_populatio
         assert phrase in flat, phrase
 
 
-def test_plan_gives_the_widened_count_and_says_a_trade_name_maps_to_its_active_at_molecule_level():
+def test_plan_gives_the_three_counts_each_labelled_and_pins_them_and_says_a_trade_name_maps_to_its_active_at_molecule_level():
     flat = " ".join(PLAN.split())
-    assert "returned **1,206** records" in flat and "**1,178**, the pre-widening string" in flat
-    assert "has **not been counted**" not in flat and "has not been counted" not in flat
+    assert "**First form** (generic pesticide words, with the cancer and neurological terms as first written): **1,178**" in flat
+    assert "**Second form**" in flat and "**1,206** records" in flat
+    assert "**Registered form**, the one printed in the appendix" in flat and "**1,795** records" in flat
+    assert flat.count("17 December 2026, on the same day") == 1
+    assert "has not been counted" not in flat
     assert "A trade name maps to its active ingredient at molecule level" in flat
     for example in ("Roundup to glyphosate", "Gramoxone to paraquat", "Thiodan to endosulfan"):
         assert example in flat, example
