@@ -18,21 +18,29 @@ _CANCER = re.compile(r"cancer|carcinoma|neoplas|tumou?r|malignan|sarcoma|melanom
                      r"lymphoma|myeloma|myelodysplas|hodgkin|mesothelioma|oncogen", re.I)
 _CHILD = re.compile(r"\b(?:school)?child|\binfan|\badolescen|\bp(?:a)?ediatric|\bunder (?:15|5)\b|<\s?15", re.I)
 # a covariate, not a population: "breast cancer and number of children"
-_CHILDREN_AS_COVARIATE = re.compile(r"\b(?:number|no\.?|numbers) of (?:living )?children|children ever born|\bparity\b", re.I)
+# or a relation: "women with children", "mothers whose children ..."
+_CHILDREN_AS_COVARIATE = re.compile(r"\b(?:number|no\.?|numbers) of (?:living )?children|children ever born|\bparity\b|"
+                                    r"\b(?:women|mothers?|parents?|couples?|families|men|fathers?) (?:with|of) children|"
+                                    r"\bwhose children", re.I)
 _CHILD_ONLY_TUMOUR = re.compile(r"neuroblastoma|wilms|retinoblastoma|medulloblastoma|hepatoblastoma", re.I)
-_HAEM = re.compile(r"leuk(a)?emia|lymphoma|myeloma|hodgkin|myelodysplas", re.I)
+_HAEM = re.compile(r"leuk(a)?emia|lymphoma|myeloma|hodgkin|myelodysplas|lymphatic (?:and|cancer|malignan|system|tissue)|"
+                   r"h(?:a)?emato(?:poietic|logic)", re.I)
 _BREAST = re.compile(r"breast", re.I)
 _PARKINSON = re.compile(r"parkinson", re.I)
 _MND = re.compile(r"motor neuron|amyotrophic|\bals\b", re.I)
 _NEURODEV = re.compile(r"autis|\badhd\b|attention[- ]deficit|intellectual disab|mental retardation|cerebral palsy|"
-                       r"neurodevelopment|developmental delay|psychomotor|\biq\b|intelligence quotient", re.I)
+                       r"neurodevelopment|developmental delay|developmental disorder|psychomotor|motor development|"
+                       r"learning disab|\biq\b|intelligence quotient", re.I)
 _CHILD_FUNCTION = re.compile(r"cognit|neurobehavio|neuropsycholog|neurotox|neurolog|motor (?:function|development)|"
                              r"(?:cognitive|mental|language|neuro)\s*development|behaviou?r|attention|memory", re.I)
-_NEUROPATHY = re.compile(r"neuropath|peripheral nerve", re.I)
+_NEUROPATHY = re.compile(r"neuropath|peripheral nerve|nerve damage", re.I)
 _DEMENTIA = re.compile(r"dementia|alzheimer|cognit|mini[- ]mental|\bmmse\b|\bmoca\b|memory", re.I)
 _FUNCTION = re.compile(r"nerve conduction|neurobehavio|neuropsycholog|vibration perception|reaction time|"
                        r"neurological (?:function|examination|symptom|disorder|deficit|disease)|motor (?:function|deficit)|postural|"
-                       r"tremor|neurodegenerat|neurotox", re.I)
+                       r"tremor|neurodegenerat|neurotox|"
+                       # symptoms and signs: not named as a disease, so they sit with measured function
+                       r"neurological (?:impairment|abnormalit)|\bataxi|\bgait\b|par(?:a)?esthesi|numbness|epilep|"
+                       r"(?:muscle|muscular) weakness", re.I)
 # psychiatric, reproductive and endocrine outcomes: out of scope by name (a cancer of these organs is a cancer, and
 # outcome_group sees it first). An outcome in neither list is "unclassified", never "out of scope".
 _OUT_OF_SCOPE = re.compile(r"depress|anxiety|suicid|psychiatr|schizophren|bipolar|psychosis|mood|stress disorder|"
@@ -46,9 +54,13 @@ _BIOMARKER = re.compile(r"micronucle|comet|chromosom|sister[- ]chromatid|choline
 _POISONING = re.compile(r"poison|intoxicat", re.I)
 # "no history of poisoning", "without any poisoning episode", "non-poisoned" describe people who were not poisoned
 # ("excluded", "not included", "were not" after the word: "poisoning cases were excluded", "participants not poisoned")
+# The gap between the two words may not hold a negation or a conjunction: "poisoning cases were not excluded" and
+# "poisoning patients and controls excluded" do not say that poisoning was absent.
+_GAP = r"(?:\s+(?!(?:not|no|nor|and|or|but)\b)\w+){0,3}?"
 _NOT_POISONED = re.compile(
-    r"\b(?:no|not|without|never|non|excluding|excluded|free of|absence of)\b[\s-]+(?:\w+\s+){0,3}?(?:poison|intoxicat)\w*|"
-    r"(?:poison|intoxicat)\w*(?:\s+\w+){0,3}?\s+(?:(?:were|was|are|is|been|being|also|all)\s+)*"
+    r"\b(?:no|not|without|never|non|excluding|excluded|free of|absence of)\b[\s-]+(?:(?!(?:not|no|and|or|but)\b)\w+\s+){0,3}?"
+    r"(?:poison|intoxicat)\w*|"
+    r"(?:poison|intoxicat)\w*" + _GAP + r"\s+(?:(?:were|was|are|is|been|being|also|all)\s+)*"
     r"(?:excluded|not included|not eligible|not enrolled|not recruited|ruled out|absent|not studied|omitted)", re.I)
 _SEQUELAE = re.compile(r"survivor|sequela|recovered|previous|prior|history of|delayed|long[- ]term|late effects?|"
                        r"\bafter\b.*(?:poison|intoxicat)", re.I)

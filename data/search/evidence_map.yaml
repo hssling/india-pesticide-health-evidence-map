@@ -32,7 +32,7 @@ handsearch_targets:
   - journal: Indian Journal of Occupational and Environmental Medicine
     issn_print: "0973-2284"
     issn_online: "1998-3670"
-    issn_source: "Welch Medical Library (Johns Hopkins) catalogue record, welch.jhmi.edu/journal?n=9815775 (print 0973-2284, electronic 1998-3670), as checked by the bundle B reviewer on 17 Dec 2026; the same pair is in the Wikipedia infobox. The publisher site refused automated access"
+    issn_source: "Welch Medical Library (Johns Hopkins) catalogue record, https://welch.jhmi.edu/journal?n=9815775 (print 0973-2284, online 1998-3670), checked 17 Dec 2026. The publisher site refused automated access"
   - journal: Indian Journal of Medical Research
     issn_print: "0971-5916"
     issn_online: "2839-7185"
@@ -40,7 +40,7 @@ handsearch_targets:
   - journal: Indian Journal of Community Medicine
     issn_print: "0970-0218"
     issn_online: "1998-3581"
-    issn_source: "ISSN Portal records portal.issn.org/resource/issn/0970-0218 and /1998-3581 (print and online, ISSN-L 0970-0218), as checked by the bundle B reviewer on 17 Dec 2026; the same pair is in the Wikipedia infobox. The publisher site refused automated access"
+    issn_source: "ISSN Portal record https://portal.issn.org/resource/issn/1998-3581 (online 1998-3581; print 0970-0218, which is also its ISSN-L), checked 17 Dec 2026. The publisher site refused automated access"
   - journal: Asian Pacific Journal of Cancer Prevention
     issn_print: "1513-7368"
     issn_online: "2476-762X"
@@ -48,4 +48,4 @@ handsearch_targets:
   - journal: Neurology India
     issn_print: "0028-3886"
     issn_online: "1998-4022"
-    issn_source: "NLM Catalog record 0042005, ncbi.nlm.nih.gov/nlmcatalog/0042005 (print 0028-3886, electronic 1998-4022), as checked by the bundle B reviewer on 17 Dec 2026; the same pair is in the Wikipedia infobox. The publisher site refused automated access"
+    issn_source: "NLM Catalog record 0042005, https://www.ncbi.nlm.nih.gov/nlmcatalog/0042005 (print 0028-3886, electronic 1998-4022), checked 17 Dec 2026. The publisher site refused automated access"

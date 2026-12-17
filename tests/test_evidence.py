@@ -313,3 +313,45 @@ def test_a_blank_india_separable_on_a_multi_country_paper_is_not_an_exclusion(bl
     study = {**BASE, "multi_country": "yes", "india_separable": blank}
     assert eligible(study) == (True, "india_separability_unclear", "main")
     assert eligible({**study, "review": True})[:2] == (False, "review")
+
+
+# ---- bundle C carry-over fixes (bundle B re-review) ----
+
+@pytest.mark.parametrize("text", [
+    "cancers of the lymphatic and haematopoietic system", "hematologic malignancies", "haematological malignancy",
+    "lympho-haematopoietic cancers", "cancer of the hematopoietic system", "haematologic cancer"])
+def test_blood_cancers_named_by_system_are_haematological_not_solid(text):
+    assert outcome_group(text) == "haem_cancer"
+
+
+def test_a_solid_cancer_with_a_lymphatic_word_is_not_over_read_as_blood_cancer_by_other_words():
+    assert outcome_group("breast cancer") == "breast_cancer"
+    assert outcome_group("gallbladder carcinoma") == "other_solid_cancer"
+
+
+@pytest.mark.parametrize("text", ["cancer in women with children", "breast cancer in women whose children were studied",
+                                  "cancer among mothers whose children attend school"])
+def test_children_as_a_covariate_or_relation_are_not_a_child_population(text):
+    assert outcome_group(text) != "childhood_cancer"
+
+
+@pytest.mark.parametrize("exposure", [
+    "patients with acute poisoning were not excluded", "poisoning cases were not excluded; controls healthy",
+    "acute poisoning patients and controls excluded", "pesticide poisoning cases and controls were excluded"])
+def test_a_double_negation_or_a_conjunction_does_not_cancel_the_poisoning(exposure):
+    keep, reason, _ = eligible({**BASE, "exposure": exposure})
+    assert (keep, reason) == (False, "acute_poisoning")
+
+
+@pytest.mark.parametrize("text,group", [
+    ("ataxia", "adult_function"), ("gait disturbance", "adult_function"), ("paraesthesia", "adult_function"),
+    ("paresthesias in hands", "adult_function"), ("numbness of the feet", "adult_function"),
+    ("epilepsy", "adult_function"), ("muscle weakness", "adult_function"),
+    ("neurological impairment", "adult_function"), ("neurological abnormalities", "adult_function"),
+    ("nerve damage", "neuropathy"),
+    ("motor development", "neurodevelopment"), ("learning disability", "neurodevelopment"),
+    ("developmental disorders", "neurodevelopment"), ("learning disabilities in school children", "neurodevelopment"),
+    ("neurological impairment in children", "neurodevelopment")])
+def test_commonest_in_scope_phrasings_are_classified_not_left_to_adjudication(text, group):
+    assert outcome_group(text) == group
+    assert eligible({**BASE, "outcome": text}) == (True, "include", "main")
