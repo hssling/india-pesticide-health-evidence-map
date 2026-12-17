@@ -504,7 +504,7 @@ def test_dev6_logs_the_columns_with_one_reader_and_names_every_one_the_code_leav
     assert "coded and numeric fields only" in rows[0]
     for part in eb.RULE_PARTS:                                          # the summary row and the body say the same compared parts
         assert part in rows[0] and part in full, part
-    assert "rule_unrunnable" in full
+    assert "rule_unrunnable" in full and "UNLESS both readers excluded it" in full and "`routed`" in full
 
 
 # ---- the rule's verdict is computed on both passes and compared ------------------------------------------------------
@@ -563,7 +563,7 @@ def test_two_identical_rule_errors_are_agreement_not_a_disagreement_and_are_list
     listed = read(root, "rule_unrunnable.csv")
     assert list(listed.columns) == eb.UNRUNNABLE_COLUMNS
     one = listed.iloc[0]
-    assert len(listed) == 1 and summary["rule_unrunnable"] == 1 and one["paper"] == "pmid:1"
+    assert len(listed) == 1 and summary["rule_unrunnable"] == 1 and one["paper"] == "pmid:1" and one["routed"] == "no"
     assert "design" in one["pass1_error"] and one["pass1_error"] == one["pass2_error"]
     assert (one["eligibility1"], one["reason1"], one["eligibility2"], one["reason2"]) == ("exclude", "not_india", "exclude", "not_india")
 
@@ -580,7 +580,8 @@ def test_an_error_on_one_pass_and_a_verdict_on_the_other_is_a_difference_and_rou
     lines = eb.rule_disagreements(p1, p2)
     assert [l["field"] for l in lines] == ["rule_verdict"]
     assert lines[0]["pass1"].startswith("error:") and lines[0]["pass2"].startswith("keep=")
-    assert eb.rule_disagreements(p1, p1) == []                                # the same error twice: no route
+    excluded = pd.DataFrame([paper_row("P001", human="unknown", eligibility="exclude", reason="animal_or_in_vitro")])
+    assert eb.rule_disagreements(excluded, excluded) == []                    # the same error twice on an agreed exclusion: no route
 
 
 def test_two_different_rule_errors_still_route():
@@ -604,3 +605,56 @@ def test_the_untreated_column_guard_is_a_raise_that_python_dash_O_cannot_remove(
     frame = pd.DataFrame([paper_row("P001")])
     with pytest.raises(ValueError, match="notes"):
         eb.reconcile_passes(frame, frame)
+
+
+# ---- F5: a paper the rule cannot run on routes unless both readers excluded it alike ---------------------------------------
+
+UNRUNNABLE = dict(design_group="", comparison="")        # the rule raises "design must be one of ..." on both passes
+
+
+def test_an_included_paper_the_rule_cannot_run_on_routes_and_is_not_agreed(tmp_path):
+    """The re-review's probe. Both readers include it with design_group blank: the rule cannot decide its eligibility and
+    nothing else does, so it must go to adjudication and must not flow into the included set through agreed.csv."""
+    root, summary, bad, agreed = _two_readers(tmp_path, {}, {}, **UNRUNNABLE)
+    verdict = bad[(bad["paper"] == "pmid:1") & (bad["field"] == "rule_verdict")].iloc[0]
+    assert verdict["pass1"].startswith("error:") and verdict["pass1"] == verdict["pass2"]
+    assert "pmid:1" not in set(agreed["paper"])
+    assert summary["rule_disputed_papers"] == 1
+    listed = read(root, "rule_unrunnable.csv")
+    assert listed["paper"].tolist() == ["pmid:1"] and listed["routed"].tolist() == ["yes"]
+
+
+def test_both_readers_excluding_alike_keeps_an_unrunnable_paper_out_of_the_pack_but_on_the_list(tmp_path):
+    root, summary, bad, agreed = _two_readers(tmp_path, {}, {}, eligibility="exclude", reason="not_india", india="no", **UNRUNNABLE)
+    assert bad.empty and "pmid:1" in set(agreed["paper"]) and summary["rule_disputed_papers"] == 0
+    assert read(root, "rule_unrunnable.csv")["routed"].tolist() == ["no"]
+
+
+def test_unrunnable_papers_the_readers_code_differently_route(tmp_path):
+    root, _, bad, agreed = _two_readers(tmp_path, {"eligibility": "include"}, {"eligibility": "exclude", "reason": "not_india"},
+                                        **UNRUNNABLE)
+    assert {"rule_verdict", "eligibility"} <= set(bad[bad["paper"] == "pmid:1"]["field"])
+    assert "pmid:1" not in set(agreed["paper"])
+    assert read(root, "rule_unrunnable.csv")["routed"].tolist() == ["yes"]
+
+
+def test_two_exclusions_with_different_reasons_or_a_blank_code_route(tmp_path):
+    for words in ({"reason": "not_india"}, {"reason": "review"}), ({"reason": ""}, {"reason": ""}):
+        sub = tmp_path / str(len(list(tmp_path.iterdir())))
+        _, _, bad, agreed = _two_readers(sub, {"eligibility": "exclude", **words[0]}, {"eligibility": "exclude", **words[1]}, **UNRUNNABLE)
+        assert "rule_verdict" in set(bad["field"]) and "pmid:1" not in set(agreed["paper"])
+
+
+def test_the_unrunnable_list_holds_routed_and_not_routed_papers_told_apart_by_a_column(tmp_path):
+    root = good_repo(tmp_path)
+    eb.write_batches(root)
+    status = {"pmid:1": "full", "pmid:2": "abstract_only", "pmid:4": "full"}
+    special = {"pmid:1": dict(UNRUNNABLE),                                                            # included: routed
+               "pmid:2": dict(eligibility="exclude", reason="not_india", india="no", **UNRUNNABLE)}   # excluded alike: not routed
+    rows = [paper_row(k, s, **special.get(k, {})) for k, s in status.items()]
+    returned(root, 1, rows)
+    returned(root, 2, rows)
+    summary = eb.collect_passes(root)
+    listed = read(root, "rule_unrunnable.csv")
+    assert dict(zip(listed["paper"], listed["routed"])) == {"pmid:1": "yes", "pmid:2": "no"}
+    assert summary["rule_unrunnable"] == 2 and summary["rule_disputed_papers"] == 1

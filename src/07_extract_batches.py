@@ -40,10 +40,11 @@ every paper to the adjudicator for nothing (population labels have their own rec
 a column is in neither list. The wording of those free-text columns has one reader (pass 1's is kept; DEV-6), EXCEPT where it
 matters to the code: `pem.evidence.screen` reads `exposure` and `outcome`, so it is run on each pass's paper row and the two verdicts
 (keep, reason, layer, also_biomarker) are compared (`rule_disagreements`); a DIFFERENCE routes the paper to adjudication even if every
-compared field agrees, and its paper row is then not in agreed.csv. An error is a verdict: the same error on both passes is agreement
-(the rule checks design_group and the yes/no fields before any exclusion, so a paper both readers excluded with those blank cannot be
-run), and such papers, and any with an error on one pass, are listed in rule_unrunnable.csv (paper, both errors, both readers' coded
-eligibility and reason) for the PRISMA counts and the adjudication step, never as a two-reader disagreement. `collect` writes, in data/extraction/ (committed: values, no source text):
+compared field agrees, and its paper row is then not in agreed.csv. An error is a verdict: the same error on both passes is no difference.
+The rule checks design_group and the yes/no fields before any exclusion, so it cannot run on a paper whose readers left them blank.
+Such a paper is routed to adjudication (its paper row is not in agreed.csv) UNLESS both readers excluded it with the same, non-blank
+coded reason: that exclusion does not depend on the rule. An included paper the rule cannot run on is routed, because nothing else
+decides its eligibility. rule_unrunnable.csv lists every such paper, routed or not (column `routed`), for the PRISMA counts. `collect` writes, in data/extraction/ (committed: values, no source text):
   pass1.csv, pass2.csv   each reader's rows as read
   agreed.csv             the rows both readers agree on, as the primary reader (pass 1) wrote them (so the free text is its wording)
   rule_unrunnable.csv    the papers the rule cannot run on in either pass, with the errors and the coded eligibility and reason
@@ -367,16 +368,32 @@ def _verdict_text(verdict):
     return f"error: {verdict['error']}" if "error" in verdict else " ".join(f"{p}={verdict[p]}" for p in RULE_PARTS)
 
 
+def _excluded_alike(one, two):
+    """Both readers coded the paper `exclude` with the same, non-blank reason: an exclusion that stands on their own coded
+    reason and does not depend on the rule's verdict."""
+    a, b = (_norm(one["eligibility"]), _norm(one["reason"])), (_norm(two["eligibility"]), _norm(two["reason"]))
+    return a == b and a[0] == "exclude" and a[1] != ""
+
+
+def _rule_routes(first, second, one, two):
+    """Whether a paper goes to adjudication on the rule: the verdicts differ, or the rule could not run on it (an error is a
+    verdict, and the same error twice is no difference) UNLESS both readers excluded it alike. An included paper the rule cannot
+    run on is routed because nothing else decides its eligibility."""
+    if first != second:
+        return True
+    return "error" in first and not _excluded_alike(one, two)
+
+
 def rule_disagreements(pass1, pass2):
-    """Lines (DISAGREEMENT_COLUMNS) for each paper whose rule verdict differs between the passes: one `rule_verdict` line
-    carrying both whole verdicts, then one `rule:<part>` line for each part that differs. An error is a verdict: two identical
-    errors are agreement and do not route (see `unrunnable_papers` for where they go); an error on one pass and a verdict on
-    the other, or two different errors, are a difference and do."""
+    """Lines (DISAGREEMENT_COLUMNS) for each paper the rule routes (`_rule_routes`): one `rule_verdict` line carrying both whole
+    verdicts, then one `rule:<part>` line for each part that differs. Two identical verdicts do not route, and neither do two
+    identical errors on a paper both readers excluded alike; the same error on a paper either reader included, or whose codes
+    differ or are blank, does (the error is named in the line)."""
     lines = []
     two = {r["paper"]: r for r in pass2[pass2["row_type"] == "paper"].to_dict("records")}
     for row in pass1[pass1["row_type"] == "paper"].to_dict("records"):
         first, second = rule_verdict(row), rule_verdict(two[row["paper"]])
-        if first == second:
+        if not _rule_routes(first, second, row, two[row["paper"]]):
             continue
         base = {"key": row["paper"], "paper": row["paper"], "pesticide_as_named": "", "outcome_group": "", "row_type": "paper"}
         lines.append({**base, "field": "rule_verdict", "pass1": _verdict_text(first), "pass2": _verdict_text(second)})
@@ -386,15 +403,15 @@ def rule_disagreements(pass1, pass2):
     return lines
 
 
-UNRUNNABLE_COLUMNS = ["paper", "pass1_error", "pass2_error", "eligibility1", "reason1", "eligibility2", "reason2"]
+UNRUNNABLE_COLUMNS = ["paper", "pass1_error", "pass2_error", "eligibility1", "reason1", "eligibility2", "reason2", "routed"]
 
 
 def unrunnable_papers(pass1, pass2):
-    """The papers on which the eligibility rule cannot run in EITHER pass (a required yes/no field or the design group is not
-    usable: `eligible` checks them before any exclusion, so a reader that excluded a paper and left them blank lands here), as a
-    frame of UNRUNNABLE_COLUMNS with the error of each pass (empty where the rule ran) and the readers' coded eligibility and
-    reason. This is a list of its own for the PRISMA counts and for the adjudication step to handle, not part of the two-reader
-    disagreements: where the readers' coded fields differ, the field comparison has already routed the paper."""
+    """Every paper on which the eligibility rule cannot run in EITHER pass (a required yes/no field or the design group is not
+    usable: `eligible` checks them before any exclusion), routed or not, as a frame of UNRUNNABLE_COLUMNS: the error of each pass
+    (empty where the rule ran), the readers' coded eligibility and reason, and `routed` (yes: it is in disagreements.csv for
+    adjudication; no: both readers excluded it alike, so it stays out of the pack). The PRISMA flow needs the total, and `routed`
+    keeps the two uses apart."""
     two = {r["paper"]: r for r in pass2[pass2["row_type"] == "paper"].to_dict("records")}
     rows = []
     for row in pass1[pass1["row_type"] == "paper"].to_dict("records"):
@@ -403,7 +420,8 @@ def unrunnable_papers(pass1, pass2):
         if "error" in first or "error" in second:
             rows.append({"paper": row["paper"], "pass1_error": first.get("error", ""), "pass2_error": second.get("error", ""),
                          "eligibility1": row["eligibility"], "reason1": row["reason"],
-                         "eligibility2": other["eligibility"], "reason2": other["reason"]})
+                         "eligibility2": other["eligibility"], "reason2": other["reason"],
+                         "routed": "yes" if _rule_routes(first, second, row, other) else "no"})
     return pd.DataFrame(rows, columns=UNRUNNABLE_COLUMNS)
 
 

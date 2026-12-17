@@ -169,11 +169,13 @@ and would not make the data better. Population labels have their own reconciling
 poisoning rule; the classification of the outcome into the layers, the out-of-scope list and `outcome_unclassified`) and the coded
 `design_group`, the code runs `screen` on each pass's paper row and compares the two verdicts (`keep`, the reason code, `layer`,
 and `also_biomarker`). Any difference sends the paper to adjudication **even when every compared coded field agrees**: two readers
-who code alike but describe the exposure or outcome differently enough that the rule lands in different places are caught. An error is a verdict: `eligible` checks the design group and the
-required yes/no fields before any exclusion, so a paper both readers excluded with those blank gives the same error on both passes, which is
-agreement and does not route. An error on one pass and a verdict on the other, or two different errors, do route. Every paper the rule
-cannot run on in either pass is listed in `data/extraction/rule_unrunnable.csv` (the error of each pass and the readers' coded eligibility
-and reason), a list of its own for the PRISMA counts and the adjudication step, not a two-reader disagreement. The line in
+who code alike but describe the exposure or outcome differently enough that the rule lands in different places are caught. An error is a verdict, and the same error on both passes is no difference. But `eligible` checks the
+design group and the required yes/no fields before any exclusion, so it cannot run on a paper whose readers left them blank, and for an
+included paper nothing else decides eligibility. Such a paper is therefore routed to adjudication, with the error named, and its paper
+row is not in `agreed.csv`, UNLESS both readers excluded it with the same, non-blank coded reason: that exclusion stands on the readers'
+own coded reason and does not depend on the rule, so it stays out of the pack. Every paper the rule cannot run on in either pass,
+routed or not, is listed in `data/extraction/rule_unrunnable.csv` (the error of each pass, the readers' coded eligibility and reason, and
+a `routed` column) for the PRISMA counts. The line in
 `data/extraction/disagreements.csv` has the field `rule_verdict` and carries both whole verdicts, with one `rule:<part>` line for
 each part that differs, so the adjudicator sees why the paper was sent; the paper's row is then not in `agreed.csv`.
 
