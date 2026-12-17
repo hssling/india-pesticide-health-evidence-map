@@ -561,6 +561,14 @@ something that must not be misread. They are stated here so that they are not di
   says "pesticide", which the claim "no Indian study names molecule X" requires. The larger screening load is the accepted
   cost. A count is not a retrieval of records; the three are given so that the differences between the strings are stated
   and not left to be inferred.
+
+  **How far these counts were checked.** The PubMed count of 1,795 was obtained live on 17 December 2026 by sending the
+  long string in the body of a POST request to `esearch`. The Europe PMC strings have never been run: the same day the
+  service was down (a 503, then a 500 error page), and `pem.fetch` sends a long Europe PMC query by POST through code that
+  has so far been exercised only against test fakes. Nothing is claimed either way about what those strings return.
+  Phase 2 runs `pem.fetch.europepmc_post_smoke_test` (one trivial query with a known count of exactly one record) against
+  the live service and sees it pass before any real search; Phase 2 does not start until it passes. If it fails, the
+  fault is fixed and recorded as a deviation before any search is run.
 - **Reviews found, and what was read.** One `esummary` call listed the most recent review-type records with their uid,
   year, journal and title. **Titles were read for roughly 10 to 20 records.** Further `esearch` and `esummary` calls on
   review-type records, made before registration, read more titles and one abstract. That is how three reviews were
@@ -701,7 +709,11 @@ Changes made after the final whole-branch review (17 December 2026), all before 
   maneb and MCPA), and the printed names and trade names the Indian literature uses resolve (Endosulphan, DDVP, 2,4-D,
   Toxaphene, Hexachlorocyclohexane, Roundup, Gramoxone and similar). **A trade name maps to its active ingredient at
   molecule level** (Roundup to glyphosate, Gramoxone to paraquat, Thiodan to endosulfan): this is a decision, because a
-  paper that names a formulation has studied that active, and the note column of the alias table says "trade name". Six literature molecules that India never registered
+  paper that names a formulation has studied that active, and the note column of the alias table says "trade name". Each trade-name row records, in its `source` column, the
+  authority that identifies the active (a manufacturer page, label, safety data sheet or standard reference). A name is
+  matched whole: Ripcord is cypermethrin, Ripcord Plus is alpha-cypermethrin and has its own row, and any other variant of
+  a trade name (Decis Combi, Fastac Duo, a Roundup lawn product) is unresolved and goes to a human. Roundup is read as
+  glyphosate, a judgement call recorded in its row. Six literature molecules that India never registered
   can be recorded at molecule level (see "Naming").
 - **Screening.** `pem.screen.collect` returns the reason with the decision and refuses an exclusion whose reason is not
   one of the nine title-and-abstract codes, so the poisoning route to the adjudicator is reached from the pass files and

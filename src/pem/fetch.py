@@ -8,6 +8,11 @@ from urllib.parse import quote
 from pem.search import parse_europepmc, parse_pubmed
 
 EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=1000"
+# NOT YET EXERCISED AGAINST THE LIVE SERVICE (2026-12-17). The Europe PMC POST path (this endpoint, the form body built in
+# `_europepmc_once`, and `search_europepmc(..., post=http_post)`) is tested here only against fakes. The PubMed POST path
+# was run live for a count on 2026-12-17; Europe PMC was down (503, then a 500 error page) when it was tried the same day,
+# so nothing shows that its parameters are right. Phase 2 must run `europepmc_post_smoke_test` and see it pass before any
+# real search: Phase 2 does not start until it passes.
 EPMC_POST = "https://www.ebi.ac.uk/europepmc/webservices/rest/searchPOST"
 URL_LIMIT = 2000  # a longer request line is POSTed: the registered search strings run to several thousand characters
 EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
@@ -83,6 +88,29 @@ def search_europepmc(query, get, passes=3, post=None):
         if len(records) == total:
             return records
     _check(len(records), total)
+
+
+SMOKE_QUERY = "EXT_ID:1 AND SRC:MED"  # PMID 1 is one record, and a fixed one: the hit count must be exactly 1
+
+
+def europepmc_post_smoke_test(post=http_post):
+    """Send one trivial query through the Europe PMC POST path and check the reply. Returns the hit count (1) or raises.
+
+    Phase 2 runs this before any real search and does not start until it passes. It is the only check that the POST
+    endpoint, its form fields and the shape of its JSON reply are right; the unit tests use fakes. A reply that is not
+    JSON, has no `hitCount`, or counts anything but one record raises, so a wrong parameter cannot pass as "no results".
+    """
+    reply = post(EPMC_POST, f"format=json&resultType=core&pageSize=1000&cursorMark=%2A&query={quote(SMOKE_QUERY)}")
+    try:
+        page = json.loads(reply)
+        count = page["hitCount"]
+        batch = page["resultList"]["result"]
+    except (ValueError, KeyError, TypeError) as error:
+        raise RuntimeError(f"Europe PMC POST smoke test: unexpected reply ({error!r}): {reply[:200]!r}") from error
+    if count != 1 or len(batch) != 1:
+        raise RuntimeError(f"Europe PMC POST smoke test: expected exactly 1 record for {SMOKE_QUERY!r}, got hitCount={count} "
+                           f"and {len(batch)} results")
+    return count
 
 
 def search_pubmed(query, get, post=None):

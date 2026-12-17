@@ -250,3 +250,62 @@ def test_the_census_rule_does_not_register_a_molecule_the_register_never_held():
     for active in ("hexachlorobenzene", "methoxychlor", "mirex", "chlordecone", "rotenone", "diquat", "maneb"):
         assert status_today(active) == ("not_on_register", ""), active
     assert status_today("endosulfan")[0] == "banned" and status_today("dinocap")[0] == "banned"   # a banned status is kept
+
+
+# F-1: every trade name carries the authority that says which active it is. A wrongly mapped trade name would silently
+# attribute a study to the wrong molecule, so a name with no recorded source is not accepted.
+def _alias_rows():
+    return list(csv.DictReader(open(DATA / "literature_aliases.csv", encoding="utf-8")))
+
+
+def test_every_trade_name_row_records_its_source():
+    rows = _alias_rows()
+    assert "source" in rows[0]
+    trade = [r for r in rows if r["note"].startswith("trade name")]
+    assert len(trade) >= 33
+    for r in trade:
+        assert len(r["source"]) >= 25, r["as_printed"]
+        assert r["level"] == "molecule" and r["active"], r["as_printed"]
+    assert all(not r["source"] for r in rows if not r["note"].startswith("trade name"))
+
+
+# F-2: a trade name is matched whole. "Ripcord" is cypermethrin; "Ripcord Plus" is a different product that contains
+# alpha-cypermethrin. The longer name has its own row and is never read as the shorter one.
+def test_ripcord_plus_is_alpha_cypermethrin_and_ripcord_is_cypermethrin():
+    assert resolve("Ripcord").active == "cypermethrin"
+    assert resolve("Ripcord Plus").active == "alpha-cypermethrin"
+    assert resolve("  ripcord  plus ").active == "alpha-cypermethrin"
+    assert resolve("Ripcord Plus RTU").level == "unresolved"  # an unlisted variant goes to a human, not to Ripcord
+
+
+def test_an_unlisted_variant_of_a_trade_name_is_never_read_as_the_base_name():
+    rows = [r for r in _alias_rows() if r["note"].startswith("trade name")]
+    listed = {re.sub(r"\s+", " ", r["as_printed"]).casefold() for r in _alias_rows()}
+    for r in rows:
+        for suffix in ("Plus", "Duo", "Super", "Energy", "Combi", "Gold", "Max", "Ultra", "Lawn Weed Killer", "Pro"):
+            variant = f"{r['as_printed']} {suffix}"
+            if variant.casefold() not in listed:
+                assert resolve(variant).level == "unresolved", variant
+
+
+def test_every_name_that_starts_with_another_name_of_a_different_active_is_listed_on_purpose():
+    """The resolver matches the whole normalised name, never a prefix. Where one name begins with another and maps to a
+    different active, both are rows of the alias table or of study 24's synonyms; the set is pinned so that a new
+    collision (a base trade name and a differently composed longer one) is a decision, not an accident."""
+    from pem import names
+    known = {k: r["active"] for k, r in names._aliases().items() if r["level"] == "molecule"}
+    for k, parent in names._synonym_lookup().items():
+        known.setdefault(k, parent)
+    found = {(a, b) for a in known for b in known if a != b and re.match(re.escape(a) + r"[ \-,]", b) and known[a] != known[b]}
+    assert found == {
+        ("acephate", "acephate (expressed as mixture of methamidophos and acephate)."),
+        ("benalaxyl", "benalaxyl m"), ("benalaxyl", "benalaxyl-m"),
+        ("chlorpyrifos", "chlorpyrifos methyl"), ("chlorpyrifos", "chlorpyrifos-methyl"),
+        ("chlorpyriphos", "chlorpyriphos methyl"), ("chlorpyriphos", "chlorpyriphos-methyl"),
+        ("copper sulfate", "copper sulfate tribasic"),
+        ("ethylene dichloride", "ethylene dichloride and carbon tetrachloride mixture"),
+        ("metalaxyl", "metalaxyl m"), ("metalaxyl", "metalaxyl-m"),
+        ("parathion", "parathion methyl"), ("parathion", "parathion-methyl"),
+        ("pyraclostrobin", "pyraclostrobin al"),
+        ("ripcord", "ripcord plus"),
+    }

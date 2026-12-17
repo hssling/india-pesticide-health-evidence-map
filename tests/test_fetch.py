@@ -113,3 +113,36 @@ def test_http_post_sends_a_form_body_and_no_contact_details():
     assert http_post("https://x", "a=1", opener([b"ok"], seen), lambda s: None) == "ok"
     assert seen[0].data == b"a=1" and seen[0].headers["Content-type"] == "application/x-www-form-urlencoded"
     assert "@" not in seen[0].headers["User-agent"]
+
+
+# F-3: the Europe PMC POST path has only ever run against fakes (the service was down on 2026-12-17). Phase 2 must run the
+# smoke test below against the live service and see it pass before any real search. It is skipped unless PEM_LIVE=1, so
+# the suite stays offline; a unit test checks the smoke test itself with fakes.
+def test_the_europepmc_post_path_is_marked_as_never_run_live_and_the_smoke_test_is_the_gate():
+    import inspect
+    import pem.fetch as fetch
+    source = inspect.getsource(fetch)
+    assert "NOT YET EXERCISED AGAINST THE LIVE SERVICE (2026-12-17)" in source
+    assert "Phase 2 does not start until it passes" in source
+    assert callable(fetch.europepmc_post_smoke_test)
+
+
+def test_the_smoke_test_posts_one_trivial_query_and_demands_exactly_one_record():
+    import json
+    from pem.fetch import EPMC_POST, europepmc_post_smoke_test
+    sent = []
+    good = json.dumps({"hitCount": 1, "resultList": {"result": [{"source": "MED", "id": "1"}]}})
+    assert europepmc_post_smoke_test(lambda u, b: sent.append((u, b)) or good) == 1
+    assert sent[0][0] == EPMC_POST and "EXT_ID%3A1" in sent[0][1] and sent[0][1].startswith("format=json")
+    for bad in (json.dumps({"hitCount": 0, "resultList": {"result": []}}),          # a wrong parameter reads as "no results"
+                json.dumps({"hitCount": 7, "resultList": {"result": [{}]}}),
+                json.dumps({"errCode": 400, "errMsg": "bad request"}),
+                "<html>500 Internal Server Error</html>"):
+        with pytest.raises(RuntimeError, match="smoke test"):
+            europepmc_post_smoke_test(lambda u, b, bad=bad: bad)
+
+
+@pytest.mark.skipif(__import__("os").environ.get("PEM_LIVE") != "1", reason="live network test; Phase 2 runs it with PEM_LIVE=1")
+def test_LIVE_europepmc_post_smoke_test_passes_against_the_real_service():
+    from pem.fetch import europepmc_post_smoke_test
+    assert europepmc_post_smoke_test() == 1

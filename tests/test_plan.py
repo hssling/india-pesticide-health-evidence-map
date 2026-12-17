@@ -458,3 +458,18 @@ def test_the_plan_states_the_size_of_the_molecule_arm_it_registers():
     import yaml
     spec = yaml.safe_load((ROOT / "data/search/evidence_map.yaml").read_text(encoding="utf-8"))
     assert len(spec["molecules"]) == 265 and "(265 names" in " ".join(PLAN.split()) and "265 names added" in " ".join(PLAN.split())
+
+
+def test_plan_says_how_the_counts_were_obtained_and_that_europepmc_was_never_run_and_gates_phase_2_on_the_smoke_test():
+    flat = " ".join(PLAN.split())
+    assert "The PubMed count of 1,795 was obtained live on 17 December 2026" in flat
+    assert "The Europe PMC strings have never been run" in flat
+    assert "Nothing is claimed either way about what those strings return" in flat
+    assert "`pem.fetch.europepmc_post_smoke_test`" in flat and "Phase 2 does not start until it passes" in flat
+
+
+def test_plan_says_trade_names_carry_a_source_and_are_matched_whole():
+    flat = " ".join(PLAN.split())
+    assert "records, in its `source` column, the authority that identifies the active" in flat
+    assert "Ripcord is cypermethrin, Ripcord Plus is alpha-cypermethrin and has its own row" in flat
+    assert "Roundup is read as glyphosate, a judgement call" in flat
