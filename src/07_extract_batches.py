@@ -39,10 +39,14 @@ every paper to the adjudicator for nothing (population labels have their own rec
 `level`, `active`, `cls` and `linked_reports` are set by code; `fulltext_status` is checked against the manifest. A test fails if
 a column is in neither list. The wording of those free-text columns has one reader (pass 1's is kept; DEV-6), EXCEPT where it
 matters to the code: `pem.evidence.screen` reads `exposure` and `outcome`, so it is run on each pass's paper row and the two verdicts
-(keep, reason, layer, also_biomarker) are compared (`rule_disagreements`); a difference, or a row the rule cannot run on, routes the
-paper to adjudication even if every compared field agrees, and its paper row is then not in agreed.csv. `collect` writes, in data/extraction/ (committed: values, no source text):
+(keep, reason, layer, also_biomarker) are compared (`rule_disagreements`); a DIFFERENCE routes the paper to adjudication even if every
+compared field agrees, and its paper row is then not in agreed.csv. An error is a verdict: the same error on both passes is agreement
+(the rule checks design_group and the yes/no fields before any exclusion, so a paper both readers excluded with those blank cannot be
+run), and such papers, and any with an error on one pass, are listed in rule_unrunnable.csv (paper, both errors, both readers' coded
+eligibility and reason) for the PRISMA counts and the adjudication step, never as a two-reader disagreement. `collect` writes, in data/extraction/ (committed: values, no source text):
   pass1.csv, pass2.csv   each reader's rows as read
   agreed.csv             the rows both readers agree on, as the primary reader (pass 1) wrote them (so the free text is its wording)
+  rule_unrunnable.csv    the papers the rule cannot run on in either pass, with the errors and the coded eligibility and reason
   disagreements.csv      key, paper, pesticide_as_named, outcome_group, row_type, field, pass1, pass2: one line per differing field,
                          or field `row` (present / absent) where only one reader wrote the row, or `rule_verdict` / `rule:<part>` for the rule check: the input of docs/prompts/adjudicate.md
 """
@@ -364,13 +368,15 @@ def _verdict_text(verdict):
 
 
 def rule_disagreements(pass1, pass2):
-    """Lines (DISAGREEMENT_COLUMNS) for each paper whose rule verdict differs between the passes, or cannot be computed for
-    either: one `rule_verdict` line carrying both whole verdicts, then one `rule:<part>` line for each part that differs."""
+    """Lines (DISAGREEMENT_COLUMNS) for each paper whose rule verdict differs between the passes: one `rule_verdict` line
+    carrying both whole verdicts, then one `rule:<part>` line for each part that differs. An error is a verdict: two identical
+    errors are agreement and do not route (see `unrunnable_papers` for where they go); an error on one pass and a verdict on
+    the other, or two different errors, are a difference and do."""
     lines = []
     two = {r["paper"]: r for r in pass2[pass2["row_type"] == "paper"].to_dict("records")}
     for row in pass1[pass1["row_type"] == "paper"].to_dict("records"):
         first, second = rule_verdict(row), rule_verdict(two[row["paper"]])
-        if "error" not in first and "error" not in second and first == second:
+        if first == second:
             continue
         base = {"key": row["paper"], "paper": row["paper"], "pesticide_as_named": "", "outcome_group": "", "row_type": "paper"}
         lines.append({**base, "field": "rule_verdict", "pass1": _verdict_text(first), "pass2": _verdict_text(second)})
@@ -380,10 +386,33 @@ def rule_disagreements(pass1, pass2):
     return lines
 
 
+UNRUNNABLE_COLUMNS = ["paper", "pass1_error", "pass2_error", "eligibility1", "reason1", "eligibility2", "reason2"]
+
+
+def unrunnable_papers(pass1, pass2):
+    """The papers on which the eligibility rule cannot run in EITHER pass (a required yes/no field or the design group is not
+    usable: `eligible` checks them before any exclusion, so a reader that excluded a paper and left them blank lands here), as a
+    frame of UNRUNNABLE_COLUMNS with the error of each pass (empty where the rule ran) and the readers' coded eligibility and
+    reason. This is a list of its own for the PRISMA counts and for the adjudication step to handle, not part of the two-reader
+    disagreements: where the readers' coded fields differ, the field comparison has already routed the paper."""
+    two = {r["paper"]: r for r in pass2[pass2["row_type"] == "paper"].to_dict("records")}
+    rows = []
+    for row in pass1[pass1["row_type"] == "paper"].to_dict("records"):
+        other = two[row["paper"]]
+        first, second = rule_verdict(row), rule_verdict(other)
+        if "error" in first or "error" in second:
+            rows.append({"paper": row["paper"], "pass1_error": first.get("error", ""), "pass2_error": second.get("error", ""),
+                         "eligibility1": row["eligibility"], "reason1": row["reason"],
+                         "eligibility2": other["eligibility"], "reason2": other["reason"]})
+    return pd.DataFrame(rows, columns=UNRUNNABLE_COLUMNS)
+
+
 def reconcile_passes(pass1, pass2):
     """(agreed, disagreements) for two collected frames: `agreed` the primary reader's rows that both agree on (EXTRACT_COLUMNS,
     in the order the reader wrote them), `disagreements` the long frame of DISAGREEMENT_COLUMNS."""
-    assert not set(EXTRACT_COLUMNS) - set(NOT_COMPARED) - set(PAPER_FIELDS) - set(ASSOCIATION_FIELDS), "a column is untreated"
+    untreated = [c for c in EXTRACT_COLUMNS if c not in NOT_COMPARED and c not in PAPER_FIELDS and c not in ASSOCIATION_FIELDS]
+    if untreated:                                    # a raise, not an assert: this is the guard that every column was decided
+        raise ValueError(f"extraction columns neither compared nor deliberately left out: {untreated}")
     originals = {n: {(r["row_type"],) + _tuple(r): r for r in f.to_dict("records")} for n, f in ((1, pass1), (2, pass2))}
     agreed_keys, lines = set(), []
     for kind, fields in (("paper", PAPER_FIELDS), ("association", ASSOCIATION_FIELDS)):
@@ -426,13 +455,14 @@ def collect_passes(root=ROOT):
         except ValueError as err:
             raise ValueError(f"pass {number}: {err}") from err
     agreed, disagreements = reconcile_passes(frames[1], frames[2])
+    unrunnable = unrunnable_papers(frames[1], frames[2])
     paths["out"].mkdir(parents=True, exist_ok=True)
     for name, frame in (("pass1.csv", frames[1]), ("pass2.csv", frames[2]), ("agreed.csv", agreed),
-                        ("disagreements.csv", disagreements)):
+                        ("disagreements.csv", disagreements), ("rule_unrunnable.csv", unrunnable)):
         frame.to_csv(paths["out"] / name, index=False, encoding="utf-8", lineterminator="\n")
     disputed_rows = len(disagreements.drop_duplicates(["key", "row_type"]))
     return {"papers": len(manifest), "rows": {n: len(f) for n, f in frames.items()}, "agreed": len(agreed),
-            "disputed_rows": disputed_rows, "rule_disputed_papers": int((disagreements["field"] == "rule_verdict").sum()), "disagreement_lines": len(disagreements),
+            "disputed_rows": disputed_rows, "rule_disputed_papers": int((disagreements["field"] == "rule_verdict").sum()), "rule_unrunnable": len(unrunnable), "disagreement_lines": len(disagreements),
             "by_field": disagreements["field"].value_counts().to_dict()}
 
 
@@ -444,7 +474,7 @@ def main(argv):
         if argv:
             summary = collect_passes(ROOT)
             print(f"{summary['papers']} papers; rows pass1 {summary['rows'][1]}, pass2 {summary['rows'][2]}; agreed {summary['agreed']}; "
-                  f"{summary['disputed_rows']} rows disputed ({summary['disagreement_lines']} lines) {summary['by_field']}")
+                  f"{summary['disputed_rows']} rows disputed ({summary['disagreement_lines']} lines) {summary['by_field']}; rule could not run on {summary['rule_unrunnable']} (data/extraction/rule_unrunnable.csv)")
         else:
             manifest = write_batches(ROOT)
             not_obtained = pd.read_csv(_paths(ROOT)["not_obtained"], dtype=str, keep_default_na=False)

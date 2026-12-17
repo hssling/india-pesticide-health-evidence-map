@@ -502,6 +502,9 @@ def test_dev6_logs_the_columns_with_one_reader_and_names_every_one_the_code_leav
     assert "even when every compared coded field agrees" in full and "no direction" in full
     assert "none of the excluded fields" not in full.lower()                                        # the sentence that was false
     assert "coded and numeric fields only" in rows[0]
+    for part in eb.RULE_PARTS:                                          # the summary row and the body say the same compared parts
+        assert part in rows[0] and part in full, part
+    assert "rule_unrunnable" in full
 
 
 # ---- the rule's verdict is computed on both passes and compared ------------------------------------------------------
@@ -550,8 +553,54 @@ def test_wording_that_leaves_the_rules_verdict_unchanged_does_not_route(tmp_path
     assert "pmid:1" in set(agreed["paper"])
 
 
-def test_a_rule_that_cannot_run_on_a_paper_row_routes_it_with_the_error_named(tmp_path):
-    """`human` = unknown makes pem.evidence.eligible raise in both passes: identical, but no verdict exists, so a person looks."""
-    _, _, bad, _ = _two_readers(tmp_path, {}, {}, human="unknown")
-    line = bad[(bad["paper"] == "pmid:1") & (bad["field"] == "rule_verdict")].iloc[0]
-    assert "error" in line["pass1"] and "error" in line["pass2"] and "human" in line["pass1"]
+def test_two_identical_rule_errors_are_agreement_not_a_disagreement_and_are_listed_on_their_own(tmp_path):
+    """The reviewer's case: both readers exclude a non-India paper and leave design_group blank, as a reader does when excluding.
+    `eligible` checks design_group before any exclusion, so the rule raises the same error on both passes. That is agreement."""
+    root, summary, bad, agreed = _two_readers(tmp_path, {}, {}, india="no", design_group="", comparison="", eligibility="exclude",
+                                              reason="not_india")
+    assert bad.empty and summary["rule_disputed_papers"] == 0
+    assert "pmid:1" in set(agreed["paper"])                                  # the readers agreed on every coded field
+    listed = read(root, "rule_unrunnable.csv")
+    assert list(listed.columns) == eb.UNRUNNABLE_COLUMNS
+    one = listed.iloc[0]
+    assert len(listed) == 1 and summary["rule_unrunnable"] == 1 and one["paper"] == "pmid:1"
+    assert "design" in one["pass1_error"] and one["pass1_error"] == one["pass2_error"]
+    assert (one["eligibility1"], one["reason1"], one["eligibility2"], one["reason2"]) == ("exclude", "not_india", "exclude", "not_india")
+
+
+def test_a_paper_the_rule_runs_on_in_both_passes_is_not_on_the_unrunnable_list(tmp_path):
+    root, summary, _, _ = _two_readers(tmp_path, {}, {})
+    assert read(root, "rule_unrunnable.csv").empty and summary["rule_unrunnable"] == 0
+
+
+def test_an_error_on_one_pass_and_a_verdict_on_the_other_is_a_difference_and_routes():
+    """Built on the frames, because the errors come from coded fields that the field comparison would catch first."""
+    p1 = pd.DataFrame([paper_row("P001", human="unknown")])
+    p2 = pd.DataFrame([paper_row("P001")])
+    lines = eb.rule_disagreements(p1, p2)
+    assert [l["field"] for l in lines] == ["rule_verdict"]
+    assert lines[0]["pass1"].startswith("error:") and lines[0]["pass2"].startswith("keep=")
+    assert eb.rule_disagreements(p1, p1) == []                                # the same error twice: no route
+
+
+def test_two_different_rule_errors_still_route():
+    p1 = pd.DataFrame([paper_row("P001", human="unknown")])
+    p2 = pd.DataFrame([paper_row("P001", design_group="")])
+    assert [l["field"] for l in eb.rule_disagreements(p1, p2)] == ["rule_verdict"]
+
+
+def test_a_difference_in_also_biomarker_alone_routes(tmp_path):
+    """Both readers code layer main and include; the outcome wording of one also names a genotoxicity marker, so only
+    `also_biomarker` (whether biomarker rows are expected) differs. Dropping it from RULE_PARTS must fail this test."""
+    _, _, bad, _ = _two_readers(tmp_path, {"outcome": "leukaemia"}, {"outcome": "leukaemia and micronucleus frequency"})
+    lines = bad[bad["paper"] == "pmid:1"]
+    assert set(lines["field"]) == {"rule_verdict", "rule:also_biomarker"}
+    assert dict(zip(lines["field"], zip(lines["pass1"], lines["pass2"])))["rule:also_biomarker"] == ("False", "True")
+    assert "also_biomarker" in eb.RULE_PARTS
+
+
+def test_the_untreated_column_guard_is_a_raise_that_python_dash_O_cannot_remove(monkeypatch):
+    monkeypatch.setattr(eb, "NOT_COMPARED", {k: v for k, v in eb.NOT_COMPARED.items() if k != "notes"})
+    frame = pd.DataFrame([paper_row("P001")])
+    with pytest.raises(ValueError, match="notes"):
+        eb.reconcile_passes(frame, frame)
