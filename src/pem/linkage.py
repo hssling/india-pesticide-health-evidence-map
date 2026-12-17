@@ -14,7 +14,7 @@ Counting rules, which keep the two tables consistent with each other:
 import pandas as pd
 
 from pem.hazard import hazard_of
-from pem.names import class_of, fig3_group, known_classes, status_today
+from pem.names import class_of, class_can_host_a_study, fig3_group, known_classes, status_today
 
 RECORD_COLUMNS = ["study_id", "layer", "design_group", "level", "active", "cls", "outcome_group", "direction", "rob_tier"]
 TARGET_TIERS = ("3", "2")  # the gap list: tier 3 is the main list, tier 2 the supplement
@@ -23,6 +23,7 @@ _ALLOWED = {"layer": {"main", "biomarker"}, "level": {"molecule", "class", "unsp
             "design_group": {"cohort", "case_control", "cross_sectional", "ecological"},
             "direction": {"positive", "null", "inverse", "mixed", "not_reported"}}
 _DIRECTION_ORDER = ["positive", "null", "inverse", "mixed", "not_reported"]
+NOT_APPLICABLE = "n/a"  # printed in Table 3's class column where the class cannot host a study; never 0
 _HAZARD_COLUMNS = ["tier", "basis", "iarc_group", "epa_descriptor", "clp_carc", "clp_stot_re_ns", "who_class",
                    "ache_inhibitor"]
 
@@ -48,6 +49,10 @@ def _records(records: pd.DataFrame) -> pd.DataFrame:
         raise ValueError("a molecule-level record has no active")
     if (out["level"].eq("class") & out["cls"].eq("")).any():
         raise ValueError("a class-level record has no class")
+    if (out["level"].eq("class") & ~out["cls"].map(lambda c: c == "" or class_can_host_a_study(c))).any():
+        # `other` is the residual bucket, not a chemical class: Table 3 prints n/a, not 0, in the class column for the
+        # targets in it, which holds only if no class-level record can ever be filed there (and so silently go uncounted)
+        raise ValueError("a class-level record cannot be filed under class 'other'; use level unspecified")
     return out
 
 
@@ -56,7 +61,12 @@ def _main_individual(records: pd.DataFrame) -> pd.DataFrame:
 
 
 def _food_pairs(census: pd.DataFrame) -> pd.DataFrame:
-    """Study 24's food pairs: a registered pesticide-crop pair assessed for a residue limit (with or without one)."""
+    """Study 24's food pairs: a registered pesticide-crop pair assessed for a residue limit (with or without one).
+
+    This does NOT filter on `registered_pesticide == True`, on purpose. Seven `registered_no_mrl` food rows carry
+    `registered_pesticide = False` (ethaboxam x2, ipconazole x4, tolpyralate); study 24 counts them among its published 915
+    pairs without a limit, so including them is what reproduces that number (1,689 food pairs, 915 without a limit).
+    Filtering would give 908. `tests/test_linkage.py` pins both numbers so that a change cannot switch them silently."""
     return census[census["category"].isin(["registered_with_mrl", "registered_no_mrl"])
                   & ~census["stratum"].eq("non_food")]
 
@@ -100,7 +110,11 @@ def studies_to_register(records: pd.DataFrame, census: pd.DataFrame, hazard=haza
 
 
 def register_to_studies(records: pd.DataFrame, targets: pd.DataFrame) -> pd.DataFrame:
-    """For each gap-list pesticide: studies of that molecule, class-only studies and biomarker studies. Zeros are 0."""
+    """For each gap-list pesticide: studies of that molecule, class-only studies and biomarker studies.
+
+    A zero is a 0, except in the class column of a target whose class is `other` (24 of the 35 tier 3 targets, 83 of the
+    126 on the gap list): no study can be recorded under that residual bucket, so its class-only count is not a finding,
+    and the column holds "n/a" (`NOT_APPLICABLE`). The molecule count is a real zero for every target."""
     recs = _records(records)
     individual = _main_individual(recs)
     by_molecule = individual[individual["level"].eq("molecule")].groupby("active")["study_id"].agg(set)
@@ -109,17 +123,20 @@ def register_to_studies(records: pd.DataFrame, targets: pd.DataFrame) -> pd.Data
     rows = []
     for t in targets.itertuples(index=False):
         named = by_molecule.get(t.active, set())
+        class_only = len(by_class.get(t.cls, set()) - named) if class_can_host_a_study(t.cls) else NOT_APPLICABLE
         rows.append({"active": t.active, "tier": t.tier, "cls": t.cls, "n_molecule_studies": len(named),
-                     "n_class_only_studies": len(by_class.get(t.cls, set()) - named),
+                     "n_class_only_studies": class_only,
                      "n_biomarker_studies": len(biomarker.get(t.active, set()))})
     return pd.DataFrame(rows, columns=["active", "tier", "cls", "n_molecule_studies", "n_class_only_studies",
                                        "n_biomarker_studies"])
 
 
 def status_shares(records: pd.DataFrame) -> pd.DataFrame:
-    """Studies by register status of what they studied (main layer). A study counts once in each group it falls in;
+    """Studies by register status of what they studied (main layer, individual-level designs: the population of
+    `no_study_share`, which Fig. 3 plots beside it, so ecological studies are in neither). A study counts once in each
+    group it falls in, so the five groups can sum to more than the number of studies and must not be divided by a total;
     all five groups are always present, with 0 where no study falls."""
-    main = _records(records).query("layer == 'main'")
+    main = _main_individual(_records(records))
     groups = []
     for r in main.itertuples(index=False):
         status = status_today(r.active)[0] if r.level == "molecule" else ""
@@ -164,8 +181,13 @@ def headline(records: pd.DataFrame, targets: pd.DataFrame) -> dict:
     n, mol = len(picked), table["n_molecule_studies"].to_numpy()
     zero = lambda extra: int(((mol + extra) == 0).sum())  # noqa: E731
     primary = zero(0)
+    # a target whose class cannot host a study (`other`) has no class-only count; it keeps its primary value here, and
+    # the two counts below say how many targets the class arm could differ for at all
+    class_only = pd.to_numeric(table["n_class_only_studies"], errors="coerce").fillna(0).to_numpy()
+    not_applicable = int(table["n_class_only_studies"].eq(NOT_APPLICABLE).sum())
     return {"n_targets": n, "n_no_study": primary, "n_with_study": n - primary,
-            "sensitivity_class": zero(table["n_class_only_studies"].to_numpy()),
+            "sensitivity_class": zero(class_only),
+            "n_class_not_applicable": not_applicable, "sensitivity_class_applies_to": n - not_applicable,
             "sensitivity_biomarker": zero(table["n_biomarker_studies"].to_numpy()),
             "sensitivity_ecological": zero(eco), "refuted": (n - primary) >= REFUTED_AT}
 

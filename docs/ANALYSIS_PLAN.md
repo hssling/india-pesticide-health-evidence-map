@@ -55,7 +55,10 @@ Page numbers in this plan and in the data files are PDF page numbers unless "pri
   that kind of study is also counted): (a) class-level studies counted as evidence, that is, a pesticide counts as
   studied if an included individual-level main-layer study names it or names only its class; (b) biomarker-layer
   studies counted; (c) ecological studies counted. Each adds one kind of study to the primary count on its own; they
-  are not cumulative. No other sensitivity analysis is pre-specified, and a later one is a logged deviation.
+  are not cumulative. No other sensitivity analysis is pre-specified, and a later one is a logged deviation. **Analysis
+  (a) can differ from the primary measure only for the 11 of the 35 whose class is a chemical class**; for the other 24
+  (class `other`) it is identical to the primary measure by construction, and the paper reports it that way, with the
+  two counts beside it (`n_class_not_applicable`, `sensitivity_class_applies_to` in `pem.linkage.headline`).
 - The same primary measure is computed for the 91 tier 2 pesticides (supplementary table) and reported without a
   hypothesis. It is also the share shown in Fig. 3 (`pem.linkage.no_study_share`).
 
@@ -296,7 +299,12 @@ with "results seen: yes", because the study that carried the name has been read.
   not ecological. Ecological studies are left out of the main molecule and class counts and the headline; Table 3's
   supplement shows, in a separate column, how many ecological studies name each molecule, and that column is never counted
   as association evidence (`pem.linkage.ecological_coverage`). Biomarker studies are a separate count.
-- Zero is reported as 0 and always sits beside the class-only count and the hazard classification.
+- Zero is reported as 0 and always sits beside the class-only count and the hazard classification, with one exception:
+  a target whose chemical class is `other` (the residual bucket, not a class) has no class-only count, because no study
+  can be recorded under `other` (an alias may not map to it, and a class-level record under it is refused). For those
+  targets Table 3 prints **n/a**, never 0, in the class column. There are **24 of the 35 tier 3** targets (83 of all 126
+  on the gap list, tier 2 included), so for two-thirds of the main list the class column carries no information, and the
+  paper says so beside Table 3. The molecule count is a real zero for every target.
 
 ### Studies to register (Table 2, `pem.linkage.studies_to_register`)
 
@@ -330,7 +338,10 @@ is derived for a study from several records.
 
 - **Main list:** every pesticide registered on at least one food crop with at least one food pair without a residue
   limit (study 24 category `registered_no_mrl`, non-food strata excluded), and in study 25 tier 3. At the study 24 and
-  study 25 versions pinned above, the census holds 915 `registered_no_mrl` pairs, and the gap list is 35 tier 3
+  study 25 versions pinned above, the census holds 1,689 registered food pairs, of which 915 are `registered_no_mrl`
+  (54.2%; study 24's published figure). The count does **not** filter on the census column `registered_pesticide`: seven
+  of the 915 rows (ethaboxam 2, ipconazole 4, tolpyralate 1) carry `registered_pesticide = False`, study 24 counts them,
+  and filtering them out would give 908 (`pem.linkage._food_pairs`; both numbers are pinned in a test). The gap list is 35 tier 3
   pesticides (the main table) and 91 tier 2 pesticides (the supplementary table, with their flags shown). Every one of
   the 35 has at least one food pair without a residue limit. A flag filter on tier 2 (any IARC group, US EPA
   descriptor, CLP carcinogenicity or STOT RE nervous-system class, or an AChE inhibitor) would pass 85 of 91, so it adds
@@ -338,7 +349,7 @@ is derived for a study from several records.
 - For each: the number of Indian human studies naming the molecule (or its parent, metabolite or isomer), the number
   naming only its chemical class, and the number of biomarker studies, with its hazard classification beside the counts.
   The headline is the molecule-level count of main-layer individual-level studies ("Primary measure"); the class column
-  always sits beside it.
+  sits beside it, except where the class is `other` (24 of the 35, see "Counting rules"), where it reads n/a.
 - **Biomarker records count at molecule level only.** A biomarker study that names only a class (urinary dialkyl
   phosphates for organophosphates, 3-PBA for pyrethroids) counts in the biomarker layer but for no individual target in
   Table 3. Table 3 says so in a footnote.
@@ -348,7 +359,9 @@ is derived for a study from several records.
 
 Study 30's status of each molecule studied is grouped as: registered (including restricted, and registered with a banned
 formulation); banned or withdrawn (including banned for agriculture with a public-health use, marked); refused or never
-registered; class only; unspecified. A study counts once in each group it falls in. The share it is shown against is the
+registered; class only; unspecified. A study counts once in each group it falls in, so the groups can sum to more than the number of studies and are never
+divided by a total. **Ecological studies are in neither half of the figure**: the status counts and the no-study share
+use the same population, main-layer individual-level studies (`_main_individual`). The share it is shown against is the
 share of the 35 tier 3 pesticides with no included main-layer, individual-level, molecule-level Indian study (the primary
 measure), with the same share for the 91 tier 2 pesticides beside it.
 

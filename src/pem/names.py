@@ -107,6 +107,12 @@ def known_classes() -> frozenset[str]:
     return frozenset(_taxonomy().values())
 
 
+def class_can_host_a_study(cls: str) -> bool:
+    """True for a chemical class; False for the residual bucket `other`, under which no study is ever recorded (an alias
+    may not map there, `tests/test_names.py`), so a class-only count for it is structurally empty, not a finding."""
+    return cls in known_classes() and cls != "other"
+
+
 def class_of(active: str) -> str:
     """Chemical class of an active (a key of data/class_taxonomy.csv). Raises KeyError for an unclassified name."""
     return _taxonomy()[active]

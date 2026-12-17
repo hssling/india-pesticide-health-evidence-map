@@ -143,8 +143,9 @@ def test_gap_targets_columns_and_order():
 
 def test_status_shares_count_each_study_once_per_group_and_keep_zeros():
     out = status_shares(recs_fx).set_index("fig3_group")["n_studies"]
-    # S1: ddt is banned for agriculture, hch and endosulfan banned, plus the class -> banned_or_withdrawn + class_only
-    assert out.to_dict() == {"registered": 1, "banned_or_withdrawn": 2, "refused_or_never_registered": 0,
+    # S1: ddt is banned for agriculture, hch and endosulfan banned, plus the class -> banned_or_withdrawn + class_only.
+    # S3 is ecological (endosulfan) and is not counted (D-7: the population of Fig. 3's no-study share).
+    assert out.to_dict() == {"registered": 1, "banned_or_withdrawn": 1, "refused_or_never_registered": 0,
                              "class_only": 1, "unspecified": 1}
 
 
@@ -200,7 +201,7 @@ def test_headline_counts_only_main_individual_molecule_studies_and_the_three_sen
     ], columns=COLS)
     h = headline(recs, t)
     assert h == {"n_targets": 4, "n_no_study": 3, "n_with_study": 1, "sensitivity_class": 0,
-                 "sensitivity_biomarker": 2, "sensitivity_ecological": 2, "refuted": False}
+                 "n_class_not_applicable": 0, "sensitivity_class_applies_to": 4, "sensitivity_biomarker": 2, "sensitivity_ecological": 2, "refuted": False}
     assert no_study_share(recs, t, "3") == (3, 4) and no_study_share(recs, t, "2") == (1, 1)
     assert ecological_coverage(recs, t).set_index("active")["n_ecological_studies"].to_dict() == {
         "a0": 0, "a1": 0, "a2": 1, "a3": 0, "a4": 0}
@@ -233,3 +234,79 @@ def test_layer_overlap_counts_studies_with_records_in_both_layers():
     recs = pd.DataFrame([_rec("S1", "molecule", "ddt"), _rec("S1", "molecule", "ddt", layer="biomarker"),
                          _rec("S2", "molecule", "ddt"), _rec("S3", "molecule", "hch", layer="biomarker")], columns=COLS)
     assert layer_overlap(recs) == 1
+
+
+# ---- bundle D (whole-branch review of the frozen surface) ----
+from pem import linkage  # noqa: E402
+
+
+def test_status_shares_uses_the_same_population_as_the_share_it_is_plotted_against():
+    """D-7 (I-7): Fig. 3 puts status_shares beside no_study_share; ecological studies are in neither."""
+    recs = pd.DataFrame([
+        _rec("S1", "molecule", "chlorpyrifos", design="cohort"),
+        _rec("S2", "molecule", "ddt", design="ecological"),             # ecological, organochlorine, banned for agriculture
+        _rec("S3", "molecule", "endosulfan", design="ecological"),
+        _rec("S3", "molecule", "chlorpyrifos", design="ecological"),
+        _rec("S4", "molecule", "endosulfan", design="case_control"),
+        _rec("S5", "molecule", "ddt", layer="biomarker"),               # biomarker layer: not in the main-layer shares
+    ], columns=COLS)
+    out = status_shares(recs).set_index("fig3_group")["n_studies"].to_dict()
+    assert out == {"registered": 1, "banned_or_withdrawn": 1, "refused_or_never_registered": 0, "class_only": 0,
+                   "unspecified": 0}
+
+
+def _pinned():
+    hazard = pd.read_csv(DATA / "pinned/pesticide_hazard.csv", dtype=str, keep_default_na=False)
+    census = pd.read_csv(DATA / "pinned/census_pairs.csv", dtype=str, keep_default_na=False)
+    return hazard, census
+
+
+def test_the_class_column_is_not_applicable_where_the_class_cannot_host_a_study():
+    """D-8 (I-8): `other` is a residual bucket no study is ever recorded under, so a 0 there is not a finding."""
+    t = pd.DataFrame({"active": ["carbendazim", "ddt"], "tier": ["3", "3"], "n_food_pairs_no_mrl": [1, 1],
+                      "cls": ["other", "organochlorine"]})
+    recs = pd.DataFrame([_rec("S1", "class", cls="organochlorine")], columns=COLS)
+    out = register_to_studies(recs, t).set_index("active")
+    assert out.loc["carbendazim", "n_class_only_studies"] == "n/a"      # never 0
+    assert out.loc["ddt", "n_class_only_studies"] == 1
+    assert out.loc["carbendazim", "n_molecule_studies"] == 0            # the molecule count is a real zero
+
+
+def test_a_class_level_record_cannot_be_filed_under_other():
+    bad = pd.DataFrame([_rec("S1", "class", cls="other")], columns=COLS)
+    with pytest.raises(ValueError, match="other"):
+        register_to_studies(bad, targets_fx)
+
+
+def test_headline_discloses_how_many_targets_the_class_sensitivity_cannot_differ_for():
+    t = pd.DataFrame({"active": ["a0", "a1", "a2", "a3"], "tier": ["3"] * 4, "n_food_pairs_no_mrl": 1,
+                      "cls": ["other", "other", "organochlorine", "organochlorine"]})
+    recs = pd.DataFrame([_rec("S1", "class", cls="organochlorine")], columns=COLS)
+    h = headline(recs, t)
+    assert h["n_class_not_applicable"] == 2 and h["sensitivity_class_applies_to"] == 2
+    assert h["n_no_study"] == 4 and h["sensitivity_class"] == 2        # the two `other` rows keep the primary value
+    assert linkage.NOT_APPLICABLE == "n/a"
+
+
+def test_how_many_pinned_targets_have_a_class_column_that_carries_no_information():
+    """The plan discloses these counts (24 of 35 tier 3, 83 of 126); they are read from the pinned tables."""
+    out = gap_targets(*_pinned())
+    other = out["cls"].eq("other")
+    assert (int(other[out["tier"].eq("3")].sum()), int(out["tier"].eq("3").sum())) == (24, 35)
+    assert (int(other.sum()), len(out)) == (83, 126)
+    table = register_to_studies(pd.DataFrame(columns=COLS), out)
+    assert int(table["n_class_only_studies"].eq("n/a").sum()) == 83
+    assert table.loc[~other.to_numpy(), "n_class_only_studies"].map(lambda v: isinstance(v, int)).all()
+
+
+def test_the_915_depends_on_not_filtering_registered_pesticide_and_a_filter_would_give_908():
+    """D-10: seven registered_no_mrl food rows carry registered_pesticide = False (ethaboxam x2, ipconazole x4,
+    tolpyralate). `_food_pairs` deliberately does not filter on that column: including them reproduces study 24's published
+    915; filtering would give 908. Both numbers are pinned here so a change cannot switch them silently."""
+    _, census = _pinned()
+    pairs = linkage._food_pairs(census)
+    assert len(pairs) == 1689 and len(linkage._food_no_mrl(census)) == 915
+    no_mrl = linkage._food_no_mrl(census)
+    unregistered = no_mrl[no_mrl["registered_pesticide"].eq("False")]
+    assert len(unregistered) == 7 and sorted(unregistered["pesticide_key"].unique()) == ["ethaboxam", "ipconazole", "tolpyralate"]
+    assert len(no_mrl[no_mrl["registered_pesticide"].eq("True")]) == 908

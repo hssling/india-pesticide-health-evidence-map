@@ -405,3 +405,10 @@ def test_every_pinned_study_is_cited_by_its_version_doi_never_by_the_concept_doi
     assert "doi 10.5281/zenodo.25123228" not in flat
     assert "10.5281/zenodo.25123228" not in related
     assert re.search(r"v1\.0\.0, doi 10\.5281/zenodo\.25126447 \(concept 10\.5281/zenodo\.25123228\)", flat)
+
+
+def test_plan_discloses_the_class_na_rule_the_915_quirk_and_the_single_population_for_fig3():
+    flat = " ".join(PLAN.split())
+    for phrase in ("24 of the 35 tier 3", "83 of all 126", "prints **n/a**, never 0", "11 of the 35 whose class is a chemical class",
+                   "1,689 registered food pairs", "would give 908", "Ecological studies are in neither half of the figure"):
+        assert phrase in flat, phrase
