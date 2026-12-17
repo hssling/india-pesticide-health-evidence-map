@@ -63,6 +63,7 @@ def test_screening_protocol_states_the_decisions_that_bind_the_study():
 @pytest.mark.parametrize("name,models", [("ta_screen.md", ["claude-sonnet-5-5", "claude-haiku-5-5"]),
                                          ("extract.md", ["claude-sonnet-5-5", "claude-haiku-5-5"]),
                                          ("adjudicate.md", ["claude-sonnet-5-5"]),
+                                         ("population_group.md", ["claude-sonnet-5-5"]),
                                          ("verify.md", ["claude-sonnet-5-5"])])
 def test_prompts_pin_their_models(name, models):
     text = _text(PROMPTS / name)
@@ -71,7 +72,7 @@ def test_prompts_pin_their_models(name, models):
     assert "gpt" not in text.lower() and "opus" not in text.lower()
 
 
-@pytest.mark.parametrize("name", ["ta_screen.md", "extract.md", "adjudicate.md", "verify.md"])
+@pytest.mark.parametrize("name", ["ta_screen.md", "extract.md", "adjudicate.md", "verify.md", "population_group.md"])
 def test_prompts_never_claim_causation_and_never_exclude_on_language(name):
     text = _text(PROMPTS / name)
     assert not re.search(r"\bcaus(e|es|ed|ing|al)\b", text, re.I), name
@@ -85,3 +86,17 @@ def test_screening_prompt_keeps_the_documented_boundary():
     for code in ("not_india", "diaspora", "acute_poisoning", "poisoning_sequelae", "out_of_scope_outcome", "review",
                  "animal_or_in_vitro", "no_comparison"):
         assert code in text, code
+
+
+def test_the_prompts_that_freeze_with_the_plan_carry_the_rules_the_plan_relies_on():
+    extract, adjudicate = _text(PROMPTS / "extract.md"), _text(PROMPTS / "adjudicate.md")
+    flat = " ".join(extract.split())
+    assert "analysed exposure with a reported result" in flat and "sum" in flat       # what it is to "name" a molecule
+    flat = " ".join(adjudicate.split())
+    assert "`level` `class`" in flat and "`level` `unspecified`" in flat and "unresolved" in flat
+    assert "population" in _text(PROMPTS / "population_group.md") and "group" in _text(PROMPTS / "population_group.md")
+
+
+def test_retracted_is_not_a_code_a_reader_writes():
+    extract = " ".join(_text(PROMPTS / "extract.md").split())
+    assert "retracted" not in extract and "retracted" in _text(DOCS / "SCREENING_PROTOCOL.md")

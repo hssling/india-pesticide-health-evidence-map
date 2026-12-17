@@ -127,7 +127,7 @@ def test_every_reason_code_and_search_block_in_the_plan_exists_in_code():
 def test_the_registered_query_files_and_prompts_are_cited():
     for path in ("data/search/evidence_map.yaml", "docs/SCREENING_PROTOCOL.md", "docs/EXTRACTION_FORM.md",
                  "docs/prompts/ta_screen.md", "docs/prompts/extract.md", "docs/prompts/verify.md",
-                 "docs/prompts/adjudicate.md", "data/source_register.csv"):
+                 "docs/prompts/adjudicate.md", "docs/prompts/population_group.md", "data/source_register.csv"):
         assert path in PLAN
         assert (ROOT / path).exists(), path
 
@@ -298,3 +298,46 @@ def test_the_plan_does_not_overstate_novelty():
     flat = " ".join(PLAN.split())
     assert not re.search(r"no (?:indian )?systematic review (?:of indian studies )?exists|no systematic review exists", flat, re.I)
     assert "restricted to studies of people living in India" in flat and "links the evidence to India's pesticide register" in flat
+
+
+def test_the_feasibility_pesticide_block_is_printed_and_the_counts_are_said_not_to_be_reproducible():
+    flat = " ".join(PLAN.split())
+    block = ('(pesticid*[tiab] OR insecticid*[tiab] OR herbicid*[tiab] OR organophosph*[tiab] OR organochlor*[tiab] OR '
+             'pyrethroid*[tiab] OR "Pesticides"[Mesh])')
+    assert block in flat
+    for phrase in ("later widened with `fungicid*[tiab]` and then `carbamate*[tiab]`", "did not come from an identical string",
+                   "The India block and the cancer-or-neurological outcome block were not retained",
+                   "are **not reproducible**", "nothing in the analysis depends on them",
+                   "The reproducible figure is the registered string's count"):
+        assert phrase in flat, phrase
+    assert "not reconstruct" not in flat.lower()
+
+
+def test_the_author_check_frame_maps_fields_to_columns_and_states_the_placeholder_and_the_floor():
+    flat = " ".join(PLAN.split())
+    for column in check.AUTHOR_FIELD_COLUMNS.values():
+        assert f"`{column}`" in flat or column in ("comparison", "outcome_group", "effect_measure", "ci_low", "ci_high",
+                                                   "direction", "rob_tier"), column
+    for phrase in ("design (`design_group`, the design group and not the free-text design", "the key writes the placeholder `n/a`",
+                   "`molecule` for a class-only or unspecified record", "`class` for an unspecified record",
+                   "at least 20 records in the sample have that field applicable", "The overall rate still applies regardless"):
+        assert phrase in flat, phrase
+    assert check.MIN_APPLICABLE == 20 and check.NOT_APPLICABLE == "n/a"
+
+
+def test_the_title_abstract_poisoning_route_is_stated_in_its_three_cases_and_matches_the_code():
+    from pem.review import ta_route
+    flat = " ".join(PLAN.split())
+    for phrase in ("`pem.review.ta_route`", "both passes saying poisoning, or one saying poisoning and the other a different "
+                   "exclusion reason", "never dropped silently", "proceeds to full text as an ordinary include",
+                   "the full-text poisoning rule above applies there independently"):
+        assert phrase in flat, phrase
+    assert ta_route("exclude", "exclude", "acute_poisoning", "review") == "adjudicate"
+
+
+def test_retracted_is_not_listed_as_a_reader_code_and_the_update_search_and_relevant_reviews_are_defined():
+    flat = " ".join(PLAN.split())
+    assert "`retracted` is not a reader's code" in flat and "`not_obtained_text` and `retracted`" not in flat
+    assert "**No update search is planned.**" in flat and "one run before publication" not in flat
+    assert '"The relevant reviews" are the three reviews named under' in flat
+    assert "The Cureus review and the novelty claim" in flat and "PMID 41658654" in flat

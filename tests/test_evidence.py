@@ -424,6 +424,7 @@ def test_a_full_text_without_a_comparison_is_still_excluded_and_a_stated_no_is_a
 
 @pytest.mark.parametrize("text,group", [("breast cancer in women of childbearing age", "breast_cancer"),
                                         ("cancer in women of child-bearing age", "other_solid_cancer"),
+                                        ("cancer in women of child bearing age", "other_solid_cancer"),
                                         ("cancer in children", "childhood_cancer")])
 def test_childbearing_is_not_a_child_population(text, group):
     assert outcome_group(text) == group

@@ -1,8 +1,9 @@
 import pandas as pd
 import pytest
 
-from pem.check import (AUTHOR_CHECK_FIELDS, OPTIONAL_FIELDS, draw_excluded, draw_sample, error_rate, error_rate_by_field,
-                       fields_to_redo, needs_redo, verify_compare, write_sample)
+from pem.check import (AUTHOR_CHECK_FIELDS, AUTHOR_FIELD_COLUMNS, MIN_APPLICABLE, NOT_APPLICABLE, OPTIONAL_FIELDS, author_key,
+                       draw_excluded, draw_sample, error_rate, error_rate_by_field, fields_to_redo, needs_redo,
+                       verify_compare, write_sample)
 
 FIELDS = ["estimate", "ci_low", "ci_high", "direction", "effect_measure"]
 
@@ -183,15 +184,77 @@ def test_a_blank_in_both_is_an_agreement_only_for_the_optional_fields_and_the_de
 
 
 def test_the_redo_is_aimed_at_the_field_over_the_threshold_judged_on_records_where_it_applies():
-    key = _full(60).assign(ci_low=[None] * 50 + [1.1] * 10)      # ci_low applies to 10 records only
+    key = _full(60).assign(ci_low=[None] * 30 + [1.1] * 30)      # ci_low applies to 30 records
     ans = key.copy()
-    ans.loc[50:53, "ci_low"] = 9.9                                  # 4 of the 10 applicable records: 40%, but 4/60 = 6.7% overall field
+    ans.loc[30:32, "ci_low"] = 9.9                                  # 3 of 30 applicable = 10%, but 3/60 = 5% over all records
     assert fields_to_redo(key, ans) == ["ci_low"]
     ans = key.copy()
     ans.loc[0:2, "direction"] = "null"                              # 3 of 60 = exactly 5%: no redo
     assert fields_to_redo(key, ans) == []
     ans.loc[3, "direction"] = "null"                                # 4 of 60: over
     assert fields_to_redo(key, ans) == ["direction"]
+
+
+def test_a_field_that_applies_to_fewer_than_twenty_records_cannot_trigger_a_redo_on_its_own():
+    key = _full(60).assign(ci_low=[None] * 41 + [1.1] * 19)      # ci_low applies to 19 records
+    ans = key.copy()
+    ans.loc[41, "ci_low"] = 9.9                                     # 1 of 19 = 5.3%: reported, but below the floor
+    table = error_rate_by_field(key, ans)
+    assert table.loc["ci_low", "n_applicable"] == 19 and table.loc["ci_low", "rate_applicable"] > 0.05
+    assert fields_to_redo(key, ans) == []
+    key20 = _full(60).assign(ci_low=[None] * 40 + [1.1] * 20)
+    ans20 = key20.copy()
+    ans20.loc[40:41, "ci_low"] = 9.9                                # 2 of 20 = 10%, at the floor
+    assert fields_to_redo(key20, ans20) == ["ci_low"]
+    assert MIN_APPLICABLE == 20
+
+
+def test_the_overall_rate_still_applies_when_no_field_qualifies_for_a_redo_on_its_own():
+    optional = list(OPTIONAL_FIELDS)
+    key = _full(60).assign(ci_low=[None] * 41 + [1.1] * 19, ci_high=[None] * 41 + [2.9] * 19,
+                           effect_estimate=[None] * 41 + [1.8] * 19)   # each applies to 19 records: below the floor
+    ans = key.copy()
+    ans.loc[41:59, optional] = 9.9                                     # every applicable optional cell wrong
+    for name in AUTHOR_CHECK_FIELDS:
+        if name not in optional:
+            ans.loc[0:2, name] = "zzz"                                 # exactly 3 of 60 = 5%: not over, in each of 9 fields
+    rate, _ = error_rate(key, ans)
+    assert rate == pytest.approx((9 * 3 + 3 * 19) / 720) and needs_redo(rate)
+    table = error_rate_by_field(key, ans)
+    assert (table.loc[optional, "rate_applicable"] == 1.0).all() and (table.loc[optional, "n_applicable"] == 19).all()
+    redo = fields_to_redo(key, ans)
+    assert set(redo) == set(AUTHOR_CHECK_FIELDS)                       # the overall rate sends every erring field back
+
+
+def _assoc(level, active, cls):
+    return pd.DataFrame([dict(record_id="R1", level=level, active=active, cls=cls, outcome_text="breast cancer",
+                              outcome_group="breast_cancer", design_group="ecological", comparison="yes",
+                              effect_measure="OR", estimate=1.8, ci_low=1.1, ci_high=2.9, direction="positive",
+                              rob_tier="2")])
+
+
+def test_the_key_maps_each_field_to_its_extraction_column_and_design_is_the_design_group():
+    key = author_key(_assoc("molecule", "ddt", "organochlorine"))
+    assert key.columns.tolist() == ["record_id", *AUTHOR_CHECK_FIELDS]
+    row = key.iloc[0].to_dict()
+    assert row["molecule"] == "ddt" and row["class"] == "organochlorine" and row["design"] == "ecological"
+    assert row["effect_estimate"] == 1.8 and row["outcome"] == "breast cancer"
+    assert set(AUTHOR_FIELD_COLUMNS) == set(AUTHOR_CHECK_FIELDS)
+    assert AUTHOR_FIELD_COLUMNS["design"] == "design_group" and AUTHOR_FIELD_COLUMNS["effect_estimate"] == "estimate"
+
+
+def test_a_class_only_or_unspecified_record_is_an_agreement_with_n_a_and_not_a_spurious_molecule_redo():
+    class_only = author_key(_assoc("class", "", "organochlorine"))
+    unspecified = author_key(_assoc("unspecified", "", ""))
+    assert class_only.at[0, "molecule"] == NOT_APPLICABLE and class_only.at[0, "class"] == "organochlorine"
+    assert unspecified.at[0, "molecule"] == NOT_APPLICABLE and unspecified.at[0, "class"] == NOT_APPLICABLE
+    rows = pd.concat([class_only.assign(record_id=f"C{i}") for i in range(30)] +
+                     [unspecified.assign(record_id=f"U{i}") for i in range(30)], ignore_index=True)
+    assert error_rate(rows, rows)[0] == 0.0 and fields_to_redo(rows, rows) == []
+    left_blank = rows.assign(molecule="", **{"class": ""})        # a blank in both is not "n/a": a disagreement
+    assert set(error_rate(left_blank, left_blank)[1]["field"]) == {"molecule", "class"}
+    with pytest.raises(ValueError, match="level"):
+        author_key(_assoc("molecule", "ddt", "organochlorine").drop(columns="level"))
 
 
 def test_one_error_in_every_field_is_over_a_one_percent_threshold_in_every_field():

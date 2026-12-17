@@ -18,6 +18,14 @@ VERIFY_FIELDS = ("estimate", "ci_low", "ci_high", "direction", "effect_measure")
 AUTHOR_CHECK_FIELDS = ("molecule", "class", "outcome", "outcome_group", "design", "comparison", "effect_measure",
                        "effect_estimate", "ci_low", "ci_high", "direction", "rob_tier")
 OPTIONAL_FIELDS = ("effect_estimate", "ci_low", "ci_high")
+NOT_APPLICABLE = "n/a"     # written by the key (and by the author) where a field does not apply to the record
+MIN_APPLICABLE = 20        # a field can trigger a redo on its own only if this many sampled records have it
+# each checked field and the extraction column it is read from (docs/EXTRACTION_FORM.md); `design` is the design GROUP,
+# so that the ecological label, which removes a study from every count, is what the author checks
+AUTHOR_FIELD_COLUMNS = {"molecule": "active", "class": "cls", "outcome": "outcome_text", "outcome_group": "outcome_group",
+                        "design": "design_group", "comparison": "comparison", "effect_measure": "effect_measure",
+                        "effect_estimate": "estimate", "ci_low": "ci_low", "ci_high": "ci_high",
+                        "direction": "direction", "rob_tier": "rob_tier"}
 _BLANK = ("", "nan", "none", "nat", "<na>")
 
 
@@ -140,6 +148,25 @@ def write_sample(included: pd.DataFrame, excluded: pd.DataFrame, path, n: int = 
         draw.to_excel(writer, sheet_name="draw", index=False)
 
 
+def author_key(records: pd.DataFrame) -> pd.DataFrame:
+    """The key for the author check, from association records that carry the extraction columns (`level` and the
+    columns of AUTHOR_FIELD_COLUMNS) after verification: record_id plus the twelve fields. A field that cannot apply is
+    written `n/a`, not left blank: `molecule` for a class-only or unspecified record (no active), `class` for an
+    unspecified record. `n/a` in both key and answer is an agreement, so these records do not force a spurious redo of
+    `molecule` or `class`; a blank there is still a disagreement."""
+    needed = ["record_id", "level", *AUTHOR_FIELD_COLUMNS.values()]
+    missing = [c for c in needed if c not in records.columns]
+    if missing:
+        raise ValueError(f"records lack columns {missing}")
+    out = pd.DataFrame({"record_id": records["record_id"].to_numpy()})
+    for field, column in AUTHOR_FIELD_COLUMNS.items():
+        out[field] = records[column].to_numpy()
+    level = records["level"].to_numpy()
+    out["molecule"] = [m if lv == "molecule" else NOT_APPLICABLE for m, lv in zip(out["molecule"], level)]
+    out["class"] = [NOT_APPLICABLE if lv == "unspecified" else c for c, lv in zip(out["class"], level)]
+    return out[["record_id", *AUTHOR_CHECK_FIELDS]]
+
+
 def _author_cells(key: pd.DataFrame, answers: pd.DataFrame, fields, optional):
     """(disagreements, records checked, blank-in-both counts per field) for the author's answers against the key."""
     fields = list(fields)
@@ -190,12 +217,18 @@ def error_rate_by_field(key: pd.DataFrame, answers: pd.DataFrame, fields=AUTHOR_
 
 
 def fields_to_redo(key: pd.DataFrame, answers: pd.DataFrame, threshold: float = 0.05, fields=AUTHOR_CHECK_FIELDS,
-                   optional=OPTIONAL_FIELDS) -> list[str]:
-    """The fields the redo is aimed at: those whose `rate_applicable` is strictly above the threshold. The overall rate
-    is the mean of the per-field rates over all records, so it cannot be above the threshold while every field is at or
-    below it; judging each field therefore covers the overall rate as well."""
+                   optional=OPTIONAL_FIELDS, min_applicable: int = MIN_APPLICABLE) -> list[str]:
+    """The fields the redo is aimed at: those whose `rate_applicable` is strictly above the threshold AND that apply to
+    at least `min_applicable` sampled records. Below that floor a field's rate is reported but cannot trigger a redo on
+    its own (one error in 19 applicable records is 5.3% and would force a full redo on noise). The overall rate still
+    applies regardless: if it is above the threshold and no field qualifies, every field with at least one disagreement
+    is redone."""
     table = error_rate_by_field(key, answers, fields, optional)
-    return table.index[table["rate_applicable"] > threshold].tolist()
+    over = table.index[(table["rate_applicable"] > threshold) & (table["n_applicable"] >= min_applicable)].tolist()
+    if over:
+        return over
+    overall, _ = error_rate(key, answers, fields, optional)
+    return table.index[table["n_disagree"] > 0].tolist() if needs_redo(overall, threshold) else []
 
 
 def needs_redo(rate: float, threshold: float = 0.05) -> bool:

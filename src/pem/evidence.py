@@ -16,7 +16,7 @@ OUTCOME_GROUPS = ("haem_cancer", "breast_cancer", "other_solid_cancer", "childho
 
 _CANCER = re.compile(r"cancer|carcinoma|neoplas|tumou?r|malignan|sarcoma|melanoma|glioma|blastoma|leuk(a)?emia|"
                      r"lymphoma|myeloma|myelodysplas|hodgkin|mesothelioma|oncogen", re.I)
-_CHILD = re.compile(r"\b(?:school)?child(?!-?bearing)|\binfan|\badolescen|\bp(?:a)?ediatric|\bunder (?:15|5)\b|<\s?15", re.I)
+_CHILD = re.compile(r"\b(?:school)?child(?![- ]?bearing)|\binfan|\badolescen|\bp(?:a)?ediatric|\bunder (?:15|5)\b|<\s?15", re.I)
 # a covariate, not a population: "breast cancer and number of children"
 # or a relation: "women with children", "mothers whose children ..."
 _CHILDREN_AS_COVARIATE = re.compile(r"\b(?:number|no\.?|numbers) of (?:living )?children|children ever born|\bparity\b|"

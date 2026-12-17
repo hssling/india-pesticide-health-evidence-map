@@ -28,6 +28,14 @@ exposure who were tested stay in, whatever the paper calls their condition ("chr
 cognitive deficit after poisoning), go out with the matching code. Write one log row with `field` = `eligibility`, your
 decision and a reason citing the text. No poisoning exclusion stands without this reading.
 
+**Pesticide names the tables could not place.** Some rows name a pesticide that the code could not resolve to a molecule,
+a class or an unspecified phrase (`level` `unresolved`: a trade name, a local name, an unusual spelling). Read the paper
+for what it says the product is. If it names the active ingredient, write that name in your log with `field` =
+`pesticide_as_named_alias` so that an alias can be recorded. If it identifies only the chemical class, set the row to
+`level` `class` and give the class. If neither can be established from the text, set the row to `level` `unspecified`.
+Do not guess an active from a trade name you cannot confirm in the paper. The number of rows that end at `class` or
+`unspecified` this way is counted and reported.
+
 Decide from the paper only. Do not guess a value the paper does not give; leave it empty. Do not compute a tier: the
 code does that from the three risk-of-bias ratings. Never exclude a paper on its language. The paper's reported
 associations are what you record; do not add a judgement of your own about what the exposure does.

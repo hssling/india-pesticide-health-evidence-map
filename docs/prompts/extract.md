@@ -35,7 +35,7 @@ Fill the paper-level columns (the association columns stay empty):
 | exposure_method | `job_title`, `questionnaire`, `records`, `environmental_measure`, `biomonitoring` or `mixed` |
 | outcome | the outcome(s) as described |
 | layer | `main` if any outcome is a disease or a measured function (even if markers are reported as well); `biomarker` if only genotoxicity or cholinesterase markers |
-| eligibility, reason | `include` or `exclude`, and for an exclusion one of: not_india, diaspora, india_not_separable, animal_or_in_vitro, review, acute_poisoning, poisoning_sequelae, out_of_scope_outcome, no_comparison, duplicate_text, not_obtained_text (the text is not the paper), retracted |
+| eligibility, reason | `include` or `exclude`, and for an exclusion one of: not_india, diaspora, india_not_separable, animal_or_in_vitro, review, acute_poisoning, poisoning_sequelae, out_of_scope_outcome, no_comparison, duplicate_text, not_obtained_text (the text is not the paper) |
 | rob_confounding, rob_exposure, rob_outcome | for an included `main` paper with `fulltext_status` full: `definitely_low`, `probably_low`, `probably_high` or `definitely_high` (rules in `docs/EXTRACTION_FORM.md`); empty otherwise |
 | bm_comparison, bm_lab_blinded, bm_n_adequate, bm_smoking_age | for a `biomarker` paper: yes / no / unclear |
 | linked_reports | leave empty: the code fills it |
@@ -55,7 +55,11 @@ say so in `notes`; code will route any poisoning wording to adjudication in any 
 ## 2. One `association` row per pesticide x outcome group (only for an included paper)
 
 An association row is one pesticide (a molecule, or a class, or "pesticides" unspecified) x one outcome group, for the
-paper's main reported estimate. If the paper reports several sites or tests in one group, write one row with the sites
+paper's main reported estimate. **A paper "names" a molecule only when the molecule is an analysed exposure with a
+reported result** (an estimate or a stated finding for it). If a paper measures many residues but reports a result only
+for their sum (total HCH, total DDT, "organochlorine residues"), write one row for the sum under the name the paper
+uses for it (`level` `molecule` for a total of one parent's metabolites or isomers, otherwise `class`), and do not write a
+row for each constituent. If the paper reports several sites or tests in one group, write one row with the sites
 or tests listed in `outcome_text`, and the estimate the paper itself gives for the group (if it gives none, the
 highest-level estimate it reports, and say which in `notes`).
 

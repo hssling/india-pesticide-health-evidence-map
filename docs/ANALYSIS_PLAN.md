@@ -123,13 +123,14 @@ Each input is archived with its address, access date and SHA-256 hash (`data/sou
     an issue that cannot be listed is logged with the reason and the number of such issues is reported;
   - the backward citations of every included study and of the relevant reviews, in **one round**: their reference
     lists are screened for Indian human studies, and the reference lists of the studies found that way are not
-    searched in turn;
+    searched in turn. "The relevant reviews" are the three reviews named under "What had been seen before registration"
+    and any other review of pesticide exposure and cancer or neurological outcomes that the four searches return;
   - the reviews themselves, which are excluded (`review`).
 
   All records are merged on PMID, DOI, or title and year (`pem.search.dedupe`). There is **one search date** for the
   four database searches and the hand-search listing, fixed on the day they are run and recorded in the PRISMA flow
-  with the number of records from each source. No update search is planned; one run before publication uses the same
-  strings and is logged as a deviation.
+  with the number of records from each source. **No update search is planned.** If one is run before publication
+  all the same, it uses the same strings and is logged as a deviation before it is run.
 - **Register and status.**
   - The study 24 census, pinned at v1.0.2 (doi 10.5281/zenodo.25091533): `census_pairs.csv`, `pesticide_synonyms.csv`,
     and the CIB&RC registered list (31 March 2026) and list of banned, refused, withdrawn and restricted pesticides
@@ -157,8 +158,10 @@ Each input is archived with its address, access date and SHA-256 hash (`data/sou
 ### Records, screening and extraction
 
 The full protocol is in `docs/SCREENING_PROTOCOL.md` and `docs/EXTRACTION_FORM.md`; the prompts the readers receive are
-`docs/prompts/ta_screen.md`, `docs/prompts/extract.md`, `docs/prompts/verify.md` and `docs/prompts/adjudicate.md`. A
-test compares the written protocol with the code. The prompts are frozen with this plan; a change to a prompt after the
+`docs/prompts/ta_screen.md`, `docs/prompts/extract.md`, `docs/prompts/verify.md`, `docs/prompts/adjudicate.md` and
+`docs/prompts/population_group.md` (the pass that groups population labels). The rules this plan relies on are in the
+prompts as well: what it means to "name" a molecule is in `extract.md`, and the default for a pesticide name the tables
+cannot place is in `adjudicate.md`. A test compares the written protocol with the code. The prompts are frozen with this plan; a change to a prompt after the
 freeze is logged in `docs/DEVIATIONS.md` before it is used.
 
 - **No language restriction.** The author chose this on 17 December 2026 to widen the evidence base. The language of
@@ -209,8 +212,9 @@ freeze is logged in `docs/DEVIATIONS.md` before it is used.
   such as delayed neuropathy or cognitive deficit after poisoning: excluded with acute poisoning, by the author's
   decision of 17 December 2026); `out_of_scope_outcome` (an outcome named as psychiatric, reproductive or endocrine);
   `no_comparison` (a case report, a case series without comparison, or a cohort or cross-sectional study with no
-  comparison group or gradient). The readers may also write `duplicate_text`, `not_obtained_text` and `retracted`
-  before the rules run.
+  comparison group or gradient). The readers may also write `duplicate_text` and `not_obtained_text` before the rules
+  run. `retracted` is not a reader's code: it is set by the retraction check (see "Retractions") and appears as its own
+  line in the PRISMA flow.
 - **Four codes are not exclusions**: `outcome_unclassified`, `india_separability_unclear`, `comparison_not_stated` and
   `poisoning_to_adjudicate` (see "Deviations and adaptations").
 - **No poisoning exclusion is final without adjudication.** The poisoning rule runs on the readers' `exposure` and
@@ -218,14 +222,17 @@ freeze is logged in `docs/DEVIATIONS.md` before it is used.
   (`matched_phrase`) and its provisional code, never to a silent exclusion (`pem.evidence.screen`). The adjudicator reads
   the paper: chronic or repeated exposure that people were tested for stays in, however the paper words the condition
   ("chronic poisoning", "intoxication"); an acute episode, or survivors' later outcomes, go out with the matching code.
-  At title and abstract a record is excluded for poisoning only if both passes say so, and each such record is read by
-  the adjudicator on its abstract. The author is not asked to settle poisoning records: the author check remains a single
-  hold.
+  **At title and abstract** (`pem.review.ta_route`), a record that either pass includes goes to full text. A record both
+  passes exclude goes to the adjudicator, with the reasons and the matched phrase, whenever either pass gave a poisoning
+  reason: both passes saying poisoning, or one saying poisoning and the other a different exclusion reason. It is never
+  dropped silently. If the adjudicator keeps it, it proceeds to full text as an ordinary include, and the full-text
+  poisoning rule above applies there independently. The author is not asked to settle poisoning records: the author check
+  remains a single hold.
 - **Units.**
   - A **study** is one study population. Several papers from the same population are linked and counted once, with the
     most complete report as primary (`pem.evidence.link_reports`: report type, then full text over abstract only, then
     the later year). Population labels are reconciled across independently read papers before linking: the distinct
-    labels are listed with first author, State, period and sample size, a `claude-sonnet-5-5` pass groups labels that
+    labels are listed with first author, State, period and sample size, a `claude-sonnet-5-5` pass (`docs/prompts/population_group.md`) groups labels that
     name the same population (same place, years and recruitment), the grouping is logged and deposited
     (`data/extraction/population_map.csv`), and `link_reports` runs on the reconciled labels.
   - An **association record** is one study x pesticide (molecule or class) x outcome group. Tables report studies and
@@ -359,16 +366,25 @@ measure), with the same share for the 91 tier 2 pesticides beside it.
     them if there are fewer than 20), so that a wrong exclusion can be caught. Every exclusion the rules make is
     otherwise final once both readers agree.
 - **The key is the value after verification and adjudication**, not the primary extraction. The author's answers are
-  compared with it on a **fixed list of twelve fields**: molecule, class, outcome, outcome_group, design, comparison,
-  effect_measure, effect_estimate (the extraction column `estimate`), ci_low, ci_high, direction, rob_tier
-  (`pem.check.AUTHOR_CHECK_FIELDS`). A blank in both key and answer is an agreement only for the three fields that can
-  legitimately be empty (effect_estimate, ci_low, ci_high); in any other field a blank in both is a disagreement.
+  compared with it on a **fixed list of twelve fields**, each read from a named extraction column
+  (`pem.check.AUTHOR_CHECK_FIELDS`, `AUTHOR_FIELD_COLUMNS`): molecule (`active`), class (`cls`), outcome
+  (`outcome_text`), outcome_group, design (`design_group`, the design group and not the free-text design, so that the
+  ecological label is what the author checks), comparison, effect_measure, effect_estimate (`estimate`), ci_low, ci_high,
+  direction, rob_tier. A blank in both key and answer is an agreement only for the three fields that can legitimately be
+  empty (effect_estimate, ci_low, ci_high); in any other field a blank in both is a disagreement. For a field that
+  cannot apply to a record the key writes the placeholder `n/a`: `molecule` for a class-only or unspecified record, and
+  `class` for an unspecified record (`pem.check.author_key`); the author writes `n/a` there too, and `n/a` in both is an
+  agreement. Without it every class-only record would count as a disagreement and force a redo of `molecule` for a reason
+  unrelated to extraction error.
 - **Error rate and redo.** `pem.check.error_rate` gives the share of checked cells (record x field) that differ, and
   `error_rate_by_field` gives each field's denominators (records checked, records blank in both, records where the field
   applies), so that the dilution by empty fields is visible. The redo is judged per field, on the records where the field
   applies: a field whose rate is **strictly above 5%** (`pem.check.needs_redo`, `fields_to_redo`; exactly 5% does not
-  trigger it) is redone across all records, as in study 31 (DEV-11 there), and the redo is logged. The overall rate is the
-  mean of the per-field rates, so it cannot exceed 5% while every field is at or below it. For the excluded papers, one
+  trigger it) is redone across all records, as in study 31 (DEV-11 there), and the redo is logged. **A field can trigger a
+  redo on its own only if at least 20 records in the sample have that field applicable** (`MIN_APPLICABLE`); below 20 the
+  field's rate is reported and cannot alone trigger one (one error in 19 applicable records is 5.3% and would force a full
+  redo on noise). **The overall rate still applies regardless:** if it is strictly above 5% and no field qualifies, every
+  field with at least one disagreement is redone. For the excluded papers, one
   wrong exclusion in the 20 is not a rate: each wrong exclusion is corrected, the reason for the error is looked for across all
   exclusions with the same reason code, and the finding is reported.
 
@@ -467,10 +483,15 @@ something that must not be misread. They are stated here so that they are not di
   - among the human-tagged records, the classes named: organochlorines 42, organophosphates 32, pyrethroids 4, and
     glyphosate, paraquat, mancozeb, atrazine, 2,4-D or imidacloprid 3 (the six modern actives).
 
-  The feasibility query is **not** the registered `main_pubmed` string. The registered string is broader (it adds
-  fungicide terms) and carries no language filter. Run as a count only, on 17 December 2026, the registered string
-  returns **1,178** records in PubMed. A count is not a retrieval of records, and it is given here so that the
-  difference between the two strings is stated and not left to be inferred.
+  The pesticide block used for the 229, 158 and 38 counts was, verbatim:
+  `(pesticid*[tiab] OR insecticid*[tiab] OR herbicid*[tiab] OR organophosph*[tiab] OR organochlor*[tiab] OR pyrethroid*[tiab] OR "Pesticides"[Mesh])`.
+  It was later widened with `fungicid*[tiab]` and then `carbamate*[tiab]` for the class-stratified counts, so those
+  counts and the 229 did not come from an identical string. **The India block and the cancer-or-neurological outcome
+  block were not retained**, so the feasibility counts are **not reproducible**, and nothing in the analysis depends on
+  them. The feasibility query is **not** the registered `main_pubmed` string, which is broader. The reproducible figure
+  is the registered string's count: run as a count only, on 17 December 2026, it returns **1,178** records in PubMed. A
+  count is not a retrieval of records, and it is given here so that the difference between the two strings is stated
+  and not left to be inferred.
 - **Reviews found, and what was read.** One `esummary` call listed the most recent review-type records with their uid,
   year, journal and title. **Titles were read for roughly 10 to 20 records.** Further `esearch` and `esummary` calls on
   review-type records, made before registration, read more titles and one abstract. That is how three reviews were
@@ -483,6 +504,10 @@ something that must not be misread. They are stated here so that they are not di
     R, Thakur K, Mahajan D, Kumar R, Kumar S, Sharma AK; *Toxicol Rep* 2024;13:101840; PMID 39717852; doi
     10.1016/j.toxrep.2024.101840). It searched Scopus and Web of Science for 2000 to 2024, meta-analysed where the studies
     were homogeneous enough, and reports associations with cancer, neurological disorders and endocrine disruption.
+- **The Cureus review and the novelty claim.** A review of occupational cancers in the Indian sub-continent (PMID
+  41658654) overlaps with this study in geography and in cancer outcomes. The novelty claim does not depend on there being
+  no such review: it rests on the molecule-level map across cancer and neurological outcomes, for every exposure route,
+  and on the two-way linkage to India's pesticide register.
 - **How this study differs from the nearest review.** The Toxicology Reports review is global and not restricted to
   studies of people living in India; it does not search PubMed or Europe PMC; it reports associations narratively and
   does not map which molecules have been studied; and it makes no link to a regulatory register. This study's
@@ -554,6 +579,22 @@ or a rule:
 - The page given for the OHAT response options in `docs/EXTRACTION_FORM.md` was corrected (printed p. 36).
 - Why Zenodo and not PROSPERO is stated.
 - The nearest review (PMID 39717852) is cited and distinguished, and the novelty claim is limited to what can be defended.
+
+Changes made after the second review (17 December 2026):
+- The feasibility disclosure prints the pesticide block that was kept, says it was later widened, and says plainly that the
+  India and outcome blocks were not retained, that the feasibility counts are not reproducible, and that nothing depends
+  on them. Only the registered string's count (1,178) is reproducible.
+- The author-check frame maps all twelve fields to extraction columns (`design` is `design_group`), writes `n/a` in the
+  key for fields that cannot apply (class-only and unspecified records), and gives the per-field redo a floor of 20
+  applicable records, with the overall rate still applying.
+- The prompts frozen with this plan now carry the rules the plan relies on: what "naming" a molecule means
+  (`extract.md`), the default for an unresolved pesticide name (`adjudicate.md`), and a prompt for the population-label
+  grouping pass (`population_group.md`).
+- The title-and-abstract poisoning route is stated in three cases and coded (`pem.review.ta_route`): both passes say
+  poisoning, one says poisoning and the other another reason, and the adjudicator keeping the record.
+- `retracted` is no longer listed among the codes readers write; the Cureus review is distinguished from the novelty
+  claim; "child bearing" is not a child population; the wording on the update search is flat ("none is planned") and
+  "the relevant reviews" for backward citation is defined.
 
 ## Appendix: the registered searches
 

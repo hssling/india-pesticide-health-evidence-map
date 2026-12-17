@@ -17,7 +17,10 @@ Fixed before any search. Rules in code: `src/pem/evidence.py`; queries `data/sea
    in English at each stage. Language is never a reason to exclude (there is no language reason code).
 3. **Title and abstract.** Two independent passes, neither seeing the other's decisions: `claude-sonnet-5-5` (primary
    reader) and `claude-haiku-5-5` (second reader), with `docs/prompts/ta_screen.md`. A record is kept for full text if
-   either pass keeps it (`pem.review.ta_keep`).
+   either pass keeps it (`pem.review.ta_keep`). A record both passes exclude goes to the adjudicator, with the reasons
+   and the abstract, if either pass gave a poisoning reason (both say poisoning, or one says poisoning and the other a
+   different reason); it is never dropped silently (`pem.review.ta_route`). If the adjudicator keeps it, it goes to full
+   text as an ordinary include, and the full-text poisoning rule applies there independently.
 4. **Full text.** Open full text is sought through Europe PMC, PubMed Central and Unpaywall. There is no author
    retrieval of paywalled papers. A record with no open full text is read from its abstract only: it is extracted from
    the abstract, kept in the counts, rated "risk of bias not assessable" (`not_assessable`), and shown as its own box in
@@ -50,8 +53,8 @@ Fixed before any search. Rules in code: `src/pem/evidence.py`; queries `data/sea
    - `no_comparison` a case report, a case series without comparison, or a cohort or cross-sectional study with no
      comparison group or gradient.
    Reasons a reader may also write before the rules run: `duplicate_text` (the same text as another record in the
-   batch), `not_obtained_text` (the text is not the paper) and `retracted` (a retracted paper, found by the retraction
-   check in the analysis plan).
+   batch) and `not_obtained_text` (the text is not the paper). `retracted` is not written by a reader: it is set by the
+   retraction check in the analysis plan (PubMed publication types, and Crossref for records without a PMID).
    Four codes are not exclusions: `outcome_unclassified` (an outcome the rules cannot place, or none given),
    `india_separability_unclear` (a multi-country paper with no answer on separable Indian results),
    `comparison_not_stated` (an abstract-only paper silent about a comparison group) and `poisoning_to_adjudicate`. The
@@ -61,8 +64,7 @@ Fixed before any search. Rules in code: `src/pem/evidence.py`; queries `data/sea
    or `poisoning_sequelae`, `pem.evidence.screen` keeps it, records `poisoning_to_adjudicate`, the rule's code
    (`provisional_reason`) and the words it matched (`matched_phrase`), and the adjudicator reads the paper
    (`docs/prompts/adjudicate.md`): chronic or repeated exposure that people were tested for stays in, an acute episode
-   or survivors' later outcomes go out. At title and abstract a record is excluded for poisoning only if both passes
-   say so, and each such record is then read by the adjudicator on its abstract.
+   or survivors' later outcomes go out. The title-and-abstract route for poisoning is in item 3.
    Poisoning and suicide are never search terms; those records are met at screening and excluded here.
 8. **Study and association record.** A study is one population; its papers are linked, with the most complete report as
    primary (`pem.evidence.link_reports`). An association record is one study x pesticide x outcome group. Tables report
