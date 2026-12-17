@@ -87,6 +87,14 @@ def _universe() -> dict[str, str]:
     return dict(zip(universe["active_key"], universe["status"]))
 
 
+@cache
+def _census_registered() -> frozenset[str]:
+    """Actives with at least one registered food-or-stored-product pair in the pinned study 24 census (category
+    registered_with_mrl or registered_no_mrl)."""
+    census = pd.read_csv(DATA / "pinned/census_pairs.csv", dtype=str, keep_default_na=False)
+    return frozenset(census.loc[census["category"].isin(["registered_with_mrl", "registered_no_mrl"]), "pesticide_key"])
+
+
 def _flag(value: str) -> bool:
     if value not in ("True", "False"):
         raise ValueError(f"agriculture_banned must be True or False, not {value!r}")
@@ -136,13 +144,19 @@ def resolve(name_raw: str) -> Resolved:
 
 
 def status_today(active: str) -> tuple[str, str]:
-    """(study 30 status, use note) of an active on the two CIB&RC lists; ("not_on_register", "") if it is on neither.
+    """(study 30 status, use note) of an active on the two CIB&RC lists; ("not_on_register", "") if it is on neither and
+    study 24's census holds no registered pair for it (if it holds one, the status is "registered").
 
     A parent key such as glyphosate takes the most registered status among its salts and esters.
     """
     status = _universe()
     found = [status[k] for k in {active} | _children().get(active, set()) if k in status]
     if not found:
+        if active in _census_registered():
+            # Study 24's census holds a registered pair for it, and a gap-list target is on the register by definition. The
+            # name match to the CIB&RC lists missed it, or its census rows carry registered_pesticide = False (the quirk
+            # behind 915 versus 908 in `pem.linkage._food_pairs`). Never "not on register" while it has a registered pair.
+            return "registered", "registered food pair in the study 24 census (not matched by name on the CIB&RC lists)"
         return "not_on_register", ""
     best = min(found, key=_STATUS_ORDER.index)
     return best, _restrictions().get(active, (False, ""))[1]

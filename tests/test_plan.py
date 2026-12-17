@@ -424,3 +424,19 @@ def test_plan_gives_the_three_counts_each_labelled_and_pins_them_and_says_a_trad
     assert "A trade name maps to its active ingredient at molecule level" in flat
     for example in ("Roundup to glyphosate", "Gramoxone to paraquat", "Thiodan to endosulfan"):
         assert example in flat, example
+
+
+# E-5 (final review M-1): provenance of the two CIB&RC lists. They are study 24's files (v1.0.2, `data/`): the pinned bytes
+# match that tag, its source register dates them 31.03.2026 and 31.10.2026, and study 30 holds copies that are identical
+# once line endings are normalised (its `data/study24/`). The plan, MANIFEST.csv and the README must say the same.
+def test_the_register_lists_are_said_to_come_from_study_24_everywhere():
+    import csv
+    flat = " ".join(PLAN.split())
+    assert "as archived for study 30" not in flat
+    assert ("CIB&RC registered list (31 March 2026) and list of banned, refused, withdrawn and restricted pesticides "
+            "(31 October 2026), both from the study 24 archive (`data/registered_pesticides.csv`, "
+            "`data/banned_pesticides.csv`") in flat
+    rows = {r["file"]: r for r in csv.DictReader(open(ROOT / "data/pinned/MANIFEST.csv", encoding="utf-8"))}
+    for name in ("registered_pesticides.csv", "banned_pesticides.csv"):
+        assert rows[name]["origin_repo"] == "india-pesticide-label-mrl-census" and rows[name]["tag"] == "v1.0.2"
+    assert "study 30 holds identical copies" in flat

@@ -140,7 +140,9 @@ Each input is archived with its address, access date and SHA-256 hash (`data/sou
 - **Register and status.**
   - The study 24 census, pinned at v1.0.2 (doi 10.5281/zenodo.25091533): `census_pairs.csv`, `pesticide_synonyms.csv`,
     and the CIB&RC registered list (31 March 2026) and list of banned, refused, withdrawn and restricted pesticides
-    (31 October 2026) as archived for study 30 (`registered_pesticides.csv`, `banned_pesticides.csv`).
+    (31 October 2026), both from the study 24 archive (`data/registered_pesticides.csv`, `data/banned_pesticides.csv`;
+    study 30 holds identical copies in its `data/study24/`, the same once line endings are normalised, and uses them as
+    its own input).
   - Study 30 (highly hazardous pesticides against FAO/WHO criteria), v1.0.0, doi 10.5281/zenodo.25126447 (concept
     10.5281/zenodo.25123228): its `hazard_table.csv`, and its status definitions, which `pem.status` and
     `pem.names.status_today` follow.

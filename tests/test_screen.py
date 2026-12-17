@@ -103,3 +103,22 @@ def test_an_inclusion_may_carry_a_note_that_is_not_a_code(tmp_path):
 def test_a_code_written_in_capitals_is_the_same_code(tmp_path):
     write(tmp_path / "b1.csv", [["E0001", "exclude", " Acute_Poisoning "]])
     assert collect(tmp_path, ["E0001"]) == {"E0001": ("exclude", "Acute_Poisoning")}
+
+
+# E-4 (final review M-3): the adjudicator's title-and-abstract output must be readable by `collect`.
+def test_the_adjudicator_prompt_writes_the_decisions_and_reasons_that_collect_accepts(tmp_path):
+    import re
+    from pathlib import Path
+    from pem.screen import DECISIONS, TA_REASONS
+    text = (Path(__file__).resolve().parents[1] / "docs/prompts/adjudicate.md").read_text(encoding="utf-8")
+    section = text[text.index("**Records routed at title and abstract.**"):text.index("**Papers routed on poisoning.**")]
+    flat = " ".join(section.split())
+    assert "`id,decision,reason`" in flat
+    written = set(re.findall(r"`decision` is `(\w+)`[^.]*? or `(\w+)`", flat)[0])
+    assert written == set(DECISIONS), written                       # `include` and `exclude`, never `keep`
+    for code in re.findall(r"carries\s+`(\w+)` or `(\w+)`", flat)[0]:
+        assert code in TA_REASONS, code
+    # and a file written as the prompt says is read without error
+    write(tmp_path / "adj.csv", [["R1", "include", "chronic exposure of tested sprayers"],
+                                 ["R2", "exclude", "acute_poisoning: one episode, per the abstract"]])
+    assert collect(tmp_path, ["R1", "R2"])["R2"][0] == "exclude"

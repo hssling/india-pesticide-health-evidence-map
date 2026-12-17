@@ -227,3 +227,26 @@ def test_every_taxonomy_active_resolves_from_its_own_name():
         if got.level != "molecule" or got.active != parent.get(a, a):
             unresolved.append((a, got.level, got.active))
     assert not unresolved, unresolved
+
+
+# E-3 (final review M-4): a gap-list target has a registered food pair, so it is on the register; four of them
+# (ipconazole, ethaboxam, tolpyralate, carbon tetrachloride) were labelled "not on register" because the CIB&RC name
+# match failed or the census row carries registered_pesticide = False (the same quirk as the 915 versus 908 in linkage).
+def test_no_gap_list_target_is_labelled_not_on_register():
+    from pem.linkage import gap_targets
+    hazard = pd.read_csv(DATA / "pinned/pesticide_hazard.csv", dtype=str, keep_default_na=False)
+    census = pd.read_csv(DATA / "pinned/census_pairs.csv", dtype=str, keep_default_na=False)
+    targets = gap_targets(hazard, census)
+    assert len(targets) == 126
+    bad = [(a, status_today(a)[0]) for a in targets["active"] if status_today(a)[0] == "not_on_register"]
+    assert not bad, bad
+    for active in ("ipconazole", "ethaboxam", "tolpyralate", "carbon tetrachloride"):
+        status, note = status_today(active)
+        assert status == "registered" and "census" in note, active
+        assert fig3_group(status, "molecule", active=active) == "registered"
+
+
+def test_the_census_rule_does_not_register_a_molecule_the_register_never_held():
+    for active in ("hexachlorobenzene", "methoxychlor", "mirex", "chlordecone", "rotenone", "diquat", "maneb"):
+        assert status_today(active) == ("not_on_register", ""), active
+    assert status_today("endosulfan")[0] == "banned" and status_today("dinocap")[0] == "banned"   # a banned status is kept

@@ -23,10 +23,10 @@ Read the text again and decide.
 **Records routed at title and abstract.** A different, shorter task, with its own input: a record that both
 title-and-abstract readers excluded and that either excluded for a poisoning reason. You are given its title, its
 abstract, and both readers' reasons. Decide only whether it should go on to full text. Write one row per record to a CSV
-with the header `id,decision,reason`: `decision` is `keep` (read the full text) or `exclude`, and an exclusion carries
-`acute_poisoning` or `poisoning_sequelae` as its reason, with one short sentence citing the abstract. Chronic or repeated
-exposure of people who were tested stays in: keep it, whatever the abstract calls the condition. An acute episode, or
-survivors' later outcomes, are excluded. When the abstract does not settle it, keep. A kept record is read again at full
+with the header `id,decision,reason`: `decision` is `include` (go on to the full text) or `exclude`, and an exclusion carries
+`acute_poisoning` or `poisoning_sequelae` as its reason, followed by one short sentence citing the abstract (`pem.screen.collect` reads the first word as the code). Chronic or repeated
+exposure of people who were tested stays in: include it, whatever the abstract calls the condition. An acute episode, or
+survivors' later outcomes, are excluded. When the abstract does not settle it, include. An included record is read again at full
 text, where the poisoning rule applies independently.
 
 **Papers routed on poisoning.** Some papers in your pack were stopped by the poisoning rule (`acute_poisoning` or
