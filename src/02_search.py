@@ -1,6 +1,8 @@
 """Phase 2, step 1: run the four registered searches and write the record pool.
 
-Run: python src/02_search.py (live; Europe PMC and PubMed). Writes
+Run: python src/02_search.py YYYY-MM-DD (live; Europe PMC and PubMed). Do NOT run it with -I: isolated mode ignores
+PYTHONPATH and drops this folder from sys.path, so `import pem` fails (use `PYTHONPATH=src python src/02_search.py ...`).
+Writes
   data/search/records.csv       the de-duplicated pool, no abstracts (committed)
   data_raw/search/records.jsonl the same records plus abstract (git-ignored: abstracts are third-party text)
   outputs/search_log.csv        one row per search: source, query_key, search_date, hit_count, retrieved,
@@ -31,6 +33,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from import_guard import assert_pem_is_local
 from pem.fetch import europepmc_preflight, http_get, http_post, search_europepmc, search_pubmed
 from pem.queries import build_queries
 from pem.search import dedupe
@@ -228,6 +231,7 @@ def _iso_date(text):
 
 
 def main(argv):
+    assert_pem_is_local()
     flags = {"--allow-count-drift", "--rebuild"}
     args = [a for a in argv if a not in flags]
     if len(args) != 1:

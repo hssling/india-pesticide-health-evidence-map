@@ -1,6 +1,7 @@
 """Phase 2, step 2: the hand search of five Indian journals (DEV-1 and DEV-2 in docs/DEVIATIONS.md).
 
-Run: python src/03_hand_search.py YYYY-MM-DD (live; PubMed). For each journal in `handsearch_targets` of
+Run: python src/03_hand_search.py YYYY-MM-DD (live; PubMed). Do NOT run it with -I: isolated mode ignores PYTHONPATH and
+drops this folder from sys.path, so `import pem` fails (use `PYTHONPATH=src python src/03_hand_search.py ...`). For each journal in `handsearch_targets` of
 data/search/evidence_map.yaml it lists the items matching the pesticide block of the registered main_pubmed search, by the
 journal's ISSNs, and merges them into the pool the registered searches wrote. Writes
   data/search/records.csv        the pool, with the hand-search records added under the source `handsearch` (committed)
@@ -30,6 +31,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from import_guard import assert_pem_is_local
 from pem.fetch import http_get, http_post
 from pem.handsearch import SOURCE_LABEL, log_table, pesticide_block, search_journal
 from pem.queries import build_queries
@@ -145,6 +147,7 @@ def run(get, post, today, root=ROOT, allow_count_drift=False):
 
 
 def main(argv):
+    assert_pem_is_local()
     args = [a for a in argv if a != "--allow-count-drift"]
     if len(args) != 1:
         sys.exit("usage: python src/03_hand_search.py YYYY-MM-DD [--allow-count-drift]  (the date 02_search.py recorded; run "

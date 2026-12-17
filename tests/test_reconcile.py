@@ -75,3 +75,43 @@ def test_the_adjudicator_keeping_a_poisoning_record_is_an_ordinary_include_that_
     assert ta_route("exclude", "exclude", "acute_poisoning", "acute_poisoning") == "adjudicate"
     out = screen(study)                      # at full text the rule applies independently and routes it again
     assert out["adjudicate"] is True and out["reason"] == "poisoning_to_adjudicate"
+
+
+# Task 4: the pre-specified title-and-abstract agreement (percent agreement and Cohen's kappa; plan, "Agreement").
+def test_kappa_is_one_on_perfect_agreement_and_minus_one_on_perfect_disagreement():
+    from pem.review import agreement
+    assert agreement({"a": "include", "b": "exclude"}, {"a": "include", "b": "exclude"})["kappa"] == 1.0
+    assert agreement({"a": "include", "b": "exclude"}, {"a": "exclude", "b": "include"})["kappa"] == -1.0
+
+
+def test_agreement_refuses_two_passes_over_different_records():
+    from pem.review import agreement
+    with pytest.raises(ValueError):
+        agreement({"a": "include"}, {"b": "include"})
+    with pytest.raises(ValueError):                    # a pass that has an extra record is not the same set either
+        agreement({"a": "include", "b": "exclude"}, {"a": "include"})
+
+
+def test_agreement_matches_a_hand_computed_kappa_and_ignores_case_and_spaces():
+    from pem.review import agreement
+    one = {str(i): "include" if i <= 6 else "exclude" for i in range(1, 11)}          # 6 include, 4 exclude
+    two = {str(i): "include" if i in (1, 2, 3, 4, 5, 7) else "exclude" for i in range(1, 11)}   # 6 include, 4 exclude
+    result = agreement(one, {k: v.upper() + " " for k, v in two.items()})
+    # observed 8/10; expected by chance 0.6*0.6 + 0.4*0.4 = 0.52; kappa = (0.8 - 0.52) / 0.48
+    assert result["n"] == 10 and result["percent"] == pytest.approx(80.0)
+    assert result["kappa"] == pytest.approx(0.28 / 0.48)
+
+
+def test_agreement_says_kappa_is_undefined_when_both_passes_used_one_category_for_everything():
+    import math
+    from pem.review import agreement
+    result = agreement({"a": "include", "b": "include"}, {"a": "include", "b": "include"})
+    assert result["percent"] == 100.0 and math.isnan(result["kappa"])   # chance agreement is 1: kappa has no value
+
+
+def test_agreement_refuses_a_decision_that_is_neither_include_nor_exclude_and_an_empty_pool():
+    from pem.review import agreement
+    with pytest.raises(ValueError, match="include or exclude"):
+        agreement({"a": "maybe"}, {"a": "include"})
+    with pytest.raises(ValueError, match="no records"):
+        agreement({}, {})

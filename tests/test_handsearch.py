@@ -402,7 +402,7 @@ def test_the_script_adds_no_layer_column_and_no_dependency():
     source = (ROOT / "src" / "03_hand_search.py").read_text(encoding="utf-8") + (ROOT / "src" / "pem" / "handsearch.py").read_text(encoding="utf-8")
     assert not re.search(r"""["']layer["']""", source)  # no layer column is built or written
     imports = set(re.findall(r"^(?:import|from) (\w+)", source, re.M))
-    assert imports <= {"importlib", "json", "re", "sys", "datetime", "logging", "pathlib", "pandas", "pem", "yaml"}
+    assert imports <= {"importlib", "json", "re", "sys", "datetime", "logging", "pathlib", "pandas", "pem", "yaml", "import_guard"}  # import_guard: the repository's own guard
 
 
 # ---- the per-journal count guard (DEV-1) ------------------------------------------------------------------------------------
