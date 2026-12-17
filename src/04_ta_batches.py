@@ -9,13 +9,17 @@ Run (NOT with -I: isolated mode ignores PYTHONPATH and drops the script folder f
 
 Writing the batches reads the pool (data/search/records.csv with data_raw/search/records.jsonl) and writes
   data_raw/screening/batches/pass1/B01.txt ...  and  .../pass2/B01.txt ...   (git-ignored: they hold abstracts)
+The decisions are written elsewhere, so that inputs and outputs stay apart: data_raw/screening/decisions/pass1/B01.csv ... and
+.../pass2/B01.csv (the ONE home of the decision CSVs; there is no fallback to the batch folder), and the poisoning adjudication in
+data_raw/screening/adjudication/A01.csv ... (all git-ignored).
   data/screening/batch_index.csv                batch_id, key, batch_file, pass (committed: ids only, in file order)
 A batch file carries the record id, title and abstract and nothing else: a reader that could see the PMID, journal, year or
 source could look the paper up instead of reading it. Each record has ONE id (positional, `R0001`..., minted from the pass 1
 order), the same in both passes, which `pem.screen.routes` needs and which lets a `duplicate_text` reason cite a record. The
 passes are independent in everything else: separate folders, and each pass has its OWN order of the pool (PASS_SEEDS), so the
 two readers see different batch neighbours and a stop of the model's safety filter does not hit the same records twice. A
-reader writes its decisions as `id,decision,reason` into a CSV beside the batch file (`B01.csv`) of ITS OWN pass folder.
+reader writes its decisions as `id,decision,reason` into a CSV named after the batch file (`B01.csv`) in ITS OWN pass folder
+under data_raw/screening/decisions/.
 Batches hold up to MAX_CHARS characters of title and abstract; `--max-chars` makes them smaller for a retry. Writing is
 refused once any decision CSV exists, and nothing is written if the pool is inconsistent.
 
@@ -27,15 +31,20 @@ The batch index is the only link from a reader id back to the record: `make_batc
 record key, so every later stage joins through it.
 
 `collect` first writes a normalised copy of each pass's decisions (data_raw/screening/decisions_normalised/passN; the readers'
-files, read from data_raw/screening/decisions/passN when that holds CSVs and else from beside the batch files, are never
-edited) in which the one word of REASON_ALIASES (DEV-4: `no_pesticide_exposure`) is carried as `out_of_scope_outcome:
+files in data_raw/screening/decisions/passN, which must exist and hold a CSV, are never edited) in which the one word of REASON_ALIASES (DEV-4: `no_pesticide_exposure`) is carried as `out_of_scope_outcome:
 no_pesticide_exposure`, then reads the copies strictly (`pem.screen.collect`: every id once, nothing else, a reason from the code list),
 routes each record (`pem.screen.routes`: full text if either pass keeps it, adjudication for a double exclusion that names
 poisoning, else exclude), then applies the duplicate rule (`resolve_duplicate_routes`) and writes
-  data/screening/ta_routes.csv   one row per record: both decisions and reasons, the route, route_note, language status,
-                                 no_abstract
-  data/screening/ta_kept.csv     the records that go on (route full_text or adjudicate: an adjudication is not a drop)
+  data/screening/ta_routes.csv   one row per record: both decisions and reasons, the route, route_note, the adjudicator's
+                                 decision and reason (empty unless adjudicated), language status, no_abstract
+  data/screening/ta_kept.csv     the records that go on (route full_text, or adjudicate while no adjudication has been applied)
   outputs/agreement.csv          percent agreement and Cohen's kappa between the two passes (an undefined kappa is `nan`)
+Adjudication: if data_raw/screening/adjudication/ exists, `collect` reads its CSVs (`id,decision,reason`) strictly and applies them
+to the records routed `adjudicate`: include becomes route full_text, exclude becomes route exclude, and the adjudicator's decision
+and reason go into their own columns (reason1 and reason2 keep the readers' words). It refuses an id not routed adjudicate, a
+routed id with no row, an id decided twice, a decision word other than include/exclude, and an exclusion whose reason does not
+start with acute_poisoning or poisoning_sequelae (duplicate_text too, for a record the duplicate rule sent to adjudication). A
+folder with no CSV raises; an absent folder means none was applied, and the summary says so.
 Nothing is written unless both passes are complete and well formed. Every pass that came back short, or with a row cut off
 (a safety-filter stop), is reported in one message with the batch and the ids it lacks. Language is never a reason: each
 record carries `language_status` (english, non_english, language_unknown; `pem.search.is_non_english`) so every stage can
@@ -85,6 +94,7 @@ def _paths(root):
             "index": root / "data" / "screening" / "batch_index.csv", "screening": root / "data" / "screening",
             "outputs": root / "outputs", "folders": {n: root / "data_raw" / "screening" / "batches" / f"pass{n}" for n in PASSES},
             "decisions": {n: root / "data_raw" / "screening" / "decisions" / f"pass{n}" for n in PASSES},
+            "adjudication": root / "data_raw" / "screening" / "adjudication",
             "normalised": {n: root / "data_raw" / "screening" / "decisions_normalised" / f"pass{n}" for n in PASSES}}
 
 
@@ -129,7 +139,7 @@ def write_batches(root=ROOT, max_chars=MAX_CHARS):
     changed) if a reader's decisions already exist or the pool files disagree."""
     paths = _paths(root)
     table, abstracts = load_pool(root)
-    returned = _decisions_exist(paths["folders"])
+    returned = _decisions_exist(paths["decisions"])
     if returned:
         raise RuntimeError(f"reader decisions already exist ({len(returned)} files, for example {returned[0]}); writing the "
                            "batches again would orphan them. Nothing was written")
@@ -173,8 +183,8 @@ def split_batch(root, number, batch, max_chars=None):
     if not mine.any():
         raise ValueError(f"pass {number} has no batch {name}")
     ids = list(index[mine]["batch_id"])
-    folder = paths["folders"][number]
-    held = sorted(path.name for path, found in _ids_by_file(folder).items() if found & set(ids))
+    folder = paths["folders"][number]                              # the batch files; the decisions are in their own folder
+    held = sorted(path.name for path, found in _ids_by_file(paths["decisions"][number]).items() if found & set(ids))
     if held:
         raise RuntimeError(f"pass {number} batch {name} already has decisions in {', '.join(held)}; move that file aside "
                            "first (nothing else in the folder is touched). Nothing was changed")
@@ -352,10 +362,48 @@ def normalise_folder(source, target):
 
 
 def _decision_folder(paths, number):
-    """Where the readers' decisions of a pass are: data_raw/screening/decisions/passN if it holds CSVs (where the Phase 2
-    readers wrote them), else beside the batch files."""
-    own = paths["decisions"][number]
-    return own if own.exists() and any(own.glob("*.csv")) else paths["folders"][number]
+    """data_raw/screening/decisions/passN, the one home of a pass's decision CSVs. ValueError naming the folder if it is
+    missing or holds no CSV: there is no other place to look, so a pass with no decisions is never read as empty."""
+    folder = paths["decisions"][number]
+    if not folder.is_dir() or not any(folder.glob("*.csv")):
+        raise ValueError(f"pass {number}: the decisions folder {folder} is missing or holds no CSV file")
+    return folder
+
+
+ADJUDICATION_CODES = ("acute_poisoning", "poisoning_sequelae")   # what an adjudicated exclusion must name (docs/prompts/adjudicate.md)
+
+
+def read_adjudication(folder, adjudicate, duplicates=()):
+    """id -> (decision, reason) from every CSV in the adjudication folder, strictly: three columns, include or exclude, each id
+    once, only ids routed `adjudicate`, every such id decided, and an exclusion whose reason starts with a poisoning code (a
+    duplicate_text exclusion is also allowed for an id in `duplicates`, which the duplicate rule sent to adjudication).
+    ValueError otherwise; nothing is applied silently."""
+    paths = sorted(Path(folder).glob("*.csv"))
+    if not paths:
+        raise ValueError(f"the adjudication folder {folder} holds no CSV file; remove the folder if there is no adjudication")
+    found = {}
+    for path in paths:
+        with open(path, encoding="utf-8-sig", newline="") as fh:
+            reader = csv.DictReader(fh)
+            if reader.fieldnames is None or not {"id", "decision", "reason"} <= set(reader.fieldnames):
+                raise ValueError(f"{path.name} needs the columns id, decision and reason, not {reader.fieldnames}")
+            for row in reader:
+                key, decision, reason = (row["id"] or "").strip(), (row["decision"] or "").strip().lower(), (row["reason"] or "").strip()
+                if decision not in ("include", "exclude"):
+                    raise ValueError(f"adjudication {path.name} {key}: the decision must be include or exclude, not {decision!r}")
+                if key not in adjudicate:
+                    raise ValueError(f"adjudication {path.name} {key}: this id was not routed adjudicate")
+                if key in found:
+                    raise ValueError(f"adjudication {path.name} {key}: decided twice")
+                allowed = ADJUDICATION_CODES + (("duplicate_text",) if key in duplicates else ())
+                if decision == "exclude" and re.split(CODE_SPLIT, reason.lower(), maxsplit=1)[0] not in allowed:
+                    raise ValueError(f"adjudication {path.name} {key}: an exclusion must start with {' or '.join(allowed)}, "
+                                     f"not {reason!r}")
+                found[key] = (decision, reason)
+    undecided = sorted(set(adjudicate) - set(found))
+    if undecided:
+        raise ValueError(f"{len(undecided)} records routed adjudicate have no adjudication row, for example {undecided[:5]}")
+    return found
 
 
 def collect_passes(root=ROOT):
@@ -381,12 +429,19 @@ def collect_passes(root=ROOT):
             raise ValueError(f"pass {number}: {err}") from err
     where = routes(paths["normalised"][1], paths["normalised"][2], ids)
     where, redone = resolve_duplicate_routes(where, decided[1], decided[2])
+    adjudicate = {i for i in ids if where[i] == "adjudicate"}
+    judged = {}
+    if paths["adjudication"].exists():             # an absent folder means no adjudication yet; a folder without CSVs raises
+        judged = read_adjudication(paths["adjudication"], adjudicate, duplicates=redone)
+        where = {i: (("full_text" if judged[i][0] == "include" else "exclude") if i in judged else route)
+                 for i, route in where.items()}
     key_of = index[index["pass"] == "1"].set_index("batch_id")["key"].to_dict()
     language = dict(zip(table["key"], table["language"]))
     status = {None: "language_unknown", False: "english", True: "non_english"}
     rows = [{"key": key_of[i], "batch_id": i, "pass1": decided[1][i][0], "pass2": decided[2][i][0],
              "reason1": decided[1][i][1], "reason2": decided[2][i][1], "route": where[i],
              "route_note": DUPLICATE_NOTE if i in redone else "",
+             "adjudication_decision": judged[i][0] if i in judged else "", "adjudication_reason": judged[i][1] if i in judged else "",
              "language_status": status[is_non_english(language[key_of[i]])],
              "no_abstract": "yes" if not abstracts[key_of[i]].strip() else "no"} for i in ids]
     frame = pd.DataFrame(rows)
@@ -402,6 +457,10 @@ def collect_passes(root=ROOT):
     return {"routes": dict(sorted(Counter(frame["route"]).items())), "agreement": result,
             "by_language": {r: dict(Counter(frame.loc[frame["route"] == r, "language_status"])) for r in sorted(set(frame["route"]))},
             "no_abstract": int((frame["no_abstract"] == "yes").sum()), "duplicate_adjudications": len(redone),
+            "adjudication": {"applied": paths["adjudication"].exists(), "read": len(judged),
+                            "full_text": sum(d == "include" for d, _ in judged.values()),
+                            "exclude": sum(d == "exclude" for d, _ in judged.values()), "kept": len(kept),
+                            "still_adjudicate": len(adjudicate) - len(judged)},
             "aliases": {"applied": len(aliased), "by_word": dict(sorted(Counter(word for _, _, word in aliased).items()))}}
 
 
@@ -425,6 +484,11 @@ def main(argv):
             result = summary["agreement"]
             print(f"routes {summary['routes']}; by language {summary['by_language']}; title-only {summary['no_abstract']}; "
                   f"duplicate_text sent to adjudication {summary['duplicate_adjudications']}")
+            adj = summary["adjudication"]
+            print(f"adjudication: read {adj['read']}, became full_text {adj['full_text']}, became exclude {adj['exclude']}; "
+                  f"ta_kept {adj['kept']}" if adj["applied"] else
+                  f"adjudication: no adjudication folder, none applied; {adj['still_adjudicate']} records still routed adjudicate; "
+                  f"ta_kept {adj['kept']}")
             print(f"reason aliases applied {summary['aliases']['applied']} {summary['aliases']['by_word']} "
                   "(DEV-4: the reader's word is kept as the note after the carrier code)")
             print(f"agreement {result['percent']:.2f}% (n={result['n']}), Cohen's kappa {result['kappa']:.4f}")

@@ -37,7 +37,8 @@ def _write_decisions(root, rule):
     """Write each batch's decisions into its pass folder as the reader would: rule(pass_number, key) -> (decision, reason)."""
     index = pd.read_csv(root / "data" / "screening" / "batch_index.csv", dtype=str, keep_default_na=False)
     for number in (1, 2):
-        folder = root / "data_raw" / "screening" / "batches" / f"pass{number}"
+        folder = root / "data_raw" / "screening" / "decisions" / f"pass{number}"
+        folder.mkdir(parents=True, exist_ok=True)
         for batch_file, part in index[index["pass"] == str(number)].groupby("batch_file"):
             with open(folder / (Path(batch_file).stem + ".csv"), "w", encoding="utf-8", newline="") as fh:
                 writer = csv.writer(fh)
@@ -204,7 +205,7 @@ def test_a_short_pass_stops_the_run_naming_the_batch_and_the_missing_ids_and_wri
     _pool(tmp_path)
     ta.write_batches(tmp_path, max_chars=400)
     _write_decisions(tmp_path, lambda n, key: ("include", ""))
-    victim = tmp_path / "data_raw" / "screening" / "batches" / "pass2" / "B02.csv"
+    victim = tmp_path / "data_raw" / "screening" / "decisions" / "pass2" / "B02.csv"
     lines = victim.read_text(encoding="utf-8").splitlines()
     dropped = [line.split(",")[0] for line in lines[-2:]]                # the safety filter cut the batch short
     victim.write_text("\n".join(lines[:-2]) + "\n", encoding="utf-8")
@@ -223,7 +224,7 @@ def test_a_batch_whose_decisions_never_came_back_is_named_too(tmp_path):
     _pool(tmp_path)
     ta.write_batches(tmp_path, max_chars=400)
     _write_decisions(tmp_path, lambda n, key: ("include", ""))
-    (tmp_path / "data_raw" / "screening" / "batches" / "pass1" / "B01.csv").unlink()
+    (tmp_path / "data_raw" / "screening" / "decisions" / "pass1" / "B01.csv").unlink()
     with pytest.raises(ValueError, match=r"pass 1.*B01"):
         ta.collect_passes(tmp_path)
 
@@ -282,7 +283,8 @@ def _decide_all(root, rule, skip=()):
     """Write decisions for every record of both passes, by id, into one file per batch file name (skip: names to omit)."""
     index = pd.read_csv(root / "data" / "screening" / "batch_index.csv", dtype=str, keep_default_na=False)
     for number in ("1", "2"):
-        folder = root / "data_raw" / "screening" / "batches" / f"pass{number}"
+        folder = root / "data_raw" / "screening" / "decisions" / f"pass{number}"
+        folder.mkdir(parents=True, exist_ok=True)
         for batch_file, part in index[index["pass"] == number].groupby("batch_file"):
             if (number, batch_file) in skip:
                 continue
@@ -326,7 +328,7 @@ def test_a_batch_that_was_re_split_is_collected_by_id(tmp_path):
     target = before[before["pass"] == "1"]["batch_file"].iloc[1]
     after = ta.split_batch(tmp_path, 1, Path(target).stem, max_chars=150)
     _decide_all(tmp_path, lambda n, key: ("include", ""))                                  # one file per (new) batch name
-    folder = tmp_path / "data_raw" / "screening" / "batches" / "pass1"
+    folder = tmp_path / "data_raw" / "screening" / "decisions" / "pass1"
     assert not (folder / (Path(target).stem + ".csv")).exists() and (folder / (Path(target).stem + "a.csv")).exists()
     summary = ta.collect_passes(tmp_path)
     assert summary["agreement"]["n"] == 12 and summary["routes"] == {"full_text": 12}
@@ -346,7 +348,7 @@ def test_only_refuses_a_batch_that_already_has_decisions_and_an_unknown_batch(tm
     _pool(tmp_path)
     ta.write_batches(tmp_path, max_chars=400)
     _decide_all(tmp_path, lambda n, key: ("include", ""))
-    folder = tmp_path / "data_raw" / "screening" / "batches" / "pass1"
+    folder = tmp_path / "data_raw" / "screening" / "decisions" / "pass1"
     before = {p.name: p.read_bytes() for p in folder.iterdir()}
     with pytest.raises(RuntimeError, match="B01.csv"):                                     # names the file to move aside
         ta.split_batch(tmp_path, 1, "B01", max_chars=100)
@@ -365,7 +367,7 @@ def test_a_short_batch_can_be_re_split_and_then_finished(tmp_path):
     ids = _index(tmp_path)
     redo = ids[(ids["pass"] == "2") & ids["batch_file"].str.startswith("B02")]
     for name, part in redo.groupby("batch_file"):
-        (tmp_path / "data_raw" / "screening" / "batches" / "pass2" / (Path(name).stem + ".csv")).write_text(
+        (tmp_path / "data_raw" / "screening" / "decisions" / "pass2" / (Path(name).stem + ".csv")).write_text(
             "id,decision,reason\n" + "".join(f"{i},include,\n" for i in part["batch_id"]), encoding="utf-8")
     assert ta.collect_passes(tmp_path)["agreement"]["n"] == 12
 
@@ -468,7 +470,7 @@ def test_a_decision_file_cut_off_mid_row_fails_naming_the_pass_the_batch_and_the
     _pool(tmp_path)
     ta.write_batches(tmp_path, max_chars=400)
     _decide_all(tmp_path, lambda n, key: ("include", ""))
-    victim = tmp_path / "data_raw" / "screening" / "batches" / "pass1" / "B01.csv"
+    victim = tmp_path / "data_raw" / "screening" / "decisions" / "pass1" / "B01.csv"
     lines = victim.read_text(encoding="utf-8").splitlines()
     cut = lines[-1].split(",")[0]
     victim.write_text("\n".join(lines[:-1] + [cut]), encoding="utf-8")                      # "R0007" and nothing after it
@@ -494,7 +496,7 @@ def test_a_cut_row_in_one_pass_and_a_short_batch_in_the_other_are_both_reported(
     _pool(tmp_path)
     ta.write_batches(tmp_path, max_chars=400)
     _decide_all(tmp_path, lambda n, key: ("include", ""), skip={("2", "B02.txt")})
-    victim = tmp_path / "data_raw" / "screening" / "batches" / "pass1" / "B01.csv"
+    victim = tmp_path / "data_raw" / "screening" / "decisions" / "pass1" / "B01.csv"
     victim.write_text(victim.read_text(encoding="utf-8").rstrip("\n").rsplit(",", 2)[0] + "\n", encoding="utf-8")
     with pytest.raises(ValueError) as caught:
         ta.collect_passes(tmp_path)
@@ -518,7 +520,7 @@ def test_one_command_is_given_for_every_short_or_cut_off_batch_across_both_passe
     assert len(files["1"]) >= 4
     skip = {("1", files["1"][0]), ("1", files["1"][1]), ("2", files["2"][2])}                # three batches never came back
     _decide_all(tmp_path, lambda n, key: ("include", ""), skip=skip)
-    cut = tmp_path / "data_raw" / "screening" / "batches" / "pass2" / (Path(files["2"][3]).stem + ".csv")  # one cut mid-row
+    cut = tmp_path / "data_raw" / "screening" / "decisions" / "pass2" / (Path(files["2"][3]).stem + ".csv")  # one cut mid-row
     lines = cut.read_text(encoding="utf-8").splitlines()
     cut.write_text("\n".join(lines[:-1] + [lines[-1].split(",")[0]]), encoding="utf-8")
     with pytest.raises(ValueError) as caught:
@@ -536,7 +538,7 @@ def test_a_pass_whose_only_problem_is_a_cut_off_row_gets_its_own_command(tmp_pat
     _pool(tmp_path)
     ta.write_batches(tmp_path, max_chars=400)
     _decide_all(tmp_path, lambda n, key: ("include", ""))
-    victim = tmp_path / "data_raw" / "screening" / "batches" / "pass2" / "B02.csv"
+    victim = tmp_path / "data_raw" / "screening" / "decisions" / "pass2" / "B02.csv"
     lines = victim.read_text(encoding="utf-8").splitlines()
     victim.write_text("\n".join(lines[:-1] + [lines[-1].split(",")[0]]), encoding="utf-8")
     with pytest.raises(ValueError) as caught:
@@ -600,7 +602,7 @@ def test_the_normalised_copy_differs_from_the_original_only_in_the_aliased_reaso
     _write_decisions(tmp_path, _alias_rule)
     ta.collect_passes(tmp_path)
     for number in (1, 2):
-        for original in sorted((tmp_path / "data_raw" / "screening" / "batches" / f"pass{number}").glob("*.csv")):
+        for original in sorted((tmp_path / "data_raw" / "screening" / "decisions" / f"pass{number}").glob("*.csv")):
             copy = tmp_path / "data_raw" / "screening" / "decisions_normalised" / f"pass{number}" / original.name
             assert copy.read_bytes() == original.read_bytes().replace(b"no_pesticide_exposure", ALIASED.encode())
 
@@ -651,17 +653,184 @@ def test_the_summary_reports_how_many_aliases_were_applied_and_zero_as_zero(tmp_
     assert "reason aliases applied 0 {}" in capsys.readouterr().out
 
 
-def test_collect_reads_the_decisions_folder_when_the_readers_wrote_there(tmp_path):
+# --- one home for the decisions: data_raw/screening/decisions/passN, no fallback ----------------------------------------
+def test_decisions_beside_the_batch_files_are_not_read(tmp_path):
     import shutil
     _pool(tmp_path)
     ta.write_batches(tmp_path, max_chars=400)
-    _write_decisions(tmp_path, _alias_rule)
-    for number in (1, 2):                                # the real layout: decisions/passN, away from the batch files
-        source = tmp_path / "data_raw" / "screening" / "batches" / f"pass{number}"
-        target = tmp_path / "data_raw" / "screening" / "decisions" / f"pass{number}"
-        target.mkdir(parents=True)
-        for csv_file in source.glob("*.csv"):
-            shutil.move(str(csv_file), target / csv_file.name)
-    before = _hashes(tmp_path)
-    assert ta.collect_passes(tmp_path)["aliases"]["applied"] == 2
-    assert _hashes(tmp_path) == before
+    _write_decisions(tmp_path, lambda n, key: ("include", ""))
+    shutil.rmtree(tmp_path / "data_raw" / "screening" / "decisions" / "pass1")
+    for csv_file in (tmp_path / "data_raw" / "screening" / "decisions" / "pass2").glob("*.csv"):    # a stray copy in the batch folder
+        shutil.copy(csv_file, tmp_path / "data_raw" / "screening" / "batches" / "pass1" / csv_file.name)
+    with pytest.raises(ValueError, match=r"decisions[\\/]pass1"):
+        ta.collect_passes(tmp_path)
+
+
+def test_a_decisions_folder_without_any_csv_is_refused_naming_the_folder(tmp_path):
+    _pool(tmp_path)
+    ta.write_batches(tmp_path, max_chars=400)
+    _write_decisions(tmp_path, lambda n, key: ("include", ""))
+    for csv_file in (tmp_path / "data_raw" / "screening" / "decisions" / "pass2").glob("*.csv"):
+        csv_file.unlink()
+    with pytest.raises(ValueError, match=r"decisions[\\/]pass2"):
+        ta.collect_passes(tmp_path)
+    assert not (tmp_path / "data" / "screening" / "ta_routes.csv").exists()
+
+
+def test_writing_batches_is_refused_when_only_the_decisions_folder_holds_a_decision(tmp_path):
+    _pool(tmp_path)
+    ta.write_batches(tmp_path, max_chars=400)
+    folder = tmp_path / "data_raw" / "screening" / "decisions" / "pass1"
+    folder.mkdir(parents=True)
+    (folder / "B01.csv").write_text("id,decision,reason\nR0001,include,\n", encoding="utf-8")
+    before = {p: p.read_bytes() for p in (tmp_path / "data_raw" / "screening" / "batches").rglob("*.txt")}
+    with pytest.raises(RuntimeError, match=r"decisions already exist"):
+        ta.write_batches(tmp_path, max_chars=200)
+    assert before == {p: p.read_bytes() for p in (tmp_path / "data_raw" / "screening" / "batches").rglob("*.txt")}
+
+
+def test_splitting_a_batch_is_refused_when_its_own_decision_csv_exists_in_the_decisions_folder(tmp_path):
+    _pool(tmp_path)
+    index = ta.write_batches(tmp_path, max_chars=400)
+    name, other = index[index["pass"] == "1"]["batch_file"].unique()[:2]
+    ids = list(index[(index["pass"] == "1") & (index["batch_file"] == name)]["batch_id"])
+    folder = tmp_path / "data_raw" / "screening" / "decisions" / "pass1"
+    folder.mkdir(parents=True)
+    (folder / (Path(name).stem + ".csv")).write_text("id,decision,reason\n" + "".join(f"{i},include,\n" for i in ids), encoding="utf-8")
+    with pytest.raises(RuntimeError, match=Path(name).stem + r"\.csv"):
+        ta.split_batch(tmp_path, 1, Path(name).stem, max_chars=100)
+    assert (tmp_path / "data_raw" / "screening" / "batches" / "pass1" / name).exists()    # nothing was changed
+    ta.split_batch(tmp_path, 1, Path(other).stem, max_chars=100)                           # a batch with no decision still splits
+
+
+# --- the poisoning adjudication is applied by collect ---------------------------------------------------------------
+def _adj_rule(number, key):
+    """Records 1 and 4 are a poisoning exclusion by pass 1 and another reason by pass 2 (route adjudicate); 2 is kept."""
+    i = int(key[-3:])
+    if i in (1, 4):
+        return ("exclude", "acute_poisoning") if number == 1 else ("exclude", "review")
+    return ("include", "") if (i == 2 and number == 1) else ("exclude", "review")
+
+
+def _ids_of(root, *numbers):
+    index = pd.read_csv(root / "data" / "screening" / "batch_index.csv", dtype=str, keep_default_na=False)
+    part = index[index["pass"] == "1"].set_index("key")["batch_id"]
+    return [part[f"pmid:9{n:03d}"] for n in numbers]
+
+
+def _adjudicate(root, files):
+    """files: {"A01.csv": [[id, decision, reason], ...]} written under data_raw/screening/adjudication."""
+    folder = root / "data_raw" / "screening" / "adjudication"
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, rows in files.items():
+        with open(folder / name, "w", encoding="utf-8", newline="") as fh:
+            csv.writer(fh).writerows([["id", "decision", "reason"], *rows])
+
+
+def _adj_setup(tmp_path):
+    _pool(tmp_path)
+    ta.write_batches(tmp_path, max_chars=400)
+    _write_decisions(tmp_path, _adj_rule)
+    return _ids_of(tmp_path, 1, 4)
+
+
+def test_adjudicated_decisions_are_applied_to_the_routes_and_the_kept_list(tmp_path):
+    one, four = _adj_setup(tmp_path)
+    _adjudicate(tmp_path, {"A01.csv": [[one, "include", "Repeated occupational exposure, not an acute episode."]],
+                           "A02.csv": [[four, "exclude", "acute_poisoning Hospitalised patients with acute ingestion."]]})
+    summary = ta.collect_passes(tmp_path)
+    routes_ = pd.read_csv(tmp_path / "data" / "screening" / "ta_routes.csv", dtype=str, keep_default_na=False).set_index("batch_id")
+    assert routes_.loc[one, "route"] == "full_text" and routes_.loc[four, "route"] == "exclude"
+    assert routes_.loc[one, "adjudication_decision"] == "include" and routes_.loc[four, "adjudication_decision"] == "exclude"
+    assert routes_.loc[four, "adjudication_reason"].startswith("acute_poisoning Hospitalised")
+    assert routes_.loc[one, "reason1"] == "acute_poisoning" and routes_.loc[one, "reason2"] == "review"   # the readers' words stay
+    assert (routes_.drop([one, four])["adjudication_decision"] == "").all()
+    kept = pd.read_csv(tmp_path / "data" / "screening" / "ta_kept.csv", dtype=str, keep_default_na=False)
+    assert sorted(kept["batch_id"]) == sorted([one, *_ids_of(tmp_path, 2)]) and set(kept["route"]) == {"full_text"}
+    assert summary["adjudication"] == {"applied": True, "read": 2, "full_text": 1, "exclude": 1, "kept": 2, "still_adjudicate": 0}
+    assert summary["routes"] == {"exclude": 11, "full_text": 1} or summary["routes"] == {"exclude": 10, "full_text": 2}
+
+
+def test_without_an_adjudication_folder_collect_runs_and_says_none_was_applied(tmp_path, monkeypatch, capsys):
+    one, four = _adj_setup(tmp_path)
+    summary = ta.collect_passes(tmp_path)
+    assert summary["adjudication"] == {"applied": False, "read": 0, "full_text": 0, "exclude": 0, "kept": 3, "still_adjudicate": 2}
+    kept = pd.read_csv(tmp_path / "data" / "screening" / "ta_kept.csv", dtype=str, keep_default_na=False)
+    assert sorted(set(kept["route"])) == ["adjudicate", "full_text"] and len(kept) == 3
+    monkeypatch.setattr(ta, "ROOT", tmp_path)
+    ta.main(["collect"])
+    assert "adjudication: no adjudication folder, none applied; 2 records still routed adjudicate; ta_kept 3" in capsys.readouterr().out
+
+
+def test_the_summary_prints_the_adjudication_counts(tmp_path, monkeypatch, capsys):
+    one, four = _adj_setup(tmp_path)
+    _adjudicate(tmp_path, {"A01.csv": [[one, "include", "x"], [four, "exclude", "poisoning_sequelae neuropathy after ingestion"]]})
+    monkeypatch.setattr(ta, "ROOT", tmp_path)
+    ta.main(["collect"])
+    assert "adjudication: read 2, became full_text 1, became exclude 1; ta_kept 2" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("label, build, message", [
+    ("an id that was not routed adjudicate",
+     lambda one, four, other: {"A01.csv": [[one, "include", "x"], [four, "exclude", "acute_poisoning y"], [other, "include", "z"]]},
+     "not routed adjudicate"),
+    ("an adjudicate id with no row", lambda one, four, other: {"A01.csv": [[one, "include", "x"]]}, "no adjudication"),
+    ("the same id in two files",
+     lambda one, four, other: {"A01.csv": [[one, "include", "x"], [four, "exclude", "acute_poisoning y"]],
+                               "A02.csv": [[one, "include", "x"]]}, "decided twice"),
+    ("a decision word that is not include or exclude",
+     lambda one, four, other: {"A01.csv": [[one, "maybe", "x"], [four, "exclude", "acute_poisoning y"]]}, "include or exclude"),
+    ("an exclusion without a poisoning code",
+     lambda one, four, other: {"A01.csv": [[one, "include", "x"], [four, "exclude", "review of poisoning"]]}, "acute_poisoning"),
+    ("an exclusion with no reason",
+     lambda one, four, other: {"A01.csv": [[one, "include", "x"], [four, "exclude", ""]]}, "acute_poisoning"),
+])
+def test_an_adjudication_that_cannot_be_applied_cleanly_is_refused_and_nothing_is_written(tmp_path, label, build, message):
+    one, four = _adj_setup(tmp_path)
+    (other,) = _ids_of(tmp_path, 3)
+    _adjudicate(tmp_path, build(one, four, other))
+    with pytest.raises(ValueError, match=message):
+        ta.collect_passes(tmp_path)
+    assert not (tmp_path / "data" / "screening" / "ta_routes.csv").exists()
+    assert not (tmp_path / "data" / "screening" / "ta_kept.csv").exists()
+
+
+def test_an_adjudication_folder_without_a_csv_is_refused_not_skipped(tmp_path):
+    _adj_setup(tmp_path)
+    (tmp_path / "data_raw" / "screening" / "adjudication").mkdir(parents=True)
+    with pytest.raises(ValueError, match="adjudication"):
+        ta.collect_passes(tmp_path)
+
+
+def test_an_adjudication_file_without_the_three_columns_is_refused(tmp_path):
+    _adj_setup(tmp_path)
+    folder = tmp_path / "data_raw" / "screening" / "adjudication"
+    folder.mkdir(parents=True)
+    (folder / "A01.csv").write_text("id,verdict\nR0001,include\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="columns"):
+        ta.collect_passes(tmp_path)
+
+
+def test_collect_leaves_the_adjudication_files_byte_identical(tmp_path):
+    one, four = _adj_setup(tmp_path)
+    _adjudicate(tmp_path, {"A01.csv": [[one, "include", "x"], [four, "exclude", "acute_poisoning y"]]})
+    path = tmp_path / "data_raw" / "screening" / "adjudication" / "A01.csv"
+    before = path.read_bytes()
+    ta.collect_passes(tmp_path)
+    assert path.read_bytes() == before
+
+
+def test_a_duplicate_sent_to_adjudication_may_be_excluded_as_duplicate_text_and_nothing_else_is_relaxed(tmp_path):
+    _pool(tmp_path)
+    ta.write_batches(tmp_path, max_chars=400)
+    a, b = _ids_of(tmp_path, 1, 2)
+    _decide_all(tmp_path, lambda n, key: ("exclude", f"duplicate_text {b if key.endswith('001') else a}")
+                if key[-3:] in ("001", "002") else ("exclude", "review"))
+    _adjudicate(tmp_path, {"A01.csv": [[a, "exclude", "duplicate_text of the other record"], [b, "include", "x"]]})
+    routes_ = ta.collect_passes(tmp_path) and pd.read_csv(tmp_path / "data" / "screening" / "ta_routes.csv", dtype=str,
+                                                          keep_default_na=False).set_index("batch_id")
+    assert routes_.loc[a, "route"] == "exclude" and routes_.loc[b, "route"] == "full_text"
+    assert routes_.loc[a, "route_note"] == "duplicate_text_without_a_kept_record"
+    _adjudicate(tmp_path, {"A01.csv": [[a, "exclude", "review"], [b, "include", "x"]]})
+    with pytest.raises(ValueError, match="an exclusion must start with"):
+        ta.collect_passes(tmp_path)
