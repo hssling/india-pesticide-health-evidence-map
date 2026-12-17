@@ -27,15 +27,15 @@ Fill the paper-level columns (the association columns stay empty):
 | multi_country | yes if people from more than one country; then india_separable yes if Indian results are given separately |
 | design | the design as the paper words it |
 | design_group | `cohort`, `case_control`, `cross_sectional`, `ecological`, `case_report` or `case_series` |
-| comparison | yes if there is an unexposed group, an exposure gradient, or controls; no otherwise |
+| comparison | yes if there is an unexposed group, an exposure gradient, or controls; no if the paper says there is none or the full text shows none; `unclear` only when `fulltext_status` is `abstract_only` and the abstract is silent about a comparison |
 | state, period | State(s) in full (several separated by `;`); years of data collection (start year if a range) |
 | n_total | people studied (cases plus controls, or exposed plus unexposed) |
 | exposure | the exposure as described (who, how long, what) |
 | exposure_route | `occupational`, `residential`, `dietary` or `mixed` (empty if not stated) |
 | exposure_method | `job_title`, `questionnaire`, `records`, `environmental_measure`, `biomonitoring` or `mixed` |
 | outcome | the outcome(s) as described |
-| layer | `main` if any outcome is a disease or a measured function; `biomarker` if only genotoxicity or cholinesterase markers |
-| eligibility, reason | `include` or `exclude`, and for an exclusion one of: not_india, diaspora, india_not_separable, animal_or_in_vitro, review, acute_poisoning, poisoning_sequelae, out_of_scope_outcome, no_comparison, duplicate_text, not_obtained_text (the text is not the paper) |
+| layer | `main` if any outcome is a disease or a measured function (even if markers are reported as well); `biomarker` if only genotoxicity or cholinesterase markers |
+| eligibility, reason | `include` or `exclude`, and for an exclusion one of: not_india, diaspora, india_not_separable, animal_or_in_vitro, review, acute_poisoning, poisoning_sequelae, out_of_scope_outcome, no_comparison, duplicate_text, not_obtained_text (the text is not the paper), retracted |
 | rob_confounding, rob_exposure, rob_outcome | for an included `main` paper with `fulltext_status` full: `definitely_low`, `probably_low`, `probably_high` or `definitely_high` (rules in `docs/EXTRACTION_FORM.md`); empty otherwise |
 | bm_comparison, bm_lab_blinded, bm_n_adequate, bm_smoking_age | for a `biomarker` paper: yes / no / unclear |
 | linked_reports | leave empty: the code fills it |
@@ -45,7 +45,12 @@ outcome in scope. **Exclude** acute poisoning (the exposure or the outcome) and 
 outcomes (delayed neuropathy, cognitive deficit after poisoning). People with repeated occupational exposure stay in
 whenever they were tested, including during or just after the spraying season. Psychiatric, reproductive and endocrine
 outcomes are out of scope; a paper that also reports an in-scope outcome stays in, and you extract only the in-scope
-outcomes. Ecological studies are included, as their own design group.
+outcomes. A paper that reports both a disease or function outcome and a genotoxicity or cholinesterase marker is
+extracted for both: write association rows for the markers too (`outcome_group` `genotoxicity` or `cholinesterase`).
+Ecological studies are included, as their own design group: exposure and outcome are both measured only for areas or
+groups; exposed and unexposed villages with individual-level outcome data are not ecological. If a text describes
+"chronic poisoning" or "intoxication" in repeatedly exposed people who were tested, write the paper as included and
+say so in `notes`; code will route any poisoning wording to adjudication in any case.
 
 ## 2. One `association` row per pesticide x outcome group (only for an included paper)
 

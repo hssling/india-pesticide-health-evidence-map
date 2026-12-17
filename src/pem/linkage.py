@@ -126,3 +126,54 @@ def status_shares(records: pd.DataFrame) -> pd.DataFrame:
         groups.append(fig3_group(status, r.level, active=r.active))
     counts = main.assign(group=groups).groupby("group")["study_id"].nunique()
     return pd.DataFrame({"fig3_group": FIG3_GROUPS, "n_studies": [int(counts.get(g, 0)) for g in FIG3_GROUPS]})
+
+
+# The headline (analysis plan, "Primary measure"): of the 35 tier 3 pesticides, how many have no included main-layer,
+# individual-level, molecule-level Indian study. The hypothesis is "most of the 35 have none"; 18 or more of the 35 with
+# at least one such study refutes it.
+HEADLINE_TIER = "3"
+REFUTED_AT = 18
+
+
+def ecological_coverage(records: pd.DataFrame, targets: pd.DataFrame) -> pd.DataFrame:
+    """For each target, the ecological studies (main layer) that name the molecule. A supplementary column only: they
+    are never counted as association evidence in Table 3 or in the headline."""
+    recs = _records(records)
+    eco = recs[recs["layer"].eq("main") & recs["design_group"].eq("ecological") & recs["level"].eq("molecule")]
+    named = eco.groupby("active")["study_id"].agg(set)
+    return pd.DataFrame({"active": targets["active"].tolist(),
+                         "n_ecological_studies": [len(named.get(a, set())) for a in targets["active"]]})
+
+
+def no_study_share(records: pd.DataFrame, targets: pd.DataFrame, tier: str) -> tuple[int, int]:
+    """(number with no study, number of targets) for one tier of the gap list. "No study" means no included main-layer,
+    individual-level (not ecological), molecule-level study; class-only, biomarker and ecological studies do not count.
+    This is the Fig. 3 share and the headline for tier 3."""
+    picked = targets[targets["tier"].astype(str).eq(tier)]
+    table = register_to_studies(records, picked)
+    return int(table["n_molecule_studies"].eq(0).sum()), len(picked)
+
+
+def headline(records: pd.DataFrame, targets: pd.DataFrame) -> dict:
+    """The primary measure for the tier 3 targets and its three pre-specified sensitivity analyses, each a number out of
+    the targets: (a) class-only studies counted as evidence, (b) biomarker-layer studies counted, (c) ecological studies
+    counted. `refuted` is True when REFUTED_AT or more of the targets have at least one study (the primary measure)."""
+    picked = targets[targets["tier"].astype(str).eq(HEADLINE_TIER)]
+    table = register_to_studies(records, picked)
+    eco = ecological_coverage(records, picked)["n_ecological_studies"].to_numpy()
+    n, mol = len(picked), table["n_molecule_studies"].to_numpy()
+    zero = lambda extra: int(((mol + extra) == 0).sum())  # noqa: E731
+    primary = zero(0)
+    return {"n_targets": n, "n_no_study": primary, "n_with_study": n - primary,
+            "sensitivity_class": zero(table["n_class_only_studies"].to_numpy()),
+            "sensitivity_biomarker": zero(table["n_biomarker_studies"].to_numpy()),
+            "sensitivity_ecological": zero(eco), "refuted": (n - primary) >= REFUTED_AT}
+
+
+def layer_overlap(records: pd.DataFrame) -> int:
+    """Studies that have records in both layers (a disease or function outcome and a biomarker outcome). Such a study
+    sits in the main layer for Table 1 and Fig. 2 and its biomarker records are counted in Table 4; the plan reports this
+    number so that nobody mistakes the two layers for disjoint sets of studies."""
+    recs = _records(records)
+    layers = recs.groupby("study_id")["layer"].agg(set)
+    return int(sum({"main", "biomarker"} <= v for v in layers))

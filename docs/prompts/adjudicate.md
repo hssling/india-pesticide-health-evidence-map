@@ -20,6 +20,14 @@ Read the text again and decide.
    rows replace both readers' rows for that paper. Keep an agreed row as it is unless the text plainly contradicts it; if
    you change one, add a log row with field `agreed:<column>` and the reason.
 
+**Papers routed on poisoning.** Some papers in your pack were stopped by the poisoning rule (`acute_poisoning` or
+`poisoning_sequelae`). Each is listed with the words the rule matched (`matched_phrase`) and the rule's code
+(`provisional_reason`). Read the paper and decide: people with chronic or repeated occupational or environmental
+exposure who were tested stay in, whatever the paper calls their condition ("chronic poisoning", "intoxication",
+"toxicity"); an acute poisoning episode as the exposure or outcome, and survivors' later outcomes (delayed neuropathy,
+cognitive deficit after poisoning), go out with the matching code. Write one log row with `field` = `eligibility`, your
+decision and a reason citing the text. No poisoning exclusion stands without this reading.
+
 Decide from the paper only. Do not guess a value the paper does not give; leave it empty. Do not compute a tier: the
 code does that from the three risk-of-bias ratings. Never exclude a paper on its language. The paper's reported
 associations are what you record; do not add a judgement of your own about what the exposure does.

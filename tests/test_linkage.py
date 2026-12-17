@@ -177,3 +177,46 @@ def test_full_gap_targets_counts():
     out = gap_targets(hazard, census)
     assert out["tier"].value_counts().to_dict() == {"3": 35, "2": 91}
     assert out["active"].is_unique and (out["n_food_pairs_no_mrl"] > 0).all()
+
+
+# ---- headline, Fig. 3 share, ecological coverage, layer overlap (bundle C fix round) ----
+from pem.linkage import REFUTED_AT, ecological_coverage, headline, layer_overlap, no_study_share  # noqa: E402
+
+
+def _targets(n_tier3, n_tier2=0):
+    acts = [f"a{i}" for i in range(n_tier3 + n_tier2)]
+    return pd.DataFrame({"active": acts, "tier": ["3"] * n_tier3 + ["2"] * n_tier2, "n_food_pairs_no_mrl": 1,
+                         "cls": ["organochlorine"] * (n_tier3 + n_tier2)})
+
+
+def test_headline_counts_only_main_individual_molecule_studies_and_the_three_sensitivities_are_separate():
+    t = _targets(4, 1)
+    recs = pd.DataFrame([
+        _rec("S1", "molecule", "a0"),                                   # counts for a0
+        _rec("S2", "class", cls="organochlorine"),                      # class only: a1, a2, a3 (a0 is named)
+        _rec("S3", "molecule", "a1", layer="biomarker"),                # biomarker: a1
+        _rec("S4", "molecule", "a2", design="ecological"),              # ecological: a2
+        _rec("S5", "unspecified"),
+    ], columns=COLS)
+    h = headline(recs, t)
+    assert h == {"n_targets": 4, "n_no_study": 3, "n_with_study": 1, "sensitivity_class": 0,
+                 "sensitivity_biomarker": 2, "sensitivity_ecological": 2, "refuted": False}
+    assert no_study_share(recs, t, "3") == (3, 4) and no_study_share(recs, t, "2") == (1, 1)
+    assert ecological_coverage(recs, t).set_index("active")["n_ecological_studies"].to_dict() == {
+        "a0": 0, "a1": 0, "a2": 1, "a3": 0, "a4": 0}
+
+
+def test_the_hypothesis_is_refuted_at_eighteen_of_thirty_five_and_not_at_seventeen():
+    t = _targets(35)
+    def with_studies(k):
+        return pd.DataFrame([_rec(f"S{i}", "molecule", f"a{i}") for i in range(k)], columns=COLS)
+    assert REFUTED_AT == 18
+    assert headline(with_studies(17), t)["refuted"] is False and headline(with_studies(17), t)["n_no_study"] == 18
+    assert headline(with_studies(18), t)["refuted"] is True and headline(with_studies(18), t)["n_no_study"] == 17
+    assert headline(with_studies(0), t)["n_no_study"] == 35
+
+
+def test_layer_overlap_counts_studies_with_records_in_both_layers():
+    recs = pd.DataFrame([_rec("S1", "molecule", "ddt"), _rec("S1", "molecule", "ddt", layer="biomarker"),
+                         _rec("S2", "molecule", "ddt"), _rec("S3", "molecule", "hch", layer="biomarker")], columns=COLS)
+    assert layer_overlap(recs) == 1

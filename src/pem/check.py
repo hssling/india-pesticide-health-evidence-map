@@ -4,12 +4,20 @@ Every extracted effect estimate and direction gets a second-model verification p
 checks a seeded random sample of records, stratified by layer (`draw_sample`); an error rate strictly above 5%
 (`needs_redo`) sends the affected field back for a targeted redo.
 """
+import datetime
 import random
 from decimal import Decimal, InvalidOperation
 
 import pandas as pd
 
 VERIFY_FIELDS = ("estimate", "ci_low", "ci_high", "direction", "effect_measure")
+# The author check: the unit is the association record, the key is the value after verification, and these are the
+# fields compared. `effect_estimate` is the extraction column `estimate`. A blank in both key and answer is an agreement
+# only for the fields that can legitimately be empty (a paper may give no interval or no estimate); anywhere else a
+# blank in both is a disagreement, because a required field was never filled.
+AUTHOR_CHECK_FIELDS = ("molecule", "class", "outcome", "outcome_group", "design", "comparison", "effect_measure",
+                       "effect_estimate", "ci_low", "ci_high", "direction", "rob_tier")
+OPTIONAL_FIELDS = ("effect_estimate", "ci_low", "ci_high")
 _BLANK = ("", "nan", "none", "nat", "<na>")
 
 
@@ -81,16 +89,17 @@ def _allocate(sizes: dict[str, int], n: int, floor: int) -> dict[str, int]:
 
 
 def draw_sample(records: pd.DataFrame, n: int = 60, seed: int = 27, strata: str = "layer") -> pd.DataFrame:
-    """n records for the author check, seeded and independent of row order: proportional to stratum size, at least 10
-    from every non-empty stratum (a stratum with fewer than 10 gives all it has). Fewer than n records is refused."""
+    """The association records the author checks, seeded and independent of row order: proportional to stratum size, at
+    least 10 from every non-empty stratum (a stratum with fewer than 10 gives all it has). With fewer than n records in
+    all, the author checks all of them."""
     for col in ("record_id", strata):
         if col not in records.columns:
             raise ValueError(f"records lack the column {col!r}")
     if not records["record_id"].is_unique:
         raise ValueError("record_id must be unique")
-    if len(records) < n:
-        raise ValueError(f"only {len(records)} records; the author check needs {n}")
     ordered = records.sort_values("record_id").reset_index(drop=True)
+    if len(ordered) <= n:
+        return ordered
     sizes = ordered[strata].astype(str).value_counts().sort_index().to_dict()
     take = _allocate(sizes, n, floor=10)
     rng = random.Random(seed)
@@ -101,27 +110,92 @@ def draw_sample(records: pd.DataFrame, n: int = 60, seed: int = 27, strata: str 
     return ordered[ordered["record_id"].isin(picked)].reset_index(drop=True)
 
 
-def error_rate(key: pd.DataFrame, answers: pd.DataFrame) -> tuple[float, pd.DataFrame]:
-    """The author's answers against our extraction ("key"): both are record_id plus the same fields. The rate is the
-    share of checked cells (record x field) that differ; the frame lists each difference. A record the author did not
-    answer is refused, because a blank would be counted as an error or as agreement without being either."""
-    fields = [c for c in key.columns if c != "record_id" and c in answers.columns]
-    if not fields:
-        raise ValueError("key and answers share no fields to compare")
+def draw_excluded(records: pd.DataFrame, n: int = 20, seed: int = 27) -> pd.DataFrame:
+    """A random sample of the papers excluded at full text, so that a wrong exclusion can be caught: every exclusion the
+    rules make is otherwise final once both readers agree. All of them if there are n or fewer."""
+    if "record_id" not in records.columns:
+        raise ValueError("records lack the column 'record_id'")
+    if not records["record_id"].is_unique:
+        raise ValueError("record_id must be unique")
+    ordered = records.sort_values("record_id").reset_index(drop=True)
+    if len(ordered) <= n:
+        return ordered
+    ids = random.Random(seed).sample(ordered["record_id"].tolist(), n)
+    return ordered[ordered["record_id"].isin(ids)].reset_index(drop=True)
+
+
+def write_sample(included: pd.DataFrame, excluded: pd.DataFrame, path, n: int = 60, n_excluded: int = 20,
+                 seed: int = 27) -> None:
+    """Writes the drawn ids to the workbook that goes to the author, at draw time, so the draw is a deposited fact and
+    never depends on a later run of `random.sample` on another Python version. Sheets: `sample` (the association
+    records, then the excluded papers, with a `check_set` column) and `draw` (seed, sizes asked and drawn, date)."""
+    sample = pd.concat([included.assign(check_set="association_record"), excluded.assign(check_set="full_text_exclusion")],
+                       ignore_index=True)
+    draw = pd.DataFrame({"item": ["seed", "n_association_records_asked", "n_association_records_drawn",
+                                  "n_full_text_exclusions_asked", "n_full_text_exclusions_drawn", "date_drawn"],
+                         "value": [seed, n, len(included), n_excluded, len(excluded),
+                                   datetime.date.today().isoformat()]})
+    with pd.ExcelWriter(path) as writer:
+        sample.to_excel(writer, sheet_name="sample", index=False)
+        draw.to_excel(writer, sheet_name="draw", index=False)
+
+
+def _author_cells(key: pd.DataFrame, answers: pd.DataFrame, fields, optional):
+    """(disagreements, records checked, blank-in-both counts per field) for the author's answers against the key."""
+    fields = list(fields)
     left, right = _prepare(key, fields, "key"), _prepare(answers, fields, "answers")
-    unanswered = sorted(set(left.index) - set(right.index))
+    unanswered, extra = sorted(set(left.index) - set(right.index)), sorted(set(right.index) - set(left.index))
     if unanswered:
         raise ValueError(f"records with no answer: {unanswered}")
-    left, right = left.loc[sorted(left.index)], right.loc[sorted(left.index)]
-    bad = _disagreements(left, right, fields)
-    return len(bad) / (len(left) * len(fields)), bad
+    if extra:
+        raise ValueError(f"answers for records that are not in the key: {extra}")
+    rows, blank_both = [], dict.fromkeys(fields, 0)
+    for rid in sorted(left.index):
+        for name in fields:
+            k, a = _cell(left.at[rid, name]), _cell(right.at[rid, name])
+            if k is None and a is None:
+                blank_both[name] += 1
+                if name in optional:
+                    continue
+            elif k == a:
+                continue
+            rows.append((rid, name, _show(left.at[rid, name]), _show(right.at[rid, name])))
+    bad = pd.DataFrame(rows, columns=["record_id", "field", "key", "answer"])
+    return bad, len(left), pd.Series(blank_both)
 
 
-def error_rate_by_field(key: pd.DataFrame, answers: pd.DataFrame) -> pd.Series:
-    """The error rate of each field: the redo is targeted at a field, so each is judged on its own."""
-    _, bad = error_rate(key, answers)
-    fields = [c for c in key.columns if c != "record_id" and c in answers.columns]
-    return (bad["field"].value_counts().reindex(fields, fill_value=0) / len(key)).rename_axis("field")
+def error_rate(key: pd.DataFrame, answers: pd.DataFrame, fields=AUTHOR_CHECK_FIELDS,
+               optional=OPTIONAL_FIELDS) -> tuple[float, pd.DataFrame]:
+    """The author's answers against our extraction after verification ("key"): both are record_id plus `fields`. The
+    rate is the share of checked cells (record x field) that differ, over all cells; the frame lists each difference.
+    A record the author did not answer, or an answer for a record that is not in the key, is refused: a blank would be
+    counted as an error or as agreement without being either. A blank in both is an agreement only for `optional`."""
+    bad, n_records, _ = _author_cells(key, answers, fields, optional)
+    return len(bad) / (n_records * len(list(fields))), bad
+
+
+def error_rate_by_field(key: pd.DataFrame, answers: pd.DataFrame, fields=AUTHOR_CHECK_FIELDS,
+                        optional=OPTIONAL_FIELDS) -> pd.DataFrame:
+    """One row per field: n_checked (records), n_blank_both, n_disagree, `rate` over all records and `rate_applicable`
+    over the records where the field was not blank in both, so the dilution by empty optional fields is visible. The
+    redo is judged on `rate_applicable` (see `fields_to_redo`)."""
+    fields = list(fields)
+    bad, n, blank = _author_cells(key, answers, fields, optional)
+    n_bad = bad["field"].value_counts().reindex(fields, fill_value=0)
+    applicable = pd.Series({f: n - (blank[f] if f in optional else 0) for f in fields})
+    out = pd.DataFrame({"n_checked": n, "n_blank_both": blank, "n_disagree": n_bad, "n_applicable": applicable})
+    out["rate"] = out["n_disagree"] / out["n_checked"]
+    out["rate_applicable"] = (out["n_disagree"] / out["n_applicable"].where(out["n_applicable"] > 0)).fillna(0.0)
+    return out.rename_axis("field")
+
+
+def fields_to_redo(key: pd.DataFrame, answers: pd.DataFrame, threshold: float = 0.05, fields=AUTHOR_CHECK_FIELDS,
+                   optional=OPTIONAL_FIELDS) -> list[str]:
+    """The fields the redo is aimed at: those whose `rate_applicable` is strictly above the threshold. The overall rate
+    is the mean of the per-field rates over all records, so it cannot be above the threshold while every field is at or
+    below it; judging each field therefore covers the overall rate as well."""
+    table = error_rate_by_field(key, answers, fields, optional)
+    return table.index[table["rate_applicable"] > threshold].tolist()
 
 
 def needs_redo(rate: float, threshold: float = 0.05) -> bool:

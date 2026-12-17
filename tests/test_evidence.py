@@ -1,3 +1,5 @@
+import re
+
 import pandas as pd
 import pytest
 
@@ -355,3 +357,73 @@ def test_a_double_negation_or_a_conjunction_does_not_cancel_the_poisoning(exposu
 def test_commonest_in_scope_phrasings_are_classified_not_left_to_adjudication(text, group):
     assert outcome_group(text) == group
     assert eligible({**BASE, "outcome": text}) == (True, "include", "main")
+
+
+# ---- bundle C fix round: poisoning goes to adjudication, both outcome kinds, abstract-only comparison ----
+from pem.evidence import POISONING_CODES, ROUTING_CODES, poisoning_phrase, record_layer, screen  # noqa: E402
+
+
+def test_chronic_pesticide_poisoning_among_sprayers_reaches_adjudication_not_exclusion():
+    study = {**BASE, "exposure": "chronic pesticide poisoning among sprayers", "design": "cross_sectional",
+             "comparison": "yes"}
+    assert eligible(study)[:2] == (False, "acute_poisoning")        # the rule's provisional verdict
+    out = screen(study)
+    assert out["keep"] is True and out["adjudicate"] is True and out["reason"] == "poisoning_to_adjudicate"
+    assert out["provisional_reason"] == "acute_poisoning" and "poisoning" in out["matched_phrase"]
+    assert out["reason"] != "include"                               # counted as included only by reason == "include"
+
+
+@pytest.mark.parametrize("exposure,outcome,code", [
+    ("survivors of organophosphate poisoning", "cognitive deficit", "poisoning_sequelae"),
+    ("long-term sprayers; chronic intoxication", "nerve conduction", "poisoning_sequelae"),
+    ("acute organophosphate poisoning", "cholinesterase depression", "acute_poisoning")])
+def test_every_poisoning_exclusion_carries_its_matched_phrase_to_adjudication(exposure, outcome, code):
+    out = screen({**BASE, "exposure": exposure, "outcome": outcome})
+    assert (out["keep"], out["adjudicate"], out["provisional_reason"]) == (True, True, code)
+    assert re.search(r"poison|intoxicat", out["matched_phrase"])
+    assert set(POISONING_CODES) == {"acute_poisoning", "poisoning_sequelae"}
+
+
+def test_sequelae_phrase_names_the_word_that_tipped_the_code():
+    assert "sequelae word: 'survivor'" in poisoning_phrase("survivors of organophosphate poisoning", "cognitive deficit")
+    assert poisoning_phrase("occupational spraying", "nerve conduction") == ""
+
+
+def test_screen_passes_includes_and_rule_exclusions_through_and_routes_the_codes_that_need_a_read():
+    assert screen(BASE) == {"keep": True, "reason": "include", "layer": "main", "adjudicate": False,
+                            "provisional_reason": "", "matched_phrase": "", "also_biomarker": False}
+    assert screen({**BASE, "review": True})["adjudicate"] is False and screen({**BASE, "review": True})["keep"] is False
+    for study, code in (({**BASE, "outcome": "xyzzy"}, "outcome_unclassified"),
+                        ({**BASE, "multi_country": "yes", "india_separable": ""}, "india_separability_unclear")):
+        out = screen(study)
+        assert (out["keep"], out["reason"], out["adjudicate"]) == (True, code, True) and code in ROUTING_CODES
+
+
+def test_a_study_with_both_kinds_of_outcome_is_main_and_also_biomarker():
+    out = screen({**BASE, "outcome": "micronucleus frequency and breast cancer"})
+    assert (out["layer"], out["also_biomarker"], out["reason"]) == ("main", True, "include")
+    assert screen({**BASE, "outcome": "breast cancer"})["also_biomarker"] is False
+    assert screen({**BASE, "outcome": "micronucleus frequency"})["layer"] == "biomarker"
+    assert record_layer("genotoxicity") == record_layer("cholinesterase") == "biomarker"
+    assert record_layer("breast_cancer") == "main"
+
+
+@pytest.mark.parametrize("silent", ["", None, "unclear", "not stated", float("nan")])
+def test_an_abstract_silent_about_a_comparison_is_routed_not_excluded(silent):
+    study = {**BASE, "comparison": silent, "fulltext_status": "abstract_only"}
+    assert eligible(study) == (True, "comparison_not_stated", "main")
+    assert screen(study)["adjudicate"] is True
+
+
+def test_a_full_text_without_a_comparison_is_still_excluded_and_a_stated_no_is_a_no():
+    assert eligible({**BASE, "comparison": "no", "fulltext_status": "abstract_only"})[:2] == (False, "no_comparison")
+    assert eligible({**BASE, "comparison": "no", "fulltext_status": "full"})[:2] == (False, "no_comparison")
+    with pytest.raises(ValueError, match="comparison"):
+        eligible({**BASE, "comparison": "", "fulltext_status": "full"})
+
+
+@pytest.mark.parametrize("text,group", [("breast cancer in women of childbearing age", "breast_cancer"),
+                                        ("cancer in women of child-bearing age", "other_solid_cancer"),
+                                        ("cancer in children", "childhood_cancer")])
+def test_childbearing_is_not_a_child_population(text, group):
+    assert outcome_group(text) == group

@@ -17,15 +17,15 @@ compares them). Two independent passes read every text; `pem.review.reconcile` f
 | `india`, `diaspora`, `human`, `review` | yes / no |
 | `multi_country`, `india_separable` | yes / no; Indian results must be separable |
 | `design` | design as the paper words it |
-| `design_group` | `cohort`, `case_control`, `cross_sectional`, `ecological`, `case_report`, `case_series` (the last two are always excluded) |
-| `comparison` | yes if an unexposed group, an exposure gradient or controls |
+| `design_group` | `cohort`, `case_control`, `cross_sectional`, `ecological`, `case_report`, `case_series` (the last two are always excluded). `ecological` means exposure and outcome are both measured only for areas or groups (a village, district or State), never for individuals; a comparison of exposed and unexposed villages with individual-level outcome data is `cross_sectional` or `case_control` |
+| `comparison` | yes if an unexposed group, an exposure gradient or controls; no if the paper says there is none; `unclear` only for an `abstract_only` paper whose abstract is silent (the record then goes to adjudication as `comparison_not_stated`, never to `no_comparison`) |
 | `state`, `period` | State(s) in full, several separated by `;`; years of data collection |
 | `n_total` | people studied |
 | `exposure` | exposure as described |
 | `exposure_route` | `occupational`, `residential`, `dietary`, `mixed` |
 | `exposure_method` | `job_title`, `questionnaire`, `records`, `environmental_measure`, `biomonitoring`, `mixed` |
 | `outcome` | outcomes as described |
-| `layer` | `main` (disease or measured function) or `biomarker` (genotoxicity or cholinesterase only) |
+| `layer` | `main` (any disease or measured-function outcome, whatever else is reported) or `biomarker` (genotoxicity or cholinesterase only). A `main` paper that also reports a genotoxicity or cholinesterase outcome gets association rows for those outcomes too (`outcome_group` `genotoxicity` or `cholinesterase`); the record layer follows the outcome group (`pem.evidence.record_layer`) |
 | `eligibility`, `reason` | include or exclude, with the reason code of `docs/SCREENING_PROTOCOL.md` |
 | `rob_confounding`, `rob_exposure`, `rob_outcome` | OHAT ratings of the three key domains (below) |
 | `bm_comparison`, `bm_lab_blinded`, `bm_n_adequate`, `bm_smoking_age` | biomarker checklist, yes / no / unclear |
@@ -50,7 +50,7 @@ The tool is the OHAT/NTP risk-of-bias approach for human observational studies. 
 Conducting a Literature-Based Health Assessment Using OHAT Approach for Systematic Review and Evidence Integration*
 (4 March 2019; archived in `data_raw/sources/ohat_rob_handbook.pdf`, hash in `data/source_register.csv`), Table 6
 "Example of Approach for Determining Tiers of Study Quality for Individual Observational Studies", printed p. 39 (PDF
-p. 44), with the discussion of key elements on printed p. 38 (PDF p. 43) and the response options on p. 39.
+p. 44), with the discussion of key elements on printed p. 38 (PDF p. 43) and the response options on printed p. 36 (PDF p. 41), which are: definitely low (direct evidence of low risk-of-bias practices), probably low (indirect evidence, or deviations that would not appreciably bias results), probably high (indirect evidence of high risk-of-bias practices, or insufficient information), definitely high (direct evidence of high risk-of-bias practices).
 
 Three key items, each rated `definitely_low`, `probably_low`, `probably_high` or `definitely_high` (the handbook's ++,
 +, -, --):

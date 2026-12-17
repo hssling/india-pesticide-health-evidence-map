@@ -173,3 +173,128 @@ def test_the_hand_search_issns_are_in_the_yaml_the_plan_cites():
     assert len(built["handsearch_targets"]) == 5
     assert all("bundle" not in t["issn_source"].lower() and "reviewer" not in t["issn_source"].lower()
                for t in built["handsearch_targets"])
+
+
+# ---- tests that pin a number or a cross-document fact (bundle C fix round) ----
+from pem import names  # noqa: E402
+from pem.evidence import ohat_tier  # noqa: E402
+
+
+def test_the_placeholder_for_review_entries_is_gone_and_the_section_is_filled():
+    assert "(none yet)" not in PLAN and "none yet" not in PLAN.lower()
+    section = _section("Changed before registration, after independent review")
+    assert section.count("\n- ") >= 12
+
+
+def test_72_molecules_is_what_the_file_holds_and_none_is_graded_by_study_25():
+    ids = pd.read_csv(ROOT / "data/molecule_ids.csv", dtype=str)
+    graded = set(pd.read_csv(ROOT / "data/pinned/pesticide_hazard.csv", dtype=str)["pesticide_key"])
+    assert len(ids) == 72 and "72 molecules" in " ".join(PLAN.split())
+    assert not set(ids["active"]) & graded and "none is one of study 25's 226" in " ".join(PLAN.split())
+
+
+def test_the_plans_ohat_rule_is_what_ohat_tier_does():
+    low, high, dh = "probably_low", "probably_high", "definitely_high"
+    keys = ("confounding", "exposure", "outcome")
+    tier = lambda *r: ohat_tier(dict(zip(keys, r)), "full")  # noqa: E731
+    assert tier(low, low, "definitely_low") == "1"                       # tier 1: all three low
+    assert tier(low, low, dh) == "3" and tier(dh, low, low) == "3"      # tier 3: any one definitely high
+    assert tier(high, high, low) == "3"                                  # or two or more high
+    assert tier(high, low, low) == "2"                                   # everything else
+    assert ohat_tier(dict(zip(keys, (dh, dh, dh))), "abstract_only") == "not_assessable"
+    flat = " ".join(PLAN.split())
+    assert "all three low" in flat and "any one definitely high or at least two high" in flat
+    assert "tier 1" in flat and "most other applicable items" in flat and "handbook example 3" in flat
+
+
+def test_every_one_of_the_35_has_a_food_pair_without_a_limit_and_85_of_91_pass_the_flag_filter():
+    hazard_table = pd.read_csv(ROOT / "data/pinned/pesticide_hazard.csv", dtype=str, keep_default_na=False)
+    census = pd.read_csv(ROOT / "data/pinned/census_pairs.csv")
+    gap = linkage.gap_targets(hazard_table, census)
+    assert (gap.loc[gap["tier"] == "3", "n_food_pairs_no_mrl"] >= 1).all() and (gap["tier"] == "3").sum() == 35
+    tier2 = hazard_table[hazard_table["tier"] == "2"]
+    flagged = (tier2[["iarc_group", "epa_descriptor", "clp_carc", "clp_stot_re_ns"]] != "").any(axis=1) | (
+        tier2["ache_inhibitor"] == "yes")
+    assert int(flagged.sum()) == 85 and len(tier2) == 91 and "would pass 85 of 91" in " ".join(PLAN.split())
+
+
+def test_ddt_and_fenitrothion_are_the_only_agriculture_banned_actives_and_are_the_only_two_remapped():
+    notes = pd.read_csv(ROOT / "data/restriction_notes.csv", dtype=str)
+    assert set(notes.loc[notes["agriculture_banned"] == "True", "active"]) == {"ddt", "fenitrothion"}
+    for active in notes["active"]:
+        group = names.fig3_group("restricted_registered", "molecule", active=active)
+        assert (group == "banned_or_withdrawn") == (active in ("ddt", "fenitrothion")), active
+
+
+def test_the_model_names_in_the_plan_are_the_ones_in_the_prompts_and_the_screening_protocol():
+    pattern = re.compile(r"claude-[a-z]+-\d+-\d+")
+    in_docs = set()
+    for path in [ROOT / "docs/SCREENING_PROTOCOL.md", *(ROOT / "docs/prompts").glob("*.md")]:
+        in_docs |= set(pattern.findall(path.read_text(encoding="utf-8")))
+    assert set(pattern.findall(PLAN)) == in_docs == {"claude-sonnet-5-5", "claude-haiku-5-5"}
+
+
+def _empty_targets():
+    return pd.DataFrame({"active": ["ddt"], "tier": ["3"], "cls": ["organochlorine"], "n_food_pairs_no_mrl": [1]})
+
+
+def test_the_primary_measure_the_refutation_and_the_three_sensitivity_analyses_are_stated_and_match_the_code():
+    flat = " ".join(PLAN.split())
+    assert linkage.REFUTED_AT == 18 and linkage.HEADLINE_TIER == "3"
+    for phrase in ("zero** included main-layer, individual-level, molecule-level Indian studies",
+                   "18 or more of the 35 having at least one such study refutes it",
+                   "(a) class-level studies counted as evidence", "(b) biomarker-layer studies counted",
+                   "(c) ecological studies counted", "35 of the 226", "Most of the 35 have no such study"):
+        assert phrase in flat, phrase
+    assert {"n_no_study", "sensitivity_class", "sensitivity_biomarker", "sensitivity_ecological"} <= set(
+        linkage.headline(pd.DataFrame(columns=linkage.RECORD_COLUMNS), _empty_targets()))
+
+
+def test_the_author_check_frame_in_the_plan_is_the_one_in_the_code():
+    flat = " ".join(PLAN.split())
+    for name in check.AUTHOR_CHECK_FIELDS:
+        assert name in flat, name
+    for phrase in ("The unit is the association record", "The key is the value after verification", "fixed list of twelve fields",
+                   "20 papers excluded at full text", "all of them if there are fewer than 20",
+                   "up to 80 items", "all of them", "seed 27"):
+        assert phrase in flat, phrase
+    assert len(check.AUTHOR_CHECK_FIELDS) == 12 and check.OPTIONAL_FIELDS == ("effect_estimate", "ci_low", "ci_high")
+
+
+def test_the_outcome_group_order_in_the_plan_is_the_order_the_code_tests():
+    flat = " ".join(PLAN.split())
+    assert evidence.outcome_group("childhood breast cancer") == "childhood_cancer"
+    assert flat.index("`childhood_cancer` first") < flat.index("then `haem_cancer`") < flat.index("then `breast_cancer`")
+    assert evidence.outcome_group("MMSE score in adults") == "dementia_cognitive" and "Adult cognitive test scores" in flat
+
+
+def test_every_reason_code_the_code_can_return_or_the_prompts_allow_is_in_the_plan():
+    for code in ("not_india", "diaspora", "india_not_separable", "animal_or_in_vitro", "review", "acute_poisoning",
+                 "poisoning_sequelae", "out_of_scope_outcome", "no_comparison", "outcome_unclassified",
+                 "india_separability_unclear", "comparison_not_stated", "poisoning_to_adjudicate", "duplicate_text",
+                 "not_obtained_text", "retracted"):
+        assert f"`{code}`" in PLAN, code
+    assert set(evidence.ROUTING_CODES) == {"outcome_unclassified", "india_separability_unclear",
+                                           "comparison_not_stated", "poisoning_to_adjudicate"}
+
+
+def test_zenodo_metadata_cites_study_30_as_a_source_and_study_31_as_the_pipeline():
+    meta = json.loads((ROOT / "zenodo_meta_v0.1.0.json").read_text(encoding="utf-8"))
+    related = {r["identifier"]: r["relation"] for r in meta["related_identifiers"]}
+    assert related["10.5281/zenodo.25126447"] == "isDerivedFrom" and related["10.5281/zenodo.25299761"] == "references"
+    assert "10.5281/zenodo.25126447" in PLAN and "10.5281/zenodo.25299761" in PLAN
+
+
+def test_the_feasibility_disclosure_states_what_was_read_and_the_registered_count():
+    flat = " ".join(PLAN.split())
+    for phrase in ("`rettype=count`", "No titles were retrieved for any of those counts", "Titles were read for roughly 10 to 20", "PMID 39717852", "10.1016/j.toxrep.2024.101840", "does not search PubMed or Europe PMC", "one abstract",
+                   "is **not** the registered `main_pubmed` string", "**1,178**", "PMID 41658654", "10.7759/cureus.101061",
+                   "The hypothesis was formed from those counts", "candidate_interventions_ranked.csv"):
+        assert phrase in flat, phrase
+    assert "ROADMAP" not in PLAN and "no record\n  was read beyond" not in PLAN and "no record was read beyond" not in flat
+
+
+def test_the_plan_does_not_overstate_novelty():
+    flat = " ".join(PLAN.split())
+    assert not re.search(r"no (?:indian )?systematic review (?:of indian studies )?exists|no systematic review exists", flat, re.I)
+    assert "restricted to studies of people living in India" in flat and "links the evidence to India's pesticide register" in flat

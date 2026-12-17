@@ -1,7 +1,8 @@
 import pandas as pd
 import pytest
 
-from pem.check import draw_sample, error_rate, error_rate_by_field, needs_redo, verify_compare
+from pem.check import (AUTHOR_CHECK_FIELDS, OPTIONAL_FIELDS, draw_excluded, draw_sample, error_rate, error_rate_by_field,
+                       fields_to_redo, needs_redo, verify_compare, write_sample)
 
 FIELDS = ["estimate", "ci_low", "ci_high", "direction", "effect_measure"]
 
@@ -82,13 +83,38 @@ def test_draw_sample_with_three_strata_sums_to_n_and_respects_the_floor():
     assert len(out) == 60 and counts.min() >= 10 and counts["main"] > counts["biomarker"]
 
 
-def test_draw_sample_refuses_what_it_cannot_do_instead_of_returning_fewer():
-    with pytest.raises(ValueError, match="60"):
-        draw_sample(_records({"main": 30, "biomarker": 20}))
+def test_with_fewer_than_n_records_the_author_checks_all_of_them():
+    out = draw_sample(_records({"main": 30, "biomarker": 20}))
+    assert len(out) == 50 and out["record_id"].is_unique
+    assert len(draw_sample(_records({"main": 60}))) == 60
+
+
+def test_draw_sample_refuses_a_missing_or_duplicated_id():
     with pytest.raises(ValueError, match="record_id"):
         draw_sample(_records({"main": 100}).rename(columns={"record_id": "id"}))
     with pytest.raises(ValueError, match="unique"):
         draw_sample(pd.concat([_records({"main": 100})] * 2, ignore_index=True))
+
+
+def test_draw_excluded_is_twenty_seeded_and_takes_all_when_fewer():
+    papers = pd.DataFrame({"record_id": [f"P{i:03d}" for i in range(75)], "reason": ["no_comparison"] * 75})
+    a, b = draw_excluded(papers), draw_excluded(papers.sample(frac=1, random_state=1))
+    assert len(a) == 20 and sorted(a["record_id"]) == sorted(b["record_id"])
+    assert len(draw_excluded(papers.head(12))) == 12
+    assert sorted(draw_excluded(papers, seed=28)["record_id"]) != sorted(a["record_id"])
+
+
+def test_the_drawn_ids_are_written_to_the_workbook_at_draw_time(tmp_path):
+    inc = draw_sample(_records({"main": 140, "biomarker": 30}))
+    exc = draw_excluded(pd.DataFrame({"record_id": [f"X{i:03d}" for i in range(40)], "reason": "review"}))
+    path = tmp_path / "check.xlsx"
+    write_sample(inc, exc, path)
+    sheets = pd.read_excel(path, sheet_name=None)
+    assert set(sheets) == {"sample", "draw"}
+    assert sorted(sheets["sample"]["record_id"]) == sorted(inc["record_id"].tolist() + exc["record_id"].tolist())
+    assert sheets["sample"]["check_set"].value_counts().to_dict() == {"association_record": 60, "full_text_exclusion": 20}
+    draw = dict(zip(sheets["draw"]["item"], sheets["draw"]["value"]))
+    assert draw["seed"] == 27 and draw["n_association_records_drawn"] == 60 and draw["n_full_text_exclusions_drawn"] == 20
 
 
 def test_needs_redo_is_strictly_above_the_threshold():
@@ -98,6 +124,9 @@ def test_needs_redo_is_strictly_above_the_threshold():
     assert needs_redo(0.2, threshold=0.25) is False
 
 
+F2 = ["estimate", "direction"]
+
+
 def _key():
     return pd.DataFrame({"record_id": ["R1", "R2", "R3", "R4"], "estimate": [1.8, 2.0, 0.9, 1.1],
                          "direction": ["positive", "positive", "null", "null"]})
@@ -105,16 +134,71 @@ def _key():
 
 def test_error_rate_counts_disagreeing_cells_over_cells_checked():
     answers = _key().assign(estimate=[1.80, 2.5, 0.9, 1.1], direction=["positive", "positive", "positive", "null"])
-    rate, bad = error_rate(_key(), answers)
+    rate, bad = error_rate(_key(), answers, fields=F2, optional=())
     assert rate == pytest.approx(2 / 8)
     assert sorted(zip(bad["record_id"], bad["field"])) == [("R2", "estimate"), ("R3", "direction")]
-    assert error_rate_by_field(_key(), answers).to_dict() == {"estimate": 0.25, "direction": 0.25}
+    table = error_rate_by_field(_key(), answers, fields=F2, optional=())
+    assert table["rate"].to_dict() == {"estimate": 0.25, "direction": 0.25}
+    assert table["n_checked"].tolist() == [4, 4]
 
 
-def test_error_rate_with_no_disagreement_is_zero_and_an_unanswered_record_is_refused():
-    rate, bad = error_rate(_key(), _key())
+def test_error_rate_with_no_disagreement_is_zero_and_unanswered_or_extra_records_are_refused():
+    rate, bad = error_rate(_key(), _key(), fields=F2, optional=())
     assert rate == 0.0 and bad.empty
     with pytest.raises(ValueError, match="R4"):
-        error_rate(_key(), _key().iloc[:3])
-    with pytest.raises(ValueError, match="no fields"):
-        error_rate(_key(), _key()[["record_id"]])
+        error_rate(_key(), _key().iloc[:3], fields=F2, optional=())
+    extra = pd.concat([_key(), pd.DataFrame({"record_id": ["R9"], "estimate": [1.0], "direction": ["null"]})])
+    with pytest.raises(ValueError, match="R9"):
+        error_rate(_key(), extra, fields=F2, optional=())
+    with pytest.raises(ValueError, match="direction"):
+        error_rate(_key(), _key().drop(columns="direction"), fields=F2, optional=())
+
+
+def test_the_fixed_author_check_fields_are_named_in_the_ruling_and_optional_ones_are_the_three_that_may_be_empty():
+    assert AUTHOR_CHECK_FIELDS == ("molecule", "class", "outcome", "outcome_group", "design", "comparison",
+                                   "effect_measure", "effect_estimate", "ci_low", "ci_high", "direction", "rob_tier")
+    assert OPTIONAL_FIELDS == ("effect_estimate", "ci_low", "ci_high")
+
+
+def _full(n):
+    row = dict(molecule="ddt", cls_="organochlorine", outcome="breast cancer", outcome_group="breast_cancer",
+               design="case_control", comparison="yes", effect_measure="OR", effect_estimate=1.8, ci_low=1.1,
+               ci_high=2.9, direction="positive", rob_tier="2")
+    frame = pd.DataFrame([{**row, "record_id": f"R{i}"} for i in range(n)]).rename(columns={"cls_": "class"})
+    return frame[["record_id", *AUTHOR_CHECK_FIELDS]]
+
+
+def test_a_blank_in_both_is_an_agreement_only_for_the_optional_fields_and_the_denominators_show_it():
+    key = _full(10).assign(ci_low=None, ci_high=None)
+    ans = key.copy()
+    assert error_rate(key, ans)[0] == 0.0
+    ans2 = key.assign(molecule=None)             # the key has a molecule, the answer is blank: a disagreement
+    assert error_rate(key, ans2)[1]["field"].unique().tolist() == ["molecule"]
+    both_blank = key.assign(molecule=None)       # blank in both for a required field: not an agreement
+    rate, bad = error_rate(both_blank, both_blank)
+    assert rate == pytest.approx(10 / (10 * 12)) and bad["field"].unique().tolist() == ["molecule"]
+    table = error_rate_by_field(key, ans)
+    assert table.loc["ci_low", "n_blank_both"] == 10 and table.loc["ci_low", "n_applicable"] == 0
+    assert table.loc["direction", "n_applicable"] == 10 and list(table.columns[:3]) == ["n_checked", "n_blank_both", "n_disagree"]
+
+
+def test_the_redo_is_aimed_at_the_field_over_the_threshold_judged_on_records_where_it_applies():
+    key = _full(60).assign(ci_low=[None] * 50 + [1.1] * 10)      # ci_low applies to 10 records only
+    ans = key.copy()
+    ans.loc[50:53, "ci_low"] = 9.9                                  # 4 of the 10 applicable records: 40%, but 4/60 = 6.7% overall field
+    assert fields_to_redo(key, ans) == ["ci_low"]
+    ans = key.copy()
+    ans.loc[0:2, "direction"] = "null"                              # 3 of 60 = exactly 5%: no redo
+    assert fields_to_redo(key, ans) == []
+    ans.loc[3, "direction"] = "null"                                # 4 of 60: over
+    assert fields_to_redo(key, ans) == ["direction"]
+
+
+def test_one_error_in_every_field_is_over_a_one_percent_threshold_in_every_field():
+    key = _full(60)
+    ans = key.copy()
+    for i, name in enumerate(AUTHOR_CHECK_FIELDS):
+        ans.loc[i, name] = "zzz" if name not in OPTIONAL_FIELDS else 99.0
+    assert error_rate(key, ans)[0] == pytest.approx(12 / 720)
+    assert fields_to_redo(key, ans, threshold=0.01) == list(AUTHOR_CHECK_FIELDS)
+    assert fields_to_redo(key, ans) == []                      # 1 of 60 in each field is under 5%

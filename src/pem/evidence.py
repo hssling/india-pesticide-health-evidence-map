@@ -16,7 +16,7 @@ OUTCOME_GROUPS = ("haem_cancer", "breast_cancer", "other_solid_cancer", "childho
 
 _CANCER = re.compile(r"cancer|carcinoma|neoplas|tumou?r|malignan|sarcoma|melanoma|glioma|blastoma|leuk(a)?emia|"
                      r"lymphoma|myeloma|myelodysplas|hodgkin|mesothelioma|oncogen", re.I)
-_CHILD = re.compile(r"\b(?:school)?child|\binfan|\badolescen|\bp(?:a)?ediatric|\bunder (?:15|5)\b|<\s?15", re.I)
+_CHILD = re.compile(r"\b(?:school)?child(?!-?bearing)|\binfan|\badolescen|\bp(?:a)?ediatric|\bunder (?:15|5)\b|<\s?15", re.I)
 # a covariate, not a population: "breast cancer and number of children"
 # or a relation: "women with children", "mothers whose children ..."
 _CHILDREN_AS_COVARIATE = re.compile(r"\b(?:number|no\.?|numbers) of (?:living )?children|children ever born|\bparity\b|"
@@ -143,6 +143,26 @@ def _poisoning(exposure: str, outcome: str) -> str | None:
     return "poisoning_sequelae" if _SEQUELAE.search(text) else "acute_poisoning"
 
 
+def poisoning_phrase(exposure: str, outcome: str) -> str:
+    """The words the poisoning rule matched, with a little context, so that whoever settles the record can see them
+    ("" when the rule matched nothing). A sequelae word that tipped the code is named after the phrase."""
+    text = " ".join(_NOT_POISONED.sub(" ", f"{exposure}; {outcome}").split())
+    hit = _POISONING.search(text)
+    if not hit:
+        return ""
+    phrase = text[max(0, hit.start() - 40):hit.end() + 40].strip()
+    late = _SEQUELAE.search(text)
+    return phrase + (f" | sequelae word: {late.group(0)!r}" if late else "")
+
+
+def _abstract_only(study: dict) -> bool:
+    return str(study.get("fulltext_status", "")).strip().lower() == "abstract_only"
+
+
+def _comparison_unknown(value) -> bool:
+    return _blank(value) or str(value).strip().lower() in ("not stated", "not_stated")
+
+
 def eligible(study: dict) -> tuple[bool, str, str | None]:
     """(keep, reason_code, layer): Indian human studies of repeated or chronic pesticide exposure with a comparison and
     an in-scope outcome. layer is "main" (disease or measured function; wins when a study has both kinds of outcome) or
@@ -150,10 +170,12 @@ def eligible(study: dict) -> tuple[bool, str, str | None]:
     sequelae, is out; people with repeated occupational exposure are in, whenever they were tested. Language is not
     read.
 
-    Two codes keep the study and send it to adjudication, because the rule cannot tell: `outcome_unclassified` (the
+    Three codes keep the study and send it to adjudication, because the rule cannot tell: `outcome_unclassified` (the
     outcome is blank or matches neither an in-scope group nor the named psychiatric, reproductive and endocrine list;
-    layer None) and `india_separability_unclear` (a multi-country paper with no answer on separable Indian results).
-    Only outcomes named as out of scope are excluded as `out_of_scope_outcome`."""
+    layer None), `india_separability_unclear` (a multi-country paper with no answer on separable Indian results) and
+    `comparison_not_stated` (an abstract-only paper that is silent about a comparison group). Only outcomes named as out
+    of scope are excluded as `out_of_scope_outcome`. The poisoning codes returned here are the rule's provisional
+    verdict: `screen` turns them into an adjudication, and no poisoning exclusion is final without one."""
     missing = [k for k in REQUIRED if k not in study]
     if missing:
         raise ValueError(f"study lacks fields {missing}")
@@ -186,9 +208,13 @@ def eligible(study: dict) -> tuple[bool, str, str | None]:
         return False, "out_of_scope_outcome", None
     else:
         pending = pending or "outcome_unclassified"  # not recognised or not given: not the same as out of scope
-    if study["design"] in ("case_report", "case_series") or (
-            study["design"] not in _COMPARISON_BUILT_IN and not _flag(study, "comparison")):
+    if study["design"] in ("case_report", "case_series"):
         return False, "no_comparison", None
+    if study["design"] not in _COMPARISON_BUILT_IN:
+        if _comparison_unknown(study["comparison"]) and _abstract_only(study):
+            pending = pending or "comparison_not_stated"  # an abstract silent about controls is not a "no"
+        elif not _flag(study, "comparison"):
+            return False, "no_comparison", None
     return True, pending or "include", layer
 
 
@@ -238,3 +264,36 @@ def ohat_tier(ratings: dict[str, str], fulltext_status: str) -> str:
     if max(scores) == 3 or sum(s >= 2 for s in scores) >= 2:
         return "3"
     return "2"
+
+
+# Routing codes: the study is kept and goes to adjudication. Included studies are counted by reason == "include" only.
+ROUTING_CODES = ("outcome_unclassified", "india_separability_unclear", "comparison_not_stated", "poisoning_to_adjudicate")
+POISONING_CODES = ("acute_poisoning", "poisoning_sequelae")
+BIOMARKER_GROUPS = ("genotoxicity", "cholinesterase")
+
+
+def record_layer(group: str) -> str:
+    """The layer of one association record, from its outcome group: genotoxicity and cholinesterase are the biomarker
+    layer, everything else the main layer. A study with both kinds of outcome therefore has records in both layers."""
+    return "biomarker" if group in BIOMARKER_GROUPS else "main"
+
+
+def screen(study: dict) -> dict:
+    """The screening layer: `eligible` plus what the rest of the pipeline needs on the record.
+
+    Keys: keep, reason, layer, adjudicate, provisional_reason, matched_phrase, also_biomarker.
+    - A poisoning exclusion by the rule is never final: keep is True, reason is `poisoning_to_adjudicate`, the rule's
+      code is in provisional_reason and the words it matched are in matched_phrase. A paper on "chronic pesticide
+      poisoning" in sprayers, or on long-term outcomes in a chronically exposed group, can only be settled by reading it.
+    - adjudicate is True for every routing code, and False for an include and for an exclusion the rule can make.
+    - also_biomarker is True for a main-layer study that also reports a genotoxicity or cholinesterase outcome: both are
+      extracted, the study sits in the main layer, and its biomarker records count in the biomarker layer."""
+    keep, reason, layer = eligible(study)
+    provisional, phrase = "", ""
+    if reason in POISONING_CODES:
+        provisional, phrase = reason, poisoning_phrase(str(study["exposure"]), str(study["outcome"]))
+        keep, reason = True, "poisoning_to_adjudicate"
+    outcome = study["outcome"]
+    also = layer == "main" and not _blank(outcome) and bool(_BIOMARKER.search(str(outcome)))
+    return {"keep": keep, "reason": reason, "layer": layer, "adjudicate": reason in ROUTING_CODES,
+            "provisional_reason": provisional, "matched_phrase": phrase, "also_biomarker": also}

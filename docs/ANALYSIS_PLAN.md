@@ -37,6 +37,26 @@ Page numbers in this plan and in the data files are PDF page numbers unless "pri
    pesticide-exposed and unexposed people, and which pesticides do they name? This layer is reported apart and is
    never added to the main counts.
 
+## Primary measure, hypothesis and sensitivity analyses
+
+- **Primary measure.** The number of the 35 tier 3 pesticides, out of 35, with **zero** included main-layer,
+  individual-level, molecule-level Indian studies (`pem.linkage.headline`, `n_no_study`). A study counts for a pesticide
+  only if it is an included main-layer study, is not ecological, and names the molecule itself, or its parent,
+  metabolite or isomer (see "Naming"). Class-only studies, biomarker-layer studies and ecological studies do not count
+  toward it.
+- **What the measure covers.** The 35 tier 3 pesticides that have at least one registered food pair without a residue
+  limit. Study 25 graded only the 226 pesticides that have such a pair, so "all high-hazard registered pesticides" is
+  not a population this study can speak to, and the paper does not claim to.
+- **Hypothesis.** Most of the 35 have no such study. **Refutation condition:** 18 or more of the 35 having at least one
+  such study refutes it (`pem.linkage.REFUTED_AT`).
+- **Three sensitivity analyses, fixed now, each reported as its own number out of 35** (the number with no study when
+  that kind of study is also counted): (a) class-level studies counted as evidence, that is, a pesticide counts as
+  studied if an included individual-level main-layer study names it or names only its class; (b) biomarker-layer
+  studies counted; (c) ecological studies counted. Each adds one kind of study to the primary count on its own; they
+  are not cumulative. No other sensitivity analysis is pre-specified, and a later one is a logged deviation.
+- The same primary measure is computed for the 91 tier 2 pesticides (supplementary table) and reported without a
+  hypothesis. It is also the share shown in Fig. 3 (`pem.linkage.no_study_share`).
+
 ## Scope
 
 - **Main analysis: disease plus measured function.**
@@ -47,18 +67,25 @@ Page numbers in this plan and in the data files are PDF page numbers unless "pri
     or other objective neurological measures.
 - **Separate layer: biomarkers.** Genotoxicity (micronucleus, comet assay, chromosomal aberrations, sister-chromatid
   exchange) and cholinesterase activity (AChE, BChE).
+- **Studies with both kinds of outcome are extracted for both.** Such a study sits in the main layer for Table 1 and
+  Fig. 2; its biomarker outcomes are extracted as their own association records and counted in the biomarker layer and
+  Table 4. The number of studies in both layers is reported (`pem.linkage.layer_overlap`), so the two layers are not
+  mistaken for disjoint sets of studies.
 - **Linkage in both directions** (questions 3 and 4).
-- **Outcome groups** (`pem.evidence.OUTCOME_GROUPS`; the rules test them in the order given here for each family):
-  - cancer: `haem_cancer` (leukaemia, lymphoma, myeloma and other blood cancers), `breast_cancer`,
-    `other_solid_cancer` (all other sites, grouped by organ system in the tables), `childhood_cancer` (any cancer
-    described as in children, infants, adolescents or paediatric patients, or under 15, or a tumour that occurs only in
-    children such as neuroblastoma; it takes precedence over the site groups);
+- **Outcome groups** (`pem.evidence.OUTCOME_GROUPS`). The rules test them in this order:
+  - cancer: `childhood_cancer` first (any cancer described as in children, infants, adolescents or paediatric patients,
+    or under 15, or a tumour that occurs only in children such as neuroblastoma; "number of children", "women with
+    children" and "childbearing" do not make a child population), then `haem_cancer` (leukaemia, lymphoma, myeloma and
+    other blood cancers, including cancers named as of the lymphatic or haematopoietic system), then `breast_cancer`,
+    then `other_solid_cancer` (all other sites, grouped by organ system in the tables);
   - neurological: `parkinson` (Parkinson's disease and parkinsonism), `mnd` (motor neurone disease),
     `neurodevelopment` (neurodevelopmental disorders and test scores in children), `neuropathy` (chronic peripheral
-    neuropathy), `dementia_cognitive` (dementia, Alzheimer's disease, cognitive impairment), `adult_function`
-    (measured function in adults, and generic neurological outcomes; see "Deviations and adaptations");
+    neuropathy), `dementia_cognitive` (dementia, Alzheimer's disease, cognitive impairment, and adult cognitive test
+    scores), `adult_function` (measured function in adults other than cognitive test scores, and generic neurological
+    outcomes; see "Deviations and adaptations");
   - biomarker layer: `genotoxicity` and `cholinesterase`. `pem.evidence.outcome_group` returns None for these two;
-    the extraction records them as the marker family.
+    the extraction records them as the marker family and `pem.evidence.record_layer` places the record in the
+    biomarker layer.
 
   A study reporting several sites gives one association record per outcome group, with the sites listed.
 
@@ -85,20 +112,31 @@ Each input is archived with its address, access date and SHA-256 hash (`data/sou
 - **Literature.** PubMed and Europe PMC (with preprints), from inception to the search date, in any language. The four
   searches are in `data/search/evidence_map.yaml` and are printed in full in the appendix to this plan
   (`pem.queries.build_queries`). Three more sources are standard, not conditional:
-  - a hand search of every issue of the *Indian Journal of Occupational and Environmental Medicine*, the *Indian
-    Journal of Medical Research*, the *Indian Journal of Community Medicine*, the *Asian Pacific Journal of Cancer
-    Prevention* and *Neurology India*. Indian evidence is often poorly indexed, so this is run as standard, not only
-    when indexed coverage looks thin. The ISSNs, and the authority each was read from, are in the YAML;
-  - the backward citations of every included study (reference lists screened for Indian human studies);
-  - the reference lists of the relevant reviews. The reviews themselves are excluded (`review`).
+  - a hand search of the *Indian Journal of Occupational and Environmental Medicine*, the *Indian Journal of Medical
+    Research*, the *Indian Journal of Community Medicine*, the *Asian Pacific Journal of Cancer Prevention* and
+    *Neurology India*. Indian evidence is often poorly indexed, so this is run as standard, not only when indexed
+    coverage looks thin. The ISSNs, and the authority each was read from, are in the YAML. Method: the contents of every
+    issue, from the journal's first issue to the search date, are listed from the journal's own site or, where it
+    refuses automated access, from the PubMed or Europe PMC listing for the journal's ISSNs; each item (title, and
+    abstract where there is one) enters the same two-pass screening as the searched records. A log of journal, volume,
+    issue, source of the listing, date listed and number of items is kept and deposited (`outputs/handsearch_log.csv`);
+    an issue that cannot be listed is logged with the reason and the number of such issues is reported;
+  - the backward citations of every included study and of the relevant reviews, in **one round**: their reference
+    lists are screened for Indian human studies, and the reference lists of the studies found that way are not
+    searched in turn;
+  - the reviews themselves, which are excluded (`review`).
 
-  All records are merged on PMID, DOI, or title and year (`pem.search.dedupe`). The search date and the number of
-  records from each source are reported in the PRISMA flow.
+  All records are merged on PMID, DOI, or title and year (`pem.search.dedupe`). There is **one search date** for the
+  four database searches and the hand-search listing, fixed on the day they are run and recorded in the PRISMA flow
+  with the number of records from each source. No update search is planned; one run before publication uses the same
+  strings and is logged as a deviation.
 - **Register and status.**
   - The study 24 census, pinned at v1.0.2 (doi 10.5281/zenodo.25091533): `census_pairs.csv`, `pesticide_synonyms.csv`,
     and the CIB&RC registered list (31 March 2026) and list of banned, refused, withdrawn and restricted pesticides
-    (31 October 2026) as archived for study 30 (`registered_pesticides.csv`, `banned_pesticides.csv`). Status
-    definitions follow study 30's analysis plan (`pem.status`, `pem.names.status_today`).
+    (31 October 2026) as archived for study 30 (`registered_pesticides.csv`, `banned_pesticides.csv`).
+  - Study 30 (highly hazardous pesticides against FAO/WHO criteria), v1.0.0, doi 10.5281/zenodo.25126447 (concept
+    10.5281/zenodo.25123228): its `hazard_table.csv`, and its status definitions, which `pem.status` and
+    `pem.names.status_today` follow.
   - `data/restriction_notes.csv`: the CIB&RC list of pesticides restricted for use, with the page, a use note and an
     explicit `agriculture_banned` column (see "Deviations and adaptations").
 - **Hazard.** Study 25 `pesticide_hazard.csv`, pinned at v1.0.0 (doi 10.5281/zenodo.25086158): 226 pesticides, tier 3:
@@ -106,8 +144,13 @@ Each input is archived with its address, access date and SHA-256 hash (`data/sou
   STOT RE (nervous system) classes, WHO hazard class and the AChE-inhibitor flag. For molecules it does not cover, the
   same classifications are read from the archived IARC list, US EPA OPP cancer report (2024), ECHA CLP Annex VI and WHO
   hazard classification (2019), after each file's hash is checked against `data/source_register.csv`.
+- **Pipeline.** The screening, reconciliation and sampling helpers were ported from study 31 (code v1.0.2, doi
+  10.5281/zenodo.25299761).
 - **Risk-of-bias source.** NTP OHAT Handbook (4 March 2019), archived with its hash.
-- **Reporting standard.** PRISMA 2020.
+- **Reporting standard.** PRISMA 2020. The plan is deposited on Zenodo and not in PROSPERO because PROSPERO registers
+  systematic reviews that ask an effect question about a health outcome, and does not accept scoping reviews or evidence
+  maps, which describe what exists. A time-stamped Zenodo deposit with a DOI is the registration used for the author's
+  other register-linked studies.
 
 ## Rules
 
@@ -115,28 +158,41 @@ Each input is archived with its address, access date and SHA-256 hash (`data/sou
 
 The full protocol is in `docs/SCREENING_PROTOCOL.md` and `docs/EXTRACTION_FORM.md`; the prompts the readers receive are
 `docs/prompts/ta_screen.md`, `docs/prompts/extract.md`, `docs/prompts/verify.md` and `docs/prompts/adjudicate.md`. A
-test compares the written protocol with the code.
+test compares the written protocol with the code. The prompts are frozen with this plan; a change to a prompt after the
+freeze is logged in `docs/DEVIATIONS.md` before it is used.
 
 - **No language restriction.** The author chose this on 17 December 2026 to widen the evidence base. The language of
   every record is recorded. A record not in English is read as written (the model translates it for its own reading).
   The PRISMA flow reports how many records were not in English at each stage. Language is never a reason to exclude, and
   the code has no language reason code. What was not relaxed: a comparison group is required, every record gets two
   independent reader passes, every extracted estimate is verified, and the author checks a sample.
-- **Models, pinned.** The primary reader is `claude-sonnet-5-5` and the independent second reader is
-  `claude-haiku-5-5`. Adjudication and verification use `claude-sonnet-5-5`, and verification runs in a session that took
-  no part in extraction. A model is not changed without a dated entry in `docs/DEVIATIONS.md`.
+- **Models, pinned.** The primary reader is `claude-sonnet-5-5` and the second reader is `claude-haiku-5-5`.
+  Adjudication and verification use `claude-sonnet-5-5`, and verification runs in a session that took no part in
+  extraction. A model is not changed without a dated entry in `docs/DEVIATIONS.md`. **Both readers are Claude-family
+  models, so their errors may be correlated**: agreement between them is weaker evidence of correctness than agreement
+  between independent human readers would be. That is why every estimate is verified against the paper, and why the
+  author checks a sample of included records and of exclusions.
+- **Agreement, pre-specified.** The paper reports, between the two reader passes, percent agreement and Cohen's kappa for
+  the title-and-abstract decision and for full-text eligibility, and percent agreement for each extracted field.
 - **Title and abstract.** Two independent passes that do not see each other's decisions. A record goes to full text if
   either pass keeps it (`pem.review.ta_keep`).
 - **Full text.** Open full text is sought through Europe PMC, PubMed Central and Unpaywall. There is no author
   retrieval of paywalled papers. A record without open full text is extracted from its abstract, kept in the counts,
   rated `not_assessable` for risk of bias, and shown as its own box in the PRISMA flow. A record whose text is not the
-  paper (a title page) is listed as "full text not obtained", never judged from its title.
-- **Retractions.** A retracted paper is not evidence and is excluded at screening, as its own line in the PRISMA flow.
-  A retraction or correction notice is not a study.
+  paper (a title page) is listed as "full text not obtained" (`not_obtained_text`), never judged from its title.
+  An abstract-only record whose abstract is silent about a comparison group is not excluded as `no_comparison`: it is
+  routed to adjudication (`comparison_not_stated`).
+- **Retractions.** Every record that passes title and abstract screening is checked at the search date for retraction:
+  by PMID against the PubMed publication types "Retracted Publication" and "Retraction of Publication", and by DOI, for
+  records with no PMID, against Crossref's record (which carries the Retraction Watch data). The check is repeated on the
+  day the analysis tables are fixed, and both dates are recorded. A retracted paper is excluded (`retracted`) and shown as
+  its own line in the PRISMA flow; a retraction or correction notice is not a study. A paper the check cannot reach is
+  not treated as retracted.
 - **Eligibility and extraction.** The same two passes read each text with the extraction form; disagreements are
-  settled by a re-reading with both readings shown (`claude-sonnet-5-5`), and the choice and its reason are logged
+  settled by a re-reading with both readings shown by `claude-sonnet-5-5` (the adjudicator is the same model as the
+  primary reader, in a fresh session; it is not an independent reader), and the choice and its reason are logged
   (`pem.review.reconcile`). The readers supply structured fields; the rules below turn them into decisions in code
-  (`pem.evidence.eligible`), so the same rule is applied to every paper.
+  (`pem.evidence.screen`, which wraps `pem.evidence.eligible`), so the same rule is applied to every paper.
 - **Include** (reason code `include`):
   - people living in India, or Indian results reported separately in a multi-country study;
   - a chronic or repeated pesticide exposure: occupational (farm work, spraying, manufacture, retail), residential or
@@ -146,20 +202,32 @@ test compares the written protocol with the code.
   - a cohort, a case-control study, a cross-sectional study with an unexposed comparison group or an exposure gradient,
     or an ecological study (its own design group, never counted as association evidence);
   - an outcome in one of the ten main groups (layer `main`) or a genotoxicity or cholinesterase biomarker (layer
-    `biomarker`). A study with both kinds of outcome is in the main layer, and its biomarker outcomes are not extracted.
+    `biomarker`). A study with both kinds of outcome is extracted for both (see "Scope").
 - **Exclude**, with one reason code each, tested in this order: `diaspora` (people of Indian origin living outside
   India); `not_india` and `india_not_separable`; `animal_or_in_vitro`; `review` (the primary studies of a review are
   screened on their own); `acute_poisoning`; `poisoning_sequelae` (survivors of poisoning and their later outcomes,
   such as delayed neuropathy or cognitive deficit after poisoning: excluded with acute poisoning, by the author's
   decision of 17 December 2026); `out_of_scope_outcome` (an outcome named as psychiatric, reproductive or endocrine);
   `no_comparison` (a case report, a case series without comparison, or a cohort or cross-sectional study with no
-  comparison group or gradient).
-- **Two codes are not exclusions**: `outcome_unclassified` and `india_separability_unclear` (see "Deviations and
-  adaptations").
+  comparison group or gradient). The readers may also write `duplicate_text`, `not_obtained_text` and `retracted`
+  before the rules run.
+- **Four codes are not exclusions**: `outcome_unclassified`, `india_separability_unclear`, `comparison_not_stated` and
+  `poisoning_to_adjudicate` (see "Deviations and adaptations").
+- **No poisoning exclusion is final without adjudication.** The poisoning rule runs on the readers' `exposure` and
+  `outcome` text. Every record it would exclude is kept and goes to the adjudicator with the words it matched
+  (`matched_phrase`) and its provisional code, never to a silent exclusion (`pem.evidence.screen`). The adjudicator reads
+  the paper: chronic or repeated exposure that people were tested for stays in, however the paper words the condition
+  ("chronic poisoning", "intoxication"); an acute episode, or survivors' later outcomes, go out with the matching code.
+  At title and abstract a record is excluded for poisoning only if both passes say so, and each such record is read by
+  the adjudicator on its abstract. The author is not asked to settle poisoning records: the author check remains a single
+  hold.
 - **Units.**
   - A **study** is one study population. Several papers from the same population are linked and counted once, with the
     most complete report as primary (`pem.evidence.link_reports`: report type, then full text over abstract only, then
-    the later year).
+    the later year). Population labels are reconciled across independently read papers before linking: the distinct
+    labels are listed with first author, State, period and sample size, a `claude-sonnet-5-5` pass groups labels that
+    name the same population (same place, years and recruitment), the grouping is logged and deposited
+    (`data/extraction/population_map.csv`), and `link_reports` runs on the reconciled labels.
   - An **association record** is one study x pesticide (molecule or class) x outcome group. Tables report studies and
     records side by side, so neither inflates the other.
 
@@ -167,9 +235,14 @@ test compares the written protocol with the code.
 
 Names are normalised through `pem.names.resolve`: the alias table `data/literature_aliases.csv` first (metabolites,
 isomers, class and unspecified phrases), then study 24's synonym table. A name that neither knows is returned as
-`unresolved` and is never guessed; it is settled at adjudication and, if it needs a new alias, the alias is added with a
-dated entry in `docs/DEVIATIONS.md` before the linkage tables are computed.
+`unresolved` and is never guessed; it is settled at adjudication. If adjudication cannot identify it (a trade name, for
+example) the record goes to class level when the class is known and to `unspecified` otherwise; the number of records
+that end there is reported. Any alias added is logged in `docs/DEVIATIONS.md` before the linkage tables are computed,
+with "results seen: yes", because the study that carried the name has been read.
 
+- **A study "names" a molecule when the molecule is an analysed exposure with a reported result** (an estimate or a
+  stated finding for it). A study that measures twenty residues but reports a result only for their sum names the sum
+  (for example total HCH, or the class), not each of the twenty.
 - **Metabolites map to their parent** (p,p'-DDE to DDT) and **isomers to the parent active** (alpha-, beta- and
   gamma-HCH to HCH), with lindane kept as its own registered entry (a decision of the study design, listed here).
 - Every record has one of three linkage levels (`pem.linkage`):
@@ -187,7 +260,11 @@ dated entry in `docs/DEVIATIONS.md` before the linkage tables are computed.
 - A study counts once per molecule it names, however many outcome groups or records it has.
 - A study that names a class and some of its members counts once for each named member and as class-only for the other
   members of that class, never twice for the same molecule.
-- Ecological studies are left out of the main molecule and class counts; biomarker studies are a separate count.
+- **Ecological** means that exposure and outcome are both measured only for areas or groups (a village, district or
+  State) and never for individuals. A comparison of exposed and unexposed villages with individual-level outcome data is
+  not ecological. Ecological studies are left out of the main molecule and class counts and the headline; Table 3's
+  supplement shows, in a separate column, how many ecological studies name each molecule, and that column is never counted
+  as association evidence (`pem.linkage.ecological_coverage`). Biomarker studies are a separate count.
 - Zero is reported as 0 and always sits beside the class-only count and the hazard classification.
 
 ### Studies to register (Table 2, `pem.linkage.studies_to_register`)
@@ -195,8 +272,16 @@ dated entry in `docs/DEVIATIONS.md` before the linkage tables are computed.
 One row per molecule studied (main layer, individual-level designs). For each: status in India today
 (`pem.names.status_today`: one status per molecule using study 30's definitions, with a use note, for example DDT is
 "banned for agriculture; public-health vector control only"); the number of registered food crops and of food pairs
-without a residue limit (study 24); hazard (below); the number of studies and of association records, by outcome group; and the direction
-of the reported associations (`positive`, `null`, `inverse`, `mixed`, `not_reported`), as reported.
+without a residue limit (study 24); hazard (below); the number of studies and of association records, by outcome group;
+and the direction of the reported associations.
+
+**Direction.** `direction` is what the paper reports for that pesticide and outcome: `positive` (higher frequency or
+worse function in the exposed or higher-exposure group, reported as an association by the authors or with a confidence
+interval that excludes no difference), `null` (no difference or no association reported), `inverse` (lower frequency or
+better function in the exposed, reported as such), `mixed` (different directions across the sites or tests pooled in one
+row), `not_reported`. The authors' statement and the interval decide, not a p-value threshold of ours. Table 2 reports the
+number of association records in each direction as extracted; the records are not summed into a vote, and no direction
+is derived for a study from several records.
 
 ### Hazard (`pem.hazard.hazard_of`)
 
@@ -216,30 +301,44 @@ of the reported associations (`positive`, `null`, `inverse`, `mixed`, `not_repor
   limit (study 24 category `registered_no_mrl`, non-food strata excluded), and in study 25 tier 3. At the study 24 and
   study 25 versions pinned above, the census holds 915 `registered_no_mrl` pairs, and the gap list is 35 tier 3
   pesticides (the main table) and 91 tier 2 pesticides (the supplementary table, with their flags shown). Every one of
-  the 35 has at least one food pair without a residue limit. A flag filter on tier 2 would pass about 85 of 91, so it
-  adds nothing, and all 91 are listed.
+  the 35 has at least one food pair without a residue limit. A flag filter on tier 2 (any IARC group, US EPA
+  descriptor, CLP carcinogenicity or STOT RE nervous-system class, or an AChE inhibitor) would pass 85 of 91, so it adds
+  nothing, and all 91 are listed.
 - For each: the number of Indian human studies naming the molecule (or its parent, metabolite or isomer), the number
   naming only its chemical class, and the number of biomarker studies, with its hazard classification beside the counts.
-  The headline counts molecule-level evidence; the class column always sits beside it.
+  The headline is the molecule-level count of main-layer individual-level studies ("Primary measure"); the class column
+  always sits beside it.
 - **Biomarker records count at molecule level only.** A biomarker study that names only a class (urinary dialkyl
   phosphates for organophosphates, 3-PBA for pyrethroids) counts in the biomarker layer but for no individual target in
   Table 3. Table 3 says so in a footnote.
 - The census, hazard table and registers are fixed inputs, so the gap list is fixed before the search is run.
 
-### Regulatory status for Fig. 3 (`pem.names.fig3_group`, `pem.linkage.status_shares`)
+### Regulatory status for Fig. 3 (`pem.names.fig3_group`, `pem.linkage.status_shares`, `pem.linkage.no_study_share`)
 
 Study 30's status of each molecule studied is grouped as: registered (including restricted, and registered with a banned
 formulation); banned or withdrawn (including banned for agriculture with a public-health use, marked); refused or never
 registered; class only; unspecified. A study counts once in each group it falls in. The share it is shown against is the
-share of the 35 tier 3 pesticides with no molecule-level Indian study, with the tier 2 share beside it.
+share of the 35 tier 3 pesticides with no included main-layer, individual-level, molecule-level Indian study (the primary
+measure), with the same share for the 91 tier 2 pesticides beside it.
 
 ### Risk of bias (`pem.evidence.ohat_tier`)
 
-- **Main layer:** the OHAT/NTP risk-of-bias approach for human observational studies, rated on three key domains
-  (confounding, exposure characterisation, outcome assessment), each `definitely_low`, `probably_low`, `probably_high`
-  or `definitely_high`. Tier `1` is all three low; tier `3` is any one definitely high or at least two high (probably or
-  definitely); tier `2` is everything else; `not_assessable` is any abstract-only record, whatever the ratings. No study is
-  excluded for its tier; the tier is reported with every association record.
+- **Main layer:** the OHAT/NTP risk-of-bias approach for human observational studies, rated on three key domains, each
+  `definitely_low`, `probably_low`, `probably_high` or `definitely_high`:
+  - confounding: does the design or analysis account for important confounding and modifying variables (age, sex,
+    smoking, alcohol, other occupational exposures, socioeconomic position)?
+  - exposure: can we be confident in the exposure characterisation (a job title alone, or recall, is weaker than
+    records, environmental or biological measurement)?
+  - outcome: can we be confident in the outcome assessment (standard diagnostic criteria, registry or clinical
+    confirmation, a validated test, assessors unaware of exposure, against self-report)?
+
+  The response options are the handbook's (printed p. 36): definitely low is direct evidence of low risk-of-bias
+  practices; probably low is indirect evidence, or deviations that would not appreciably bias the results; probably high
+  is indirect evidence of high risk-of-bias practices, or insufficient information; definitely high is direct evidence of
+  high risk-of-bias practices. A domain a paper does not report is therefore at best probably high.
+- Tier `1` is all three low; tier `3` is any one definitely high or at least two high (probably or definitely); tier `2` is
+  everything else; `not_assessable` is any abstract-only record, whatever the ratings. No study is excluded for its tier;
+  the tier is reported with every association record.
 - **Biomarker layer:** a four-item checklist (comparison group, laboratory blind to exposure group, adequate sample size,
   smoking and age controlled or matched), reported item by item and never combined into a tier.
 
@@ -249,15 +348,29 @@ share of the 35 tier 3 pesticides with no molecule-level Indian study, with the 
   verification pass (`docs/prompts/verify.md`, `claude-sonnet-5-5`, in a session that took no part in extraction). It
   compares `estimate`, `ci_low`, `ci_high`, `direction` and `effect_measure` (`pem.check.verify_compare`). Numbers are
   compared as printed numbers (1.8 equals 1.80; 1.83 does not equal 1.8) and text without regard to case. Every
-  disagreement is settled against the paper and logged.
-- **Author check.** The author checks a random sample of **60 records**, stratified by layer and drawn with **seed 27**
-  (`pem.check.draw_sample`): allocation proportional to stratum size, at least 10 records from each non-empty stratum
-  (a stratum with fewer than 10 gives all it has).
-- **Error rate and redo.** The error rate is the share of checked fields (record x field) on which the author's reading
-  differs from the extraction (`pem.check.error_rate`); it is also reported for each field (`error_rate_by_field`). A
-  rate **strictly above 5%** (`pem.check.needs_redo`; exactly 5% does not trigger it), overall or for any one field,
-  triggers a targeted redo of the affected field across all records, as in study 31 (DEV-11 there), and the redo is
-  logged.
+  disagreement is settled against the paper by a `claude-sonnet-5-5` adjudication read and logged.
+- **The author check is one hold of up to 80 items**, drawn with **seed 27**, and the drawn ids are written into the
+  workbook sent to the author at draw time (`pem.check.write_sample`):
+  - **60 association records**, stratified by layer (`pem.check.draw_sample`): allocation proportional to stratum size,
+    at least 10 records from each non-empty stratum (a stratum with fewer than 10 gives all it has). If fewer than 60
+    association records exist, the author checks all of them. **The unit is the association record**, not the paper;
+    paper-level fields repeat across a study's records and are checked on each;
+  - **20 papers excluded at full text**, a simple random sample with the same seed (`pem.check.draw_excluded`; all of
+    them if there are fewer than 20), so that a wrong exclusion can be caught. Every exclusion the rules make is
+    otherwise final once both readers agree.
+- **The key is the value after verification and adjudication**, not the primary extraction. The author's answers are
+  compared with it on a **fixed list of twelve fields**: molecule, class, outcome, outcome_group, design, comparison,
+  effect_measure, effect_estimate (the extraction column `estimate`), ci_low, ci_high, direction, rob_tier
+  (`pem.check.AUTHOR_CHECK_FIELDS`). A blank in both key and answer is an agreement only for the three fields that can
+  legitimately be empty (effect_estimate, ci_low, ci_high); in any other field a blank in both is a disagreement.
+- **Error rate and redo.** `pem.check.error_rate` gives the share of checked cells (record x field) that differ, and
+  `error_rate_by_field` gives each field's denominators (records checked, records blank in both, records where the field
+  applies), so that the dilution by empty fields is visible. The redo is judged per field, on the records where the field
+  applies: a field whose rate is **strictly above 5%** (`pem.check.needs_redo`, `fields_to_redo`; exactly 5% does not
+  trigger it) is redone across all records, as in study 31 (DEV-11 there), and the redo is logged. The overall rate is the
+  mean of the per-field rates, so it cannot exceed 5% while every field is at or below it. For the excluded papers, one
+  wrong exclusion in the 20 is not a rate: each wrong exclusion is corrected, the reason for the error is looked for across all
+  exclusions with the same reason code, and the finding is reported.
 
 ### Reproducibility
 
@@ -271,23 +384,26 @@ These are the places where the registered method adapts or interprets a publishe
 something that must not be misread. They are stated here so that they are not discovered later.
 
 - **OHAT tiering adaptation.** The map rates three key domains, not the handbook's full item set, so the handbook's
-  condition on "most other applicable items" cannot be applied. Tier 3 is therefore "any key domain definitely high, or
-  two or more high", and tier 1 is "all three low". The source is OHAT Handbook Table 6, "Example of Approach for
-  Determining Tiers of Study Quality for Individual Observational Studies", printed p. 39 (PDF p. 44), with the
-  discussion of key elements on printed p. 38. Handbook example 3 would place a study with high ratings on key items in
-  tier 2 when most other items are low, so this adaptation is stricter than the handbook. The tier is a descriptive
-  label on the map; no study is excluded on it.
+  condition on "most other applicable items" cannot be applied. Both ends of the tiering depart from the handbook's Table
+  6: **tier 1** ("all three key domains low") drops the handbook's further requirement of low risk on most other
+  applicable items, and **tier 3** ("any key domain definitely high, or two or more high") replaces its "high for the key
+  items and most other applicable items". The source is OHAT Handbook Table 6, "Example of Approach for Determining Tiers
+  of Study Quality for Individual Observational Studies", printed p. 39 (PDF p. 44), with the discussion of key elements
+  on printed p. 38. Under the handbook, a study with two or more high key ratings still falls in tier 2 when most other
+  items are low (handbook example 3); under this adaptation the same study is tier 3, so the adaptation is stricter than
+  the handbook. The tier is a descriptive label on the map; no study is excluded on it.
 - **Hazard.** Study 25's tiers cover only the 226 pesticides with at least one food pair lacking a residue limit. Every
   other molecule is reported with its published IARC, US EPA, CLP and WHO classifications and
   `basis = "not tiered by study 25"`; this study assigns no tier. A flag reads `"not matched"` when a source could not be
   searched for that molecule, which is distinct from `""`, meaning searched and not classified. CAS numbers for hazard
-  matching are in `data/molecule_ids.csv` (72 molecules, fixed before the search). A molecule the search finds that is
-  not in that file carries `"not matched"` until its CAS number is added, and each addition is a dated, logged data
-  entry.
-- **Two routing codes that are not inclusions.** `outcome_unclassified` (an outcome the rules cannot place, or none
-  given) and `india_separability_unclear` (a multi-country paper with no answer on separable Indian results) return
+  matching are in `data/molecule_ids.csv` (72 molecules, fixed before the search; none is one of study 25's 226). A
+  molecule the search finds that is not in that file carries `"not matched"` until its CAS number is added, and each
+  addition is a dated, logged data entry.
+- **Four routing codes that are not inclusions.** `outcome_unclassified` (an outcome the rules cannot place, or none
+  given), `india_separability_unclear` (a multi-country paper with no answer on separable Indian results),
+  `comparison_not_stated` (an abstract-only paper silent about a comparison group) and `poisoning_to_adjudicate` return
   `keep = True` with a reason other than `include`: the study is kept and sent to adjudication, because the rule cannot
-  tell. **Included studies are counted by `reason == "include"`, never by `keep`**, so that neither code inflates the
+  tell. **Included studies are counted by `reason == "include"`, never by `keep`**, so that no routing code inflates the
   included set. Only an outcome named as psychiatric, reproductive or endocrine is `out_of_scope_outcome`; an
   unrecognised outcome is never excluded by the rule.
 - **Generic neurological outcomes.** Tremor, neurodegeneration, neurotoxicity, motor deficits, neurological symptoms or
@@ -295,72 +411,120 @@ something that must not be misread. They are stated here so that they are not di
   neurological impairment or abnormalities in adults, are grouped as `adult_function`. This is a classification decision
   of ours, not a published convention. In children the same words group as `neurodevelopment`; "nerve damage" groups as
   `neuropathy`; "motor development", "learning disability" and "developmental disorders" group as `neurodevelopment`.
+- **Adult cognitive test scores.** Cognitive and memory tests in adults (MMSE, MoCA, memory) group as
+  `dementia_cognitive`, not `adult_function`, because the rule reads them as the cognitive group before it reads
+  measured function. The design lists cognitive test scores as measured function; this grouping is our classification
+  decision, and Table 1 shows the test names so that the choice can be seen.
 - **Ecological studies** are included as their own design group and never counted as association evidence. They are
-  excluded from the `register_to_studies` counts, so that Table 3 reconciles with `studies_to_register`.
-- **Biomarker records count at molecule level only** (see "Register to studies").
+  excluded from the `register_to_studies` counts, so that Table 3 reconciles with `studies_to_register`; a separate
+  supplementary column shows their molecule coverage, and sensitivity analysis (c) counts them.
+- **Biomarker records count at molecule level only** (see "Register to studies"). A study with both kinds of outcome
+  appears in both layers, and the number of such studies is reported.
 - **Fenitrothion and DDT** are the two restricted actives shut out of agriculture entirely (fenitrothion keeps locust
   control in the scheduled desert area and public health; DDT keeps public-health vector control). They are the only two
   mapped to `banned_or_withdrawn` from `restricted_registered`. The decision comes from the explicit `agriculture_banned`
   column of `data/restriction_notes.csv`, not from the wording of a note; a restricted active with no row in that file
   stops the build and is not filed under "registered".
 - **Salts and esters.** A parent key takes the most registered status among its salts and esters.
-- **Poisoning wording.** Negations around the word "poisoning" ("no history of poisoning", "poisoning cases were
-  excluded") keep a study in; a negation or conjunction between the words ("poisoning cases were not excluded",
-  "poisoning patients and controls excluded") does not. The rule errs towards exclusion: a study it wrongly excludes as
-  `acute_poisoning` is a loss of one study that is reported in the PRISMA flow, and a study it wrongly kept would be a
-  poisoning study in the map.
+- **Poisoning wording.** The rule runs by regular expression on the readers' `exposure` and `outcome` text. Negations
+  around the word "poisoning" ("no history of poisoning", "poisoning cases were excluded") keep a study in; a negation or
+  conjunction between the words ("poisoning cases were not excluded", "poisoning patients and controls excluded") does
+  not. The rule errs towards flagging, and a flag is not an exclusion: every flagged record goes to adjudication with the
+  matched words (see "Rules"), so a chronic-exposure paper that says "poisoning" is read by the adjudicator and not
+  dropped. The PRISMA flow reports the number of poisoning records, how many were settled as included, and how many as
+  `acute_poisoning` and `poisoning_sequelae`.
 - **Safety filter.** The model API may stop a batch about cancer. The fallback is smaller batches, then re-routing, and
   every stop is logged as a deviation.
 
 ## Display items
 
-- **Fig. 1:** PRISMA 2020 flow (main analysis and biomarker layer), with the non-English count at each stage and the
-  abstract-only box.
+- **Fig. 1:** PRISMA 2020 flow (main analysis and biomarker layer), with the non-English count at each stage, the
+  abstract-only box, the retracted line and the poisoning counts.
 - **Table 1:** characteristics of the included studies by outcome group: design, State, period, exposure route,
   exposure-assessment method, sample size and risk-of-bias tier.
 - **Fig. 2:** the evidence map, pesticide class or molecule x outcome group, showing the number of studies, the
   risk-of-bias tier and the direction of the reported association.
 - **Table 2:** studies to register.
 - **Table 3:** register to studies, the gap list: the 35 tier 3 pesticides, with molecule and class study counts and the
-  hazard classification beside them. The 91 tier 2 pesticides go in a supplementary table.
+  hazard classification beside them, and the primary measure and its three sensitivity analyses. The 91 tier 2
+  pesticides go in a supplementary table, with a column of ecological studies.
 - **Fig. 3:** where the Indian evidence sits, by the status of the pesticides studied (registered, banned or withdrawn,
-  refused or never registered, class only, unspecified), against the share of tier 3 food pesticides with no
-  molecule-level Indian study.
-- **Table 4:** the biomarker layer (pesticides, markers, direction, checklist items).
+  refused or never registered, class only, unspecified), against the share of the 35 tier 3 pesticides with no
+  main-layer, individual-level, molecule-level Indian study, with the tier 2 share beside it.
+- **Table 4:** the biomarker layer (pesticides, markers, direction, checklist items), including the biomarker records of
+  studies that are also in the main layer.
 - **Supplement:** search strings, screening and extraction sheets, risk-of-bias ratings, the full linkage tables, the
-  adjudication log, the author-check workbook and the deviations log.
+  adjudication log, the hand-search log, the author-check workbook and the deviations log.
 
 ## What had been seen before registration
 
-- **Literature (feasibility check, PubMed, 17 December 2026).** The counts, and the classes named, were seen. No record
-  was read beyond its classification:
-  - 229 records for pesticide terms x India x cancer or neurological terms;
-  - 158 of them tagged as human studies, and 38 reviews;
-  - among the 158 human-tagged records, the classes named: organochlorines 42, organophosphates 32, pyrethroids 4, and
+- **Literature feasibility check (PubMed, 17 December 2026).** The counts came from PubMed E-utilities `esearch` with
+  `rettype=count`: one base query (a pesticide-term block AND an India block AND a cancer-or-neurological-outcome
+  block), the same base with `Humans[Mesh]`, the same base with `review[pt] OR systematic[sb]`, and then the base AND
+  `Humans[Mesh]` AND each chemical-class term block in turn. No titles were retrieved for any of those counts:
+  - 229 records for the base query;
+  - 158 of them tagged `Humans[Mesh]`, and 38 reviews;
+  - among the human-tagged records, the classes named: organochlorines 42, organophosphates 32, pyrethroids 4, and
     glyphosate, paraquat, mancozeb, atrazine, 2,4-D or imidacloprid 3 (the six modern actives).
-- **Reviews.** Two reviews are known and are not part of the evidence: a 2019 narrative review of farm workers (PMID
-  30411285) and a 2026 review of occupational cancers in South Asia, published in *Cureus*. Their reference lists are
-  searched as the plan says; the reviews themselves are excluded.
+
+  The feasibility query is **not** the registered `main_pubmed` string. The registered string is broader (it adds
+  fungicide terms) and carries no language filter. Run as a count only, on 17 December 2026, the registered string
+  returns **1,178** records in PubMed. A count is not a retrieval of records, and it is given here so that the
+  difference between the two strings is stated and not left to be inferred.
+- **Reviews found, and what was read.** One `esummary` call listed the most recent review-type records with their uid,
+  year, journal and title. **Titles were read for roughly 10 to 20 records.** Further `esearch` and `esummary` calls on
+  review-type records, made before registration, read more titles and one abstract. That is how three reviews were
+  found. All are known and none is part of the evidence; their reference lists are searched as the plan says, and the reviews themselves are
+  excluded:
+  - a 2019 narrative review of farm workers (PMID 30411285);
+  - "A Systematic Review of Occupational Cancers in the Indian Sub-continent" (*Cureus*, January 2026; PMID 41658654;
+    doi 10.7759/cureus.101061);
+  - "A systematic review of pesticide exposure, associated risks, and long-term human health impacts" (Shekhar C, Khosya
+    R, Thakur K, Mahajan D, Kumar R, Kumar S, Sharma AK; *Toxicol Rep* 2024;13:101840; PMID 39717852; doi
+    10.1016/j.toxrep.2024.101840). It searched Scopus and Web of Science for 2000 to 2024, meta-analysed where the studies
+    were homogeneous enough, and reports associations with cancer, neurological disorders and endocrine disruption.
+- **How this study differs from the nearest review.** The Toxicology Reports review is global and not restricted to
+  studies of people living in India; it does not search PubMed or Europe PMC; it reports associations narratively and
+  does not map which molecules have been studied; and it makes no link to a regulatory register. This study's
+  contribution is the India restriction, the molecule-level map, and the two-way linkage to India's register and to the
+  list of pesticides registered without a residue limit. The plan does not claim that no review exists: it claims that
+  no systematic review or evidence map restricted to studies of people living in India is known to the author, and none
+  that links the evidence to India's pesticide register.
+- **The hypothesis was formed from those counts.** The expectation that the Indian evidence concentrates on
+  organochlorines, and that the gap would be the headline, was formed from the class-stratified counts above, before the
+  protocol was written.
 - **Study 25 tiers.** The tier counts of the hazard table (226 pesticides: 35 tier 3, 91 tier 2, 75 tier 1 and 25 data-poor)
   and the names in it. The study 24 census count (915 `registered_no_mrl` food pairs) and the gap list built from
   it (35 tier 3 and 91 tier 2) were also computed during the build. They depend on the registers and the hazard grades
   and on no literature record.
 - **Code and fixtures.** The code was tested on invented example records and on the pinned register tables. The alias
   table, the class taxonomy and the outcome vocabulary were written before any search, from knowledge of how Indian
-  papers name pesticides and outcomes; no search result was read to build them. Hazard flags were read from the archived
-  IARC, US EPA, ECHA and WHO documents for the 72 molecules in `data/molecule_ids.csv`.
-- **The author's Parkinson's disease project.** The author has a separate project on Parkinson's disease, whose roadmap
-  ranks pesticide-exposure reduction as the top prevention priority. It is not a data source. Its numbers are not used as
-  evidence, and it is cited only if it is published.
-- **Not seen:** no systematic search had been run, no title, abstract or full text had been screened, and no
-  association table had been computed from literature records.
+  papers name pesticides and outcomes; no search result was read to build them.
+- **The 72 molecules in `data/molecule_ids.csv`.** None is among study 25's 226 graded pesticides. They are the
+  pesticides the Indian literature is expected to name that study 25 did not grade: first the twenty the literature is
+  known to name most (DDT, endosulfan, HCH, lindane, malathion, atrazine and similar), then every other ungraded
+  organochlorine and organophosphate, the N-methyl carbamates, some dithiocarbamates, phenoxy herbicides, triazines and
+  pyrethroids, each with a CAS number found in an archived source. They were chosen from the register and the class
+  taxonomy and from knowledge of the Indian literature, not from any molecule-level literature count (none was run); the class
+  counts above had been seen. Hazard flags were read from the archived IARC, US EPA, ECHA and WHO documents for these 72
+  molecules.
+- **The author's Parkinson's disease project.** The author has a separate project on Parkinson's disease evidence. In its
+  ranked list of candidate interventions (`candidate_interventions_ranked.csv`, in `PD_AI_Evidence_to_Discovery_Project`),
+  "Pesticide exposure reduction" is the top row, at 83 of 100, and the project's manuscript abstract says the
+  highest-ranked strategies were pesticide-exposure reduction and structured exercise. It is not a data source. Its
+  numbers are not used as evidence, and it is cited only if it is published. Reading it exposed no Indian pesticide and
+  health study to this team: its search concepts are Parkinson's disease in general, and its Indian section is a policy
+  framework, not a list of studies.
+- **Not seen:** no systematic search had been run, no title, abstract or full text had been screened beyond the titles and the one
+  abstract above, and no association table had been computed from literature records.
 
 ## Changed before registration, after independent review
 
 Corrections made to the code and the data files after independent reviews of the build, each covered by a test:
 - `outcome_group` read "cancers of the lymphatic and haematopoietic system" and "hematologic malignancies" as solid
   tumours; they are `haem_cancer`.
-- "Women with children" and "whose children" are not a child population; a cancer in such women is not `childhood_cancer`.
+- "Women with children", "whose children" and "childbearing" are not a child population; a cancer in such women is not
+  `childhood_cancer`.
 - The poisoning-negation rule let "poisoning cases were not excluded" and "poisoning patients and controls excluded"
   pass as "no poisoning"; they no longer do.
 - Commonly used phrasings of in-scope outcomes (ataxia, gait disturbance, paraesthesia, numbness, epilepsy, nerve
@@ -369,8 +533,27 @@ Corrections made to the code and the data files after independent reviews of the
 - An outcome the rules do not recognise is routed to adjudication, not excluded.
 - The provenance of three ISSNs in the hand-search definition now names the catalogue each was read from.
 
-Entries added after the independent review of this plan itself are listed here:
-- (none yet)
+Changes made after the independent review of this plan (17 December 2026), each covered by a test where it is a number
+or a rule:
+- The primary measure, hypothesis, refutation condition and three sensitivity analyses are stated, with the population
+  the measure covers (35 of the 226 that study 25 graded).
+- Every poisoning exclusion by the rule is routed to adjudication with its matched words; no poisoning exclusion is
+  final without it.
+- The author check has a defined unit, key, field list, blank rule, fallback for fewer than 60 records, and a second
+  stratum of 20 full-text exclusions; the drawn ids are written into the workbook at draw time.
+- Studies with both kinds of outcome are extracted for both and counted in both layers, with the overlap reported.
+- An abstract silent about a comparison group is routed to adjudication and not excluded.
+- Study 30 is cited as an input; the hand search, search date, update, backward-citation, retraction, unresolved-name,
+  "names a molecule", population-linkage, prompt-freeze, adjudicator and reader-correlation rules are stated.
+- The direction, ecological and risk-of-bias response rules are stated; the tier 1 departure from OHAT is stated.
+- The outcome-group order, the adult cognitive grouping, the reason codes and the Fig. 3 share are made to agree with
+  the code, and `no_study_share` and `headline` were added to compute them.
+- The feasibility counts are disclosed as what they were (class-stratified counts, with titles read for 10 to 20
+  records), the registered string's count is given, the hypothesis's origin is disclosed, the Cureus review is cited and
+  the Parkinson's project is cited to its source.
+- The page given for the OHAT response options in `docs/EXTRACTION_FORM.md` was corrected (printed p. 36).
+- Why Zenodo and not PROSPERO is stated.
+- The nearest review (PMID 39717852) is cited and distinguished, and the novelty claim is limited to what can be defended.
 
 ## Appendix: the registered searches
 

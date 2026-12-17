@@ -34,7 +34,9 @@ Fixed before any search. Rules in code: `src/pem/evidence.py`; queries `data/sea
      ecological study (its own design group, never counted as association evidence);
    - an outcome in one of the ten groups (disease or measured function; main layer), or a genotoxicity or
      cholinesterase biomarker (biomarker layer, counted apart, never added to the main counts). A study with both kinds
-     of outcome is in the main layer, and its biomarker outcomes are not extracted.
+     of outcome is extracted for both: it sits in the main layer for Table 1 and Fig. 2, its biomarker outcomes are
+     counted in the biomarker layer and Table 4, and the number of such studies is reported (`pem.evidence.screen`,
+     `also_biomarker`; `pem.linkage.layer_overlap`).
    People with repeated occupational exposure stay in whenever they were tested, including during or just after the
    spraying season.
 7. **Exclude**, with one reason code each (checked in this order):
@@ -47,9 +49,20 @@ Fixed before any search. Rules in code: `src/pem/evidence.py`; queries `data/sea
    - `out_of_scope_outcome` an outcome named as psychiatric (depression, anxiety, suicide), reproductive or endocrine;
    - `no_comparison` a case report, a case series without comparison, or a cohort or cross-sectional study with no
      comparison group or gradient.
-   Two codes are not exclusions: `outcome_unclassified` (an outcome the rules cannot place, or none given) and
-   `india_separability_unclear` (a multi-country paper with no answer on separable Indian results). The study is kept
-   and goes to adjudication; only an outcome named as psychiatric, reproductive or endocrine is `out_of_scope_outcome`.
+   Reasons a reader may also write before the rules run: `duplicate_text` (the same text as another record in the
+   batch), `not_obtained_text` (the text is not the paper) and `retracted` (a retracted paper, found by the retraction
+   check in the analysis plan).
+   Four codes are not exclusions: `outcome_unclassified` (an outcome the rules cannot place, or none given),
+   `india_separability_unclear` (a multi-country paper with no answer on separable Indian results),
+   `comparison_not_stated` (an abstract-only paper silent about a comparison group) and `poisoning_to_adjudicate`. The
+   study is kept and goes to adjudication; only an outcome named as psychiatric, reproductive or endocrine is
+   `out_of_scope_outcome`. Included studies are counted by `reason == "include"`, never by `keep`.
+   **No poisoning exclusion is final without adjudication.** When the rule would exclude a study as `acute_poisoning`
+   or `poisoning_sequelae`, `pem.evidence.screen` keeps it, records `poisoning_to_adjudicate`, the rule's code
+   (`provisional_reason`) and the words it matched (`matched_phrase`), and the adjudicator reads the paper
+   (`docs/prompts/adjudicate.md`): chronic or repeated exposure that people were tested for stays in, an acute episode
+   or survivors' later outcomes go out. At title and abstract a record is excluded for poisoning only if both passes
+   say so, and each such record is then read by the adjudicator on its abstract.
    Poisoning and suicide are never search terms; those records are met at screening and excluded here.
 8. **Study and association record.** A study is one population; its papers are linked, with the most complete report as
    primary (`pem.evidence.link_reports`). An association record is one study x pesticide x outcome group. Tables report
@@ -59,4 +72,6 @@ Fixed before any search. Rules in code: `src/pem/evidence.py`; queries `data/sea
    tier; abstract-only records `not_assessable`.
 10. **Checking.** Every extracted estimate and direction gets a full second-model verification pass
     (`docs/prompts/verify.md`, `claude-sonnet-5-5` in a session that took no part in extraction). The author then
-    checks a random 60 records, stratified by layer; an error rate above 5% means a targeted redo of the affected field.
+    checks, in one hold, a random 60 association records stratified by layer (all of them if there are fewer) and a
+    random 20 papers excluded at full text, both drawn with seed 27; an error rate above 5% in a field means a
+    targeted redo of that field. The unit, key, fields and rules are in the analysis plan.
