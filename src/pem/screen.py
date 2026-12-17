@@ -1,8 +1,14 @@
 """Screening batches and strict reading of decisions (ported from study 31 v1.0.2)."""
 import csv
+import re
 from pathlib import Path
 
 DECISIONS = ("include", "exclude")
+# The nine title-and-abstract exclusion codes of docs/prompts/ta_screen.md (a test compares the two). An exclusion reason is
+# one of these and never free text: a misspelt poisoning reason would otherwise escape the poisoning route in
+# `pem.review.ta_route` and the record would be dropped without adjudication.
+TA_REASONS = ("not_india", "diaspora", "acute_poisoning", "poisoning_sequelae", "out_of_scope_outcome", "review",
+              "animal_or_in_vitro", "no_comparison", "duplicate_text")
 
 
 def make_batches(records, prefix, max_chars):
@@ -21,8 +27,8 @@ def make_batches(records, prefix, max_chars):
 def collect(folder, expected):
     """id -> (decision, reason) from every CSV in a pass folder; every expected record exactly once, nothing else.
 
-    The reason is what the reader wrote for an exclusion and is empty for an inclusion. It is returned, and an exclusion
-    without one is refused, because `pem.review.ta_route` sends a double exclusion to the adjudicator only when a reason
+    The reason is what the reader wrote for an exclusion (one of `TA_REASONS`; anything else is refused) and a free note,
+    or empty, for an inclusion. It is returned, and an exclusion without a code is refused, because `pem.review.ta_route` sends a double exclusion to the adjudicator only when a reason
     names poisoning: a reader that dropped the reason would otherwise drop the record without adjudication."""
     found = {}
     for path in sorted(Path(folder).glob("*.csv")):
@@ -37,6 +43,10 @@ def collect(folder, expected):
                     raise ValueError(f"{path.name} {key}: decision must be include or exclude, not {decision!r}")
                 if decision == "exclude" and not reason:
                     raise ValueError(f"{path.name} {key}: an exclusion needs a reason")
+                # the code is the first word; duplicate_text may go on to name the record it duplicates
+                if decision == "exclude" and re.split(r"[\s:;,(]+", reason.lower(), maxsplit=1)[0] not in TA_REASONS:
+                    raise ValueError(f"{path.name} {key}: the reason {reason!r} is not one of the title-and-abstract "
+                                     f"codes {TA_REASONS}")
                 if key in found:
                     raise ValueError(f"{key} decided twice")
                 found[key] = (decision, reason)

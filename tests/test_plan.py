@@ -329,7 +329,7 @@ def test_the_feasibility_pesticide_block_is_printed_and_the_counts_are_said_not_
     for phrase in ("later widened with `fungicid*[tiab]` and then `carbamate*[tiab]`", "did not come from an identical string",
                    "The India block and the cancer-or-neurological outcome block were not retained",
                    "are **not reproducible**", "nothing in the analysis depends on them",
-                   "The reproducible figure is a count of the registered string", "has **not been counted**"):
+                   "The reproducible figure is a count of the registered string", "**1,206**", "the pre-widening string"):
         assert phrase in flat, phrase
     assert "not reconstruct" not in flat.lower()
 
@@ -412,3 +412,12 @@ def test_plan_discloses_the_class_na_rule_the_915_quirk_and_the_single_populatio
     for phrase in ("24 of the 35 tier 3", "83 of all 126", "prints **n/a**, never 0", "11 of the 35 whose class is a chemical class",
                    "1,689 registered food pairs", "would give 908", "Ecological studies are in neither half of the figure"):
         assert phrase in flat, phrase
+
+
+def test_plan_gives_the_widened_count_and_says_a_trade_name_maps_to_its_active_at_molecule_level():
+    flat = " ".join(PLAN.split())
+    assert "returned **1,206** records" in flat and "**1,178**, the pre-widening string" in flat
+    assert "has **not been counted**" not in flat and "has not been counted" not in flat
+    assert "A trade name maps to its active ingredient at molecule level" in flat
+    for example in ("Roundup to glyphosate", "Gramoxone to paraquat", "Thiodan to endosulfan"):
+        assert example in flat, example

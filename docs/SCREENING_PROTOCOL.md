@@ -21,7 +21,7 @@ Fixed before any search. Rules in code: `src/pem/evidence.py`; queries `data/sea
    reader) and `claude-haiku-5-5` (second reader), with `docs/prompts/ta_screen.md`. A record is kept for full text if
    either pass keeps it (`pem.review.ta_keep`). A record both passes exclude goes to the adjudicator, with the reasons
    and the abstract, if either pass gave a poisoning reason (both say poisoning, or one says poisoning and the other a
-   different reason); it is never dropped silently (`pem.review.ta_route`). The reasons are read from the pass files by `pem.screen.collect`, which refuses an exclusion that has none. If the adjudicator keeps it, it goes to full
+   different reason); it is never dropped silently (`pem.review.ta_route`). The reasons are read from the pass files by `pem.screen.collect`, which refuses an exclusion whose reason is not one of the nine title-and-abstract codes (a blank or misspelt reason is an error, not an exclusion). If the adjudicator keeps it, it goes to full
    text as an ordinary include, and the full-text poisoning rule applies there independently.
 4. **Full text.** Open full text is sought through Europe PMC, PubMed Central and OpenAlex (which lists an open-access PDF; a copy it does not mark open access is not used). There is no author
    retrieval of paywalled papers. A record with no open full text is read from its abstract only: it is extracted from
