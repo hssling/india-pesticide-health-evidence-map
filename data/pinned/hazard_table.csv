@@ -1,0 +1,444 @@
+active_key,origin,clp_carc,clp_muta,clp_repr,who_class,n_sources_assessed
+"1,3-dichloropropene",new,,,,FM,1
+1-methylcyclopropene,study25,,,,,0
+1-naphthylacetic acid,new,,,,III,1
+"2,4,5-t",new,,,,O,2
+"2,4-d",new,,,,II,2
+"2,4-d-ethyl",new,,,,II,2
+"2,4-d-sodium",new,,,,II,2
+2-methoxyethylmercury chloride,new,,,,,1
+6-benzyladenine,study25,,,,,0
+abamectin,study25,,,2,Ib,2
+acephate,study25,,,,II,4
+acequinocyl,new,,,,,1
+acetamiprid,study25,,,2,II,3
+acifluorfen-sodium,new,,,,II,2
+aclonifen,study25,2,,,U,2
+acynonapyr,study25,,,,,0
+afidopyropen,study25,,,,,1
+alachlor,new,2,,,II,2
+aldicarb,new,,,,Ia,2
+aldrin,new,2,,,O,2
+allethrin,new,,,,II,2
+alpha-cypermethrin,new,,,,II,1
+aluminium phosphide,study25,,,,,1
+ametoctradin,new,,,,III,1
+ametryn,new,,,,II,2
+amisulbrom,study25,2,,,U,3
+ammonium sulfamate,new,,,,III,1
+ampelomyces quisqualis,new,,,,,0
+anilofos,new,,,,II,1
+atrazine,new,,,,III,2
+aureofungin,study25,,,,,0
+azadirachtin,new,,,,,0
+azimsulfuron,new,,,,U,2
+azinphos-ethyl,new,,,,Ib,2
+azinphos-methyl,new,,,,Ib,2
+azoxystrobin,study25,,,,U,3
+bacillus firmus,new,,,,,0
+bacillus sphaericus,new,,,,,0
+bacillus subtilis,new,,,,,0
+bacillus thuringiensis var. galleriae,new,,,,,0
+bacillus thuringiensis var. israelensis,new,,,,,0
+bacillus thuringiensis var. kurstaki,new,,,,,0
+barium carbonate,new,,,,O,2
+beauveria bassiana,new,,,,,0
+beflubutamid,study25,,,,,1
+benalaxyl,study25,,,,III,2
+benalaxyl-m,study25,,,,III,3
+bendiocarb,new,,,,II,2
+benfuracarb,new,,,2,II,2
+benomyl,new,,1B,1B,U,2
+bensulfuron-methyl,new,,,,U,1
+bentazone,new,,,2,II,2
+benzpyrimoxan,study25,,,,,1
+beta-cyfluthrin,study25,,,,Ib,3
+bifenazate,study25,,,,U,3
+bifenthrin,study25,2,,,II,3
+binapacryl,new,,,1B,O,2
+bioallethrin,new,,,,II,1
+bispyribac-sodium,new,,,,III,1
+bistrifluron,new,,,,,0
+bitertanol,new,,,,U,1
+bixlozone,study25,,,,,1
+boscalid,study25,,,,U,2
+brodifacoum,new,,,1A,Ia,2
+broflanilide,study25,,,,,1
+bromadiolone,study25,,,1B,Ia,2
+bupirimate,study25,2,,,III,2
+buprofezin,new,,,,III,1
+butachlor,new,,,,III,1
+calcium arsenate,new,,,,Ib,1
+calcium cyanide,new,,,,Ia,2
+camphechlor,new,2,,,O,2
+captafol,new,1B,,,Ia,2
+captan,study25,2,,2,U,4
+carbaryl,new,2,,,II,2
+carbendazim,study25,,1B,1B,U,3
+carbofuran,study25,,,,Ib,4
+carbophenothion,new,,,,O,2
+carbosulfan,study25,,,,II,3
+carboxin,study25,,,,III,3
+carfentrazone-ethyl,new,,,,,1
+carpropamid,new,,,,U,1
+cartap hydrochloride,study25,,,,II,2
+chinomethionat,new,,,2,III,2
+chlorantraniliprole,study25,,,,U,2
+chlorbenzilate,new,,,,,0
+chlordane,new,2,,,II,2
+chlorfenapyr,study25,,,,II,3
+chlorfenvinphos,new,,,,Ib,2
+chlorfluazuron,study25,,,,U,1
+chlorimuron-ethyl,study25,,,,,1
+chlormequat chloride,new,,,,II,2
+chlorothalonil,study25,2,,,U,4
+chlorpropham,new,2,,,U,2
+chlorpyrifos,study25,,,,II,4
+chlorpyrifos-methyl,new,,,,,1
+chromafenozide,new,,,,,0
+cinmethylin,new,,,,III,2
+clethodim,study25,,,,,2
+clodinafop-propargyl,study25,,,,,2
+clomazone,study25,,,,II,3
+clothianidin,study25,,,2,II,3
+copper acetoarsenite,new,,,,Ib,1
+copper hydroxide,study25,,,,II,3
+copper oxychloride,study25,,,,II,3
+copper sulfate,study25,,,,II,3
+copper sulfate tribasic,study25,,,,,2
+coumachlor,new,,,,O,2
+coumatetralyl,new,,,1B,Ib,2
+cuprous oxide,new,,,,II,1
+cyanamide,study25,2,,2,,3
+cyantraniliprole,study25,,,,U,2
+cyazofamid,new,,,,U,2
+cyclanilide,study25,,,,,2
+cyclaniliprole,study25,,,,III,2
+cyclobutrifluram,study25,,,,,0
+cyenopyrafen,study25,,,,,0
+cyflufenamid,study25,,,,,1
+cyflumetofen,new,2,,,III,2
+cyfluthrin,new,,,,Ib,2
+cyhalofop-butyl,new,,,,U,1
+cymoxanil,new,,,2,II,2
+cypermethrin,study25,,,,II,3
+cyphenothrin,new,,,,II,1
+cyproconazole,study25,,,1B,II,3
+dalapon,new,,,,U,2
+dazomet,study25,,,,II,3
+ddt,new,2,,,II,2
+deltamethrin,study25,,,,II,4
+diafenthiuron,study25,,,,III,1
+diazinon,new,,,,II,2
+dibromochloropropane,new,,,,O,1
+dicamba,study25,,,,II,3
+dichlormate,new,,,,,0
+dichlorvos,new,,,,Ib,2
+diclofop-methyl,new,,,,,1
+diclosulam,study25,,,,U,2
+dicofol,new,,,,II,2
+dicrotophos,new,,,,Ib,2
+dieldrin,new,2,,,O,2
+difenoconazole,study25,2,,,II,3
+diflovidazin,study25,,,,,0
+diflubenzuron,new,,,,III,1
+diflufenican,study25,,,,III,2
+dimethenamid-p,study25,,,,II,3
+dimethoate,study25,,,,II,4
+dimethomorph,new,,,1B,III,2
+dimpropyridaz,study25,,,,,0
+dinocap,new,,,1B,II,2
+dinotefuran,study25,,,,III,4
+disulfoton,new,,,,Ia,2
+dithianon,new,,,,II,2
+diuron,new,1B,,,III,2
+dodine,new,,,,II,2
+edifenphos,new,,,,Ib,2
+emamectin benzoate,study25,,,,II,3
+endosulfan,new,,,,II,2
+endrin,new,,,,O,2
+epn,new,,,,Ia,2
+epoxiconazole,study25,2,,1B,,2
+ethalfluralin,study25,,,,U,2
+ethephon,study25,,,,III,3
+ethion,new,,,,II,2
+ethiprole,study25,,,,U,2
+ethoxysulfuron,study25,,,,,1
+ethylene dibromide,new,1B,,,FM,2
+ethylene dichloride,study25,1B,,,,2
+ethylmercury chloride,new,,,,,0
+etofenprox,new,,,,U,2
+etoxazole,study25,,,,III,3
+famoxadone,new,,,,U,2
+fenamidone,new,,,,III,2
+fenarimol,new,,,2,III,2
+fenazaquin,study25,,,,II,3
+fenitrothion,new,,,,II,2
+fenmezoditiaz,study25,,,,,0
+fenobucarb,new,,,,II,2
+fenoxanil,new,,,,,0
+fenoxaprop-p-ethyl,new,,,,III,2
+fenpropathrin,new,,,,II,2
+fenpyroximate,study25,,,,II,3
+fenthion,new,,2,,II,2
+fentin acetate,new,2,,2,II,2
+fentin hydroxide,new,2,,2,II,2
+fenvalerate,new,,,,II,1
+ferbam,new,,,,U,2
+fipronil,study25,,,,II,3
+flazasulfuron,study25,,,,III,3
+flocoumafen,study25,,,1B,Ia,2
+flometoquin,study25,,,,,0
+flonicamid,study25,,,,II,3
+florasulam,study25,,,,U,3
+florpyrauxifen-benzyl,study25,,,,,1
+fluazaindolizine,new,,,,,0
+fluazifop-p-butyl,new,,,2,III,2
+flubendiamide,study25,,,,III,2
+flucetosulfuron,new,,,,,0
+fluchloralin,new,,,,II,1
+fludioxonil,study25,,,,U,3
+fluensulfone,study25,,,,II,2
+flufenacet,new,,,,II,2
+flufenoxuron,new,,,,III,2
+fluindapyr,study25,,,,,1
+flumioxazin,study25,,,2,III,3
+fluopicolide,study25,,,2,U,3
+fluopyram,study25,,,,III,3
+fluoxapiprolin,study25,,,,,0
+flupyradifurone,study25,,,,II,3
+flupyrimin,study25,,,,,0
+flurochloridone,new,,,1B,III,2
+fluroxypyr-meptyl,study25,,,,,2
+flusilazole,new,2,,1B,II,2
+fluthiacet-methyl,study25,,,,,1
+flutriafol,study25,,,,II,2
+fluvalinate,new,,,,II,1
+fluxametamide,study25,,,,,1
+fluxapyroxad,study25,,,,III,3
+fomesafen,study25,,,,II,2
+forchlorfenuron,study25,2,,,,2
+formothion,new,,,,II,2
+fosetyl-aluminium,new,,,,U,2
+gibberellic acid,study25,,,,U,1
+glufosinate-ammonium,study25,,,1B,II,3
+glyphosate-ammonium,study25,,,,III,4
+glyphosate-isopropylammonium,study25,,,,III,4
+glyphosate-potassium,study25,,,,III,4
+gossyplure,new,,,,,0
+halauxifen-methyl,study25,,,,,1
+halosulfuron-methyl,new,,,1B,,1
+haloxyfop-p-methyl,study25,,,,,2
+hch,new,,,,II,1
+helicoverpa armigera nucleopolyhedrovirus,new,,,,,0
+heptachlor,new,2,,,O,2
+hexaconazole,study25,,,,III,3
+hexazinone,new,,,,II,2
+hexythiazox,study25,,,,U,3
+imazamox,study25,,,2,III,3
+imazapic,study25,,,,III,2
+imazapyr,study25,,,,U,3
+imazethapyr,study25,,,,U,2
+imazosulfuron,study25,,,,,1
+imidacloprid,study25,,,,II,3
+imiprothrin,new,2,,,II,2
+indaziflam,study25,,,,,1
+indoxacarb,study25,,,,II,3
+inpyrfluxam,study25,,,,,1
+iodosulfuron-methyl-sodium,new,,,,,1
+ipfencarbazone,study25,,,,,0
+ipflufenoquin,study25,,,,,1
+iprobenfos,study25,,,,II,2
+iprodione,new,2,,,III,2
+iprovalicarb,study25,2,,,U,3
+isaria fumosorosea,new,,,,,0
+isocycloseram,study25,,,,,0
+isoprothiolane,new,,,,II,1
+isoproturon,new,2,,,II,2
+isopyrazam,study25,2,,1B,II,3
+kasugamycin,study25,,,,U,2
+kresoxim-methyl,study25,2,,,III,3
+lambda-cyhalothrin,study25,,,,II,2
+lead arsenate,new,,,,Ib,1
+lecanicillium lecanii,new,,,,,0
+leptophos,new,,,,O,2
+lime sulfur,study25,,,,,1
+lindane,new,,,,,1
+linuron,new,2,,1B,III,2
+lufenuron,study25,,,,III,2
+magnesium phosphide,new,,,,FM,2
+malathion,new,,,,III,2
+maleic hydrazide,new,,,,U,1
+mancozeb,study25,2,,1B,U,3
+mandipropamid,study25,,,,U,3
+mcpa,new,,,,II,2
+mefentrifluconazole,study25,,,,,2
+menazon,new,,,,O,2
+mephosfolan,new,,,,,1
+mepiquat chloride,study25,,,,II,3
+meptyldinocap,study25,,,,III,2
+mesosulfuron-methyl,new,,,,,1
+mesotrione,study25,,,2,III,3
+metaflumizone,new,,,2,U,2
+metalaxyl,study25,,,,II,3
+metalaxyl-m,study25,,,,II,3
+metaldehyde,study25,,,2,II,3
+metamifop,study25,,,,,0
+metamitron,study25,,,,II,3
+metarhizium anisopliae,new,,,,,0
+metazosulfuron,study25,,,,,0
+methabenzthiazuron,new,,,,III,2
+methomyl,new,,,,Ib,2
+methoxyfenozide,study25,,,,U,2
+methyl bromide,study25,,2,,,3
+metiram,study25,,,,U,2
+metofluthrin,new,,,,III,1
+metolachlor,study25,,,,III,2
+metoxuron,new,,,,III,2
+metrafenone,study25,,,,U,2
+metribuzin,study25,,,,II,3
+metsulfuron-methyl,new,,,,U,2
+mevinphos,new,,,,Ia,2
+milbemectin,new,,,,,1
+monocrotophos,new,,2,,Ib,2
+myclobutanil,new,,,2,II,2
+nickel chloride,new,,,,,0
+nicotine,new,,,,Ib,2
+nitenpyram,study25,,,,II,1
+nitrobenzene,study25,2,,1B,,2
+nitrofen,new,1B,,1B,III,2
+novaluron,study25,,,,U,2
+orthosulfamuron,new,,,,,0
+oxadiargyl,study25,,,2,,1
+oxadiazon,new,,,,U,2
+oxathiapiprolin,study25,,,,,2
+oxycarboxin,new,,,,III,2
+oxydemeton-methyl,study25,,,,Ib,4
+oxyfluorfen,study25,,,,U,2
+paclobutrazol,study25,,,2,II,3
+paradichlorobenzene,new,,,,,0
+paraquat dichloride,study25,,,,II,3
+paraquat dimetilsulfate,study25,,,,II,3
+parathion,new,,,,Ia,2
+parathion-methyl,new,,,,Ia,2
+penconazole,study25,,,2,III,2
+pencycuron,study25,,,,U,2
+pendimethalin,study25,,,2,II,3
+penflufen,study25,2,,,,2
+penoxsulam,new,,,,U,1
+pentachlorophenol,new,2,,,Ib,2
+permethrin,study25,,,,II,4
+phenthoate,study25,,,,II,3
+phenylmercury acetate,new,,,,Ia,2
+phorate,new,,,,Ia,2
+phosalone,study25,,,,II,4
+phosmet,study25,,,2,II,4
+phosphamidon,new,,2,,Ia,2
+picarbutrazox,study25,,,,,1
+picoxystrobin,study25,,,,III,2
+pinoxaden,new,,,2,III,2
+pirimiphos-methyl,new,,,,II,2
+polyoxorim-zinc,study25,,,,,0
+prallethrin,new,,,,II,2
+pretilachlor,new,,,,U,1
+prochloraz,study25,,,,II,3
+profenofos,study25,,,,II,4
+prohexadione-calcium,new,,,,,0
+propamocarb hydrochloride,study25,,,,U,2
+propanil,new,,,,II,2
+propaquizafop,study25,,,,U,1
+propargite,study25,2,,,III,3
+propetamphos,new,,,,Ib,2
+propiconazole,study25,,,1B,II,4
+propineb,study25,,,,U,3
+propoxur,new,,,,II,2
+propyrisulfuron,study25,,,,,0
+pseudomonas fluorescens,new,,,,,0
+pydiflumetofen,study25,2,,2,U,3
+pymetrozine,study25,2,,2,III,3
+pyraclostrobin,study25,,,2,,2
+pyraflufen-ethyl,study25,,,,,2
+pyrazosulfuron-ethyl,study25,,,,,0
+pyrethrins,new,,,,,0
+pyribenzoxim,study25,,,,,0
+pyridaben,study25,,,,II,3
+pyridalyl,study25,,,,,2
+pyrifluquinazon,study25,,,,,1
+pyriftalid,study25,,,,,0
+pyriofenone,study25,2,,,III,3
+pyriproxyfen,study25,,,,U,3
+pyrithiobac-sodium,new,,,,III,1
+pyroxasulfone,study25,,,,,1
+quinalphos,study25,,,,II,3
+quinclorac,study25,,,,III,3
+quintozene,new,,,,U,2
+quizalofop-ethyl,new,,,,II,1
+quizalofop-p-tefuryl,new,2,,2,II,2
+renofluthrin,new,,,,,0
+s-bioallethrin,new,,,,,1
+saflufenacil,study25,,,,III,2
+sedaxane,study25,2,,,U,3
+simazine,new,2,,,U,2
+sodium cyanide,new,,,,Ib,1
+sodium methanearsonate,new,,,,,0
+sodium p-nitrophenolate,new,,,,,0
+spinetoram,study25,,,,U,2
+spinosad,study25,,,,III,3
+spiromesifen,new,,,,,0
+spiropidion,study25,,,,,1
+spirotetramat,study25,,,2,III,3
+spodoptera litura nucleopolyhedrovirus,new,,,,,0
+streptomycin,study25,,,,,0
+sulfentrazone,study25,,,,,1
+sulfosulfuron,new,,,,,1
+sulfoxaflor,new,,,,II,2
+sulfur,study25,,,,III,2
+tca,new,,,,,1
+tebuconazole,study25,,,2,II,3
+tebufenozide,new,,,,U,2
+tebufenpyrad,study25,,,,II,3
+teflubenzuron,new,,,,U,1
+tembotrione,study25,,,2,,2
+temephos,new,,,,III,1
+tetraconazole,study25,,,,II,3
+tetracycline,study25,,,,,0
+tetradifon,new,,,,U,1
+tetraniliprole,study25,,,,,1
+thiacloprid,new,2,,1B,II,2
+thiamethoxam,study25,,,2,II,3
+thifluzamide,study25,,,,U,1
+thiobencarb,new,,,,II,2
+thiocyclam hydrogen oxalate,new,,,,II,1
+thiodicarb,new,,,,II,1
+thiometon,new,,,,Ib,2
+thiophanate-methyl,study25,2,2,,U,3
+thiram,study25,,,,II,5
+tolfenpyrad,study25,,,,,1
+topramezone,study25,,,,,1
+transfluthrin,new,2,,,U,2
+tri-allate,new,,,,III,2
+triacontanol,study25,,,,,0
+triadimefon,new,,,,II,2
+triafamone,study25,,,,,0
+triasulfuron,study25,,,,U,3
+triazophos,new,,,,Ib,2
+trichlorfon,new,,,,II,2
+trichoderma harzianum,new,,,,,0
+trichoderma viride,new,,,,,0
+tricyclazole,study25,,,,II,3
+tridemorph,new,,,1B,II,2
+trifloxystrobin,study25,,,,U,3
+trifloxysulfuron-sodium,study25,,,,,1
+triflumezopyrim,study25,,,,III,2
+triflumizole,study25,,,1B,II,3
+trifluralin,new,2,,,U,2
+triticonazole,study25,,,2,III,3
+validamycin,new,,,,U,1
+valifenalate,study25,2,,,,2
+vamidothion,new,,,,Ib,2
+verticillium chlamydosporium,new,,,,,0
+warfarin,new,,,1A,Ib,2
+zinc phosphide,new,,,,Ib,2
+zineb,study25,,,,U,3
+ziram,study25,,,,II,4
+zoxamide,study25,,,,U,3

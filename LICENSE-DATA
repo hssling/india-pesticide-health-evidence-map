@@ -1,0 +1,9 @@
+Derived data licence
+
+The analysis plan and protocol documents in docs/, the curated tables in data/ and the
+aggregate outputs in outputs/ are licensed under the Creative Commons
+Attribution 4.0 International licence (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+
+No third-party source documents are included in this repository; they remain under their
+publishers' terms (see data/source_register.csv).

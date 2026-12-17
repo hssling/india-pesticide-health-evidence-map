@@ -1,0 +1,98 @@
+category,name_raw,order_ref,pdf_page
+banned,Alachlor,"S.O. 3951 (E), dated 08.08.2018",1
+banned,Aldicarb,S.O. 682 (E) dated 17th July 2001,1
+banned,Aldrin,,1
+banned,Benzene Hexachloride,,1
+banned,Benomyl,"S.O 3951(E) dated 8th August, 2018",1
+banned,Calcium Cyanide,,1
+banned,Carbaryl,"S.O 3951(E) dated 8th August, 2018",1
+banned,Chlorbenzilate,S.O. 682 (E) dated 17th July 2001,1
+banned,Chlordane,,1
+banned,Chlorofenvinphos,,1
+banned,Copper Acetoarsenite,,1
+banned,Diazinon,"S.O 3951(E) dated 8th August, 2018",1
+banned,Dibromochloropropane,DBCP) ( S.O. 569 (E) dated 25th July 1989,1
+banned,Dichlorovos,"S.O. 3951 (E), dated 08.08.2018",1
+banned,Dicofol,"S.O. 4294(E) dated 3rd October, 2023",1
+banned,Dieldrin,S.O. 682 (E) dated 17th July 2001,1
+banned,Dinocap,"S.O. 4294(E) dated 3rd October, 2023",1
+banned,Endosulfan,"ad-Interim order of the Supreme Court of India in the Writ Petition (Civil) No. 213 of 2011 dated 13th May, 2011 and finally disposed of dated 10th January, 2017",1
+banned,Endrin,,1
+banned,Ethyl Mercury Chloride,,1
+banned,Ethyl Parathion,,1
+banned,Ethylene Dibromide,EDB) ( S.O. 682 (E) dated 17th July 2001,1
+banned,Fenarimol,"S.O 3951(E) dated 8th August, 2018",1
+banned,Fenthion,"S.O 3951(E) dated 8th August, 2018",1
+banned,Heptachlor,,1
+banned,Lindane (Gamma-HCH),,1
+banned,Linuron,"S.O 3951(E) dated 8th August, 2018",1
+banned,Maleic Hydrazide,S.O. 682 (E) dated 17th July 2001,1
+banned,Menazon,,1
+banned,Methomyl,"S.O. 4294(E) dated 3rd October, 2023",1
+banned,Methoxy Ethyl Mercury Chloride,"S.O 3951(E) dated 8th August, 2018",1
+banned,Methyl Parathion,"S.O 3951(E) dated 8th August, 2018",1
+banned,Metoxuron,,1
+banned,Nitrofen,,2
+banned,Paraquat Dimethyl Sulphate,,2
+banned,Pentachloro Nitrobenzene,PCNB) ( S.O. 569 (E) dated 25th July 1989,2
+banned,Pentachlorophenol,,2
+banned,Phenyl Mercury Acetate,,2
+banned,Phorate,"S.O. 3951 (E), dated 08.08.2018",2
+banned,Phosphamidon,"S.O. 3951 (E), dated 08.08.2018",2
+banned,Sodium Cyanide,"banned for Insecticidal purpose only S.O 3951(E) dated 8th August, 2018",2
+banned,Sodium Methane Arsonate,,2
+banned,Tetradifon,,2
+banned,Thiometon,"S.O 3951(E) dated 8th August, 2018",2
+banned,Toxaphene,Camphechlor) ( S.O. 569 (E) dated 25th July 1989,2
+banned,Triazophos,"S.O. 3951 (E), dated 08.08.2018",2
+banned,Tridemorph,"S.O 3951(E) dated 8th August, 2018",2
+banned,Trichloro acetic acid,TCA) ( S.O. 682 (E) dated 17th July 2001,2
+banned,Trichlorfon,"S.O. 3951 (E), dated 08.08.2018",2
+banned,Paraquat Dichloride,S.O. 5234(E) dated 22.09.2026) B.,2
+banned_formulation,Captafol 80% Powder,S.O. 679 (E) dated 17th July 2001,2
+banned_formulation,Dichlorvos,S.O. 1196 (E) dated 20th March 2020,2
+banned_formulation,Nicotin Sulfate,S.O. 325 (E) dated 11th May 1992,2
+banned_formulation,Phorate,S.O. 1196 (E) dated 20th March 2020,2
+banned_formulation,Triazophos,S.O. 1196 (E) dated 20th March 2020) C.,2
+withdrawn,Dalapon,,2
+withdrawn,Ferbam,,2
+withdrawn,Formothion,,2
+withdrawn,Nickel Chloride,,2
+withdrawn,Paradichlorobenzene (PDCB),,2
+withdrawn,Simazine,,2
+withdrawn,Sirmate,S.O. 2485 (E) dated 24th September 2014,2
+withdrawn,Warfarin,S.O. 915 (E) dated 15th June 2006,2
+refused,"2,4, 5-T",,3
+refused,Ammonium Sulphamate,,3
+refused,Azinphos Ethyl,,3
+refused,Azinphos Methyl,,3
+refused,Binapacryl,,3
+refused,Calcium Arsenate,,3
+refused,Carbophenothion,,3
+refused,Chinomethionate (Morestan),,3
+refused,Dicrotophos,,3
+refused,EPN,,3
+refused,Fentin Acetate,,3
+refused,Fentin Hydroxide,,3
+refused,Lead Arsenate,,3
+refused,Leptophos (Phosvel),,3
+refused,Mephosfolan,,3
+refused,Mevinphos (Phosdrin),,3
+refused,Thiodemeton / Disulfoton,,3
+refused,Vamidothion,,3
+restricted,Aluminium Phosphide,,4
+restricted,Captafol,,4
+restricted,Carbofuran,,4
+restricted,Chlorpyriphos,,4
+restricted,Cypermethrin,,4
+restricted,Dazomet,,4
+restricted,Dicohlro Diphenyl Trichloroethane (DDT),,5
+restricted,Dimethoate,,5
+restricted,Fenitrothion,,5
+restricted,Malathion,,5
+restricted,Mancozeb,,5
+restricted,Methyl Bromide,,5
+restricted,Monocrotophos,,6
+restricted,Oxyfluorfen,,6
+restricted,Quinalphos,,6
+restricted,Trifluralin i.,,6

@@ -1,0 +1,372 @@
+sl_no,name_raw,pdf_page
+1,1-Methyl Cyclopropene,1
+2,6-Benzyladenine,1
+3,6-Benzylaminopurine,1
+4,"2,4-D Amine salt",1
+5,"2,4-D- Ethyl Ester",1
+6,"2,4-D Sodium Salt",1
+7,Abamectin,1
+8,Acephate,1
+9,Acetamiprid,1
+10,Acequinocyl,1
+11,Aclonifen,1
+12,Acynonapyr,1
+13,Afidopyropen,1
+14,Allethrin,1
+15,Alphacypermethrin,1
+16,Alphanaphthyl Acetic Acid,1
+17,Aluminium Phosphide,1
+18,Ametoctradin,1
+19,Ametryn,1
+20,Amisulbrom,1
+21,Ampelomyces quisqualis,1
+22,Anilophos,1
+23,Atrazine,1
+24,Aureofungin,1
+25,Azadirachtin (Neem Products),1
+26,Azimsulfuron,1
+27,Azoxystrobin,1
+28,Bacillus sphaericus,1
+29,Bacillus subtillus,1
+30,Bacillus thuringiensis var. galleriae,1
+31,Bacillus thuringiensis var. israelensis,1
+32,Bacillus thuringiensis var. kurstaki,1
+33,Bacillus firmus,1
+34,Barium Carbonate,2
+35,Beauveria bassiana,2
+36,Beflubutamid,2
+37,Benalaxyl,2
+38,Benalaxyl M,2
+39,Bendiocarb,2
+40,Benfuracarb,2
+41,Bensulfuron Methyl,2
+42,Bentazone,2
+43,Benzpyrimoxan,2
+44,Beta Cyfluthrin,2
+45,Bifenazate,2
+46,Bifenthrin,2
+47,Bispyribac Sodium,2
+48,Bistrifluron,2
+49,Bitertanol,2
+50,Bixlozone,2
+51,Boscalid,2
+52,Brodifacoum,2
+53,Broflanilide,2
+54,Bromadiolone,2
+55,Buprimate,2
+56,Buprofezin,2
+57,Butachlor,2
+58,Captan,2
+59,Carbendazim,2
+60,Carbofuran,2
+61,Carbosulfan,2
+62,Carboxin,2
+63,Carfentrazone Ethyl,2
+64,Carpropamid,2
+65,Cartap Hydrochloride,2
+66,Chlorantraniliprole,2
+67,Chlorfenopyr,2
+68,Chlorfluazuron,2
+69,Chlorimuron ethyl,2
+70,Chlormequat Chloride (CCC),2
+71,Chlorothalonil,2
+72,Chlorpropham,3
+73,Chlorpyriphos,3
+74,Chlorpyriphos Methyl,3
+75,Chromafenozide,3
+76,Cinmethylin,3
+77,Clethodim,3
+78,Clodinafop-propargyl,3
+79,Clomazone,3
+80,Clothianidin,3
+81,Copper Hydroxide,3
+82,Copper Oxychloride,3
+83,Copper Sulphate,3
+84,Copper Sulphate Pentahydrate,3
+85,Coumachlor,3
+86,Coumatetralyl,3
+87,Cuprous Oxide,3
+88,Cyantraniliprole,3
+89,Cyazofamid,3
+90,Cyclanilide,3
+91,Cyclaniliprole,3
+92,Cyclobutrifluram,3
+93,Cyenopyrafen,3
+94,Cyflufenamide,3
+95,Cyflumetofen,3
+96,Cyfluthrin,3
+97,Cyhalofop-butyl,3
+98,Cymoxanil,3
+99,Cypermethrin,3
+100,Cyphenothrin,3
+101,Cyproconazole,3
+102,Cyzofamide,3
+103,Dazomet,3
+104,Deltamethrin (Decamethrin),3
+105,Diafenthiuron,3
+106,Dicamba,3
+107,Dichloro Diphenyl Trichloroethane (DDT),3
+108,Dichloropropene and Dichloropropane mixture (DD mixture),3
+109,Diclofop-Methyl,3
+110,Diclosulam,3
+111,Difenoconazole,3
+112,Diflubenzuron,3
+113,Diflufenican,3
+114,Dimethoate,4
+115,Dimethomorph,4
+116,Dimethenamid-P,4
+117,Dimpropyridaz,4
+118,Dinotefuron,4
+119,Dithianon,4
+120,Diuron,4
+121,Dodine,4
+122,D-trans Allethrin,4
+123,Edifenphos,4
+124,Emamectin Benzoate,4
+125,Epoxiconazole,4
+126,Ethalfluralin,4
+127,Ethephon,4
+128,Ethion,4
+129,Ethiprole,4
+130,Ethofenprox (Etofenprox),4
+131,Ethoxysulfuron,4
+132,Ethylene Dichloride and Carbon Tetrachloride mixture,4
+133,Etoxazole,4
+134,Famoxadone,4
+135,Fenamidone,4
+136,Fenazaquin,4
+137,Fenitrothion,4
+138,Fenmezoditiaz,4
+139,Fenobucarb (BPMC),4
+140,Fenoxanil,4
+141,Fenoxaprop-p-ethyl,4
+142,Fenpropathrin,4
+143,Fenpyroximate,4
+144,Fenvalerate,4
+145,Fipronil,4
+146,Flazasulfuron,4
+147,Flocoumafen,4
+148,Flometoquin,4
+149,Flonicamid,4
+150,Florasulam,4
+151,Florpyrauxifen-benzyl,4
+152,Fluazifop-p-butyl,4
+153,Fluazaindolizine,4
+154,Flubendiamide,4
+155,Flucetosulfuron,4
+156,Fluchloralin,5
+157,Fludioxonil,5
+158,Fluensulfone,5
+159,Flufenacet,5
+160,Flufenoxuron,5
+161,Flufenzine,5
+162,Fluindapyr,5
+163,Flumioxazin,5
+164,Fluopicolide,5
+165,Fluopyram,5
+166,Flupyradifurone,5
+167,Flupyrimin,5
+168,Flurochloridone,5
+169,Fluroxypyr meptyl,5
+170,Flusilazole,5
+171,Fluthiacet methyl,5
+172,Flutriafol,5
+173,Fluvalinate,5
+174,Fluoxametamide,5
+175,Fluxapyroxad,5
+176,Fluoxapiprolin,5
+177,Fomesafen,5
+178,Forchlorfenuron,5
+179,Fosetyl-Al,5
+180,Gibberellic Acid,5
+181,Glufosinate Ammonium,5
+182,Glyphosate (IPA Salt),5
+183,Glyphosate Ammonium Salt,5
+184,Glyphosate Potassium salt,5
+185,Gossyplure,5
+186,Halauxifen-methyl,5
+187,Haloxyfop-R-methyl,5
+188,Halosulfuron methyl,5
+189,Hexaconazole,5
+190,Hexazinone,5
+191,Hexythiazox,5
+192,Hydrogen Cyanamide,5
+193,Imazamox,5
+194,Imazapyr,5
+195,Imazapic,5
+196,Imazethapyr,5
+197,Imazosulfuron,5
+198,Imidacloprid,6
+199,Imiprothrin,6
+200,Indaziflam,6
+201,Indoxacarb,6
+202,Inpyrfluxam,6
+203,Iodosulfuron methyl sodium,6
+204,Ipfencarbazone,6
+205,Ipflufenoqin,6
+206,Iprobenfos (Kitazin),6
+207,Iprodione,6
+208,Iprovalicarb,6
+209,Isaria fumosorosea,6
+210,Isocycloseram,6
+211,Isoprothiolane,6
+212,Isoproturon,6
+213,Isopyrazam,6
+214,Kasugamycin,6
+215,Kresoxim Methyl,6
+216,Lambdacyhalothrin,6
+217,Lime Sulphur,6
+218,Lufenuron,6
+219,Magnesium Phosphide Plates,6
+220,Malathion,6
+221,Mancozeb,6
+222,Mandipropamid,6
+223,"MCPA, Amine salt",6
+224,Mefentrifluaconazole,6
+225,Mepiquat Chloride,6
+226,Meptyldinocap,6
+227,Mesosulfuron Methyl,6
+228,Mesotrione,6
+229,Metaflumizone,6
+230,Metalaxyl,6
+231,Metalaxyl-M,6
+232,Metaldehyde,6
+233,Metamifop,6
+234,Metamitron,6
+235,Metazosulfuron,6
+236,Metarhizium anisopliae,6
+237,Methabenzthiazuron,6
+238,Methoxyfenozide,6
+239,Methyl Bromide,6
+240,Methyl Chlorophenoxy Acetic Acid (MCPA),7
+241,Metiram,7
+242,Metofluthrin,7
+243,Metolachlor,7
+244,Metrafenone,7
+245,Metribuzin,7
+246,Metsulfuron Methyl,7
+247,Milbemectin,7
+248,Monocrotophos,7
+249,Myclobutanil,7
+250,Nitenpyram,7
+251,Nitrobenzene,7
+252,Novaluron,7
+253,Nuclear polyhyderosis virus of Helicoverpaarmigera,7
+254,Nuclear polyhyderosis virus of Spodopteralitura,7
+255,Orthosulfamuron,7
+256,Oxadiargyl,7
+257,Oxadiazon,7
+258,Oxathiapipron,7
+259,Oxycarboxin,7
+260,Oxydemeton-Methyl,7
+261,Oxyfluorfen,7
+262,Paclobutrazol,7
+263,Paraquat dichloride,7
+264,Penconazole,7
+265,Pencycuron,7
+266,Pendimethalin,7
+267,Penflufen,7
+268,Penoxsulam,7
+269,Permethrin,7
+270,Phenthoate,7
+271,Phosalone,7
+272,Phosmet,7
+273,Picoxystrobin,7
+274,Picabutrazox,7
+275,Pinoxaden,7
+276,Polyoxin D Zinc salt,7
+278,Prallethrin,7
+279,Pretilachlor,7
+280,Primiphos-methyl,7
+281,Prochloraz,7
+282,Profenophos,7
+283,Prohexadione Calcium,8
+284,Propamocarb hydrochloride,8
+285,Propanil,8
+286,Propaquizafop,8
+287,Propergite,8
+288,Propetamphos,8
+289,Propiconazole,8
+290,Propineb,8
+291,Propoxur,8
+292,Propyrisulfuron,8
+293,Pseudomonas fluorescens,8
+294,Pydiflumetofen,8
+295,Pymetrozin,8
+296,Pyraflufen ethyl,8
+297,Pyraclostrobin,8
+298,Pyrazosulfuron ethyl,8
+299,Pyrethrin (pyrethrum),8
+300,Pyribenzoxim,8
+301,Pyridaben,8
+302,Pyridalyl,8
+303,Pyriofenone,8
+304,Pyrifluquinazon,8
+305,Pyriftalid,8
+306,Pyriproxyfen,8
+307,Pyrithiobac sodium,8
+308,Pyroxasulfon,8
+309,Quinalphos,8
+310,Quinclorac,8
+311,Quizalofop ethyl,8
+312,Quizalofop-P-tefuryl,8
+313,Renofluthrin,8
+314,Saflufenacil,8
+315,S-bioallethrin,8
+316,Sedaxane,8
+317,Sodium acifluorfen,8
+318,Sodium paranitrophinolate,8
+319,Spinetoram,8
+320,Spinosad,8
+321,Spiromesifen,8
+322,Spiropidion,8
+323,Spirotetramat,8
+324,Streptomycin,8
+325,Sulfentrazone,9
+326,Sulfosulfuron,9
+327,Sulfoxaflor,9
+328,Sulphur,9
+329,Tebuconazole,9
+330,Tebufenozide,9
+331,Tebufenpyrad,9
+332,Teflubenzuron,9
+333,Tembotrione,9
+334,Temephos,9
+335,Tetraconazole,9
+336,Tetracycline,9
+337,Tetraniliprole,9
+338,Thiacloprid,9
+339,Thifluzamide,9
+340,Thiobencarb (Benthiocarb),9
+341,Thiocyclam Hydrogen oxalate,9
+342,Thiodicarb,9
+343,Thiomethoxam,9
+344,Thiophanate-Methyl,9
+345,Thiram,9
+346,Tolfenpyrad,9
+347,Topramezone,9
+348,Transfluthrin,9
+349,Triacontanol,9
+350,Triadimefon,9
+351,Triafamone,9
+352,Triallate,9
+353,Triasulfuron,9
+354,Tribasic Copper Sulfate,9
+355,Trichoderma harzianum,9
+356,Trichoderma viride,9
+357,Tricyclazole,9
+358,Trifloxystrobin,9
+359,Trifloxysulfuron Sodium,9
+360,Triflumezopyrim,9
+361,Triflumizole,9
+362,Trifluralin,9
+363,Triticonazole,9
+364,Oxathiapiprolin,9
+365,Validamycin,9
+366,Valifenalate,9
+367,Verticillium lecanii,10
+368,Verticillium chlamydosporium,10
+369,Zinc Phosphide,10
+370,Zineb,10
+371,Ziram,10
+372,Zoxamide,10
