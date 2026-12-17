@@ -19,17 +19,27 @@ def make_batches(records, prefix, max_chars):
 
 
 def collect(folder, expected):
-    """id -> decision from every CSV in a pass folder; every expected record exactly once, nothing else."""
+    """id -> (decision, reason) from every CSV in a pass folder; every expected record exactly once, nothing else.
+
+    The reason is what the reader wrote for an exclusion and is empty for an inclusion. It is returned, and an exclusion
+    without one is refused, because `pem.review.ta_route` sends a double exclusion to the adjudicator only when a reason
+    names poisoning: a reader that dropped the reason would otherwise drop the record without adjudication."""
     found = {}
     for path in sorted(Path(folder).glob("*.csv")):
         with open(path, encoding="utf-8-sig", newline="") as fh:
-            for row in csv.DictReader(fh):
+            reader = csv.DictReader(fh)
+            if reader.fieldnames is None or not {"id", "decision", "reason"} <= set(reader.fieldnames):
+                raise ValueError(f"{path.name} needs the columns id, decision and reason, not {reader.fieldnames}")
+            for row in reader:
                 key, decision = row["id"].strip(), row["decision"].strip().lower()
+                reason = (row["reason"] or "").strip()
                 if decision not in DECISIONS:
                     raise ValueError(f"{path.name} {key}: decision must be include or exclude, not {decision!r}")
+                if decision == "exclude" and not reason:
+                    raise ValueError(f"{path.name} {key}: an exclusion needs a reason")
                 if key in found:
                     raise ValueError(f"{key} decided twice")
-                found[key] = decision
+                found[key] = (decision, reason)
     missing, unknown = set(expected) - set(found), set(found) - set(expected)
     if missing:
         raise ValueError(f"{len(missing)} records missing, for example {sorted(missing)[:5]}")
@@ -38,16 +48,7 @@ def collect(folder, expected):
     return found
 
 
-def collect_with_reasons(folder, expected):
-    """id -> (decision, reason) from a pass folder, under the same checks as `collect`. The reason is what the reader
-    wrote for an exclusion (empty for an inclusion); `pem.review.ta_route` needs it."""
-    decisions = collect(folder, expected)
-    reasons = {}
-    for path in sorted(Path(folder).glob("*.csv")):
-        with open(path, encoding="utf-8-sig", newline="") as fh:
-            for row in csv.DictReader(fh):
-                reasons[row["id"].strip()] = (row.get("reason") or "").strip()
-    return {key: (decision, reasons.get(key, "")) for key, decision in decisions.items()}
+collect_with_reasons = collect  # the name the fix round used; `collect` itself now returns the reasons
 
 
 def routes(folder1, folder2, expected):
