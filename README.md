@@ -3,7 +3,7 @@
 Code and derived outputs for a study by Siddalingaiah H S.
 
 **Status:** in preparation. The analysis plan is released here before any outcome is analysed; that
-release carries a Zenodo DOI and serves as the pre-registration. Code and outputs follow in later releases.
+release carries a Zenodo DOI ([10.5281/zenodo.25323584](https://doi.org/10.5281/zenodo.25323584), published 17 December 2026) and serves as the pre-registration. Code and outputs follow in later releases.
 
 ## Data
 
@@ -37,4 +37,4 @@ Code: MIT (`LICENSE`). Analysis plan and protocol documents (`docs/`), curated t
 
 ## Citation
 
-See `CITATION.cff`. The DOI is added at the first release.
+See `CITATION.cff`. This release is archived at Zenodo: version DOI [10.5281/zenodo.25323584](https://doi.org/10.5281/zenodo.25323584), concept DOI [10.5281/zenodo.25323583](https://doi.org/10.5281/zenodo.25323583) (all versions).

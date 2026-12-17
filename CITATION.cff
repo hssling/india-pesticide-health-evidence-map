@@ -4,7 +4,14 @@ title: "Pesticide exposure and cancer or neurological disease in India: an evide
 type: software
 version: "0.1.0"
 date-released: "2026-12-17"
-# doi: added on the day of deposit, once Zenodo has issued it (the deposit-day values are set at the author hold)
+doi: "10.5281/zenodo.25323584"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25323584"
+    description: "Zenodo archive of v0.1.0 (this version)"
+  - type: doi
+    value: "10.5281/zenodo.25323583"
+    description: "Zenodo concept DOI (all versions)"
 authors:
   - family-names: "Siddalingaiah"
     given-names: "H S"
