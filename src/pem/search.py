@@ -14,6 +14,12 @@ class Record:
     journal: str
     abstract: str
     sources: set = field(default_factory=set)
+    # Carried because the protocol depends on them: language (a non-English count at each PRISMA stage), pmcid (full-text
+    # retrieval keys on it, `pem.fulltext.fetch`) and publication types (the retraction check). Empty when the source
+    # has none; languages are joined with ";", publication types are a tuple in the order the source gives them.
+    language: str = ""
+    pmcid: str = ""
+    pub_types: tuple = ()
 
 
 def _text(fragment):
@@ -40,20 +46,29 @@ def parse_pubmed(xml):
         doi = (_first(r'<ArticleId IdType="doi">(.*?)</ArticleId>', own)
                or _first(r'<ELocationID EIdType="doi"[^>]*>(.*?)</ELocationID>', own))
         abstract = " ".join(_text(a) for a in re.findall(r"<AbstractText[^>]*>(.*?)</AbstractText>", own, re.S))
+        language = ";".join(x.lower() for x in (_text(m) for m in re.findall(r"<Language>(.*?)</Language>", own, re.S)) if x)
+        pub_types = tuple(x for x in (_text(m) for m in re.findall(r"<PublicationType[^>]*>(.*?)</PublicationType>", own, re.S)) if x)
         out.append(Record("", _first(r"<PMID[^>]*>(\d+)", own), doi.lower(),
                           _text(re.sub(r"</?[ib]>|</?su[bp]>", "", _raw(r"<ArticleTitle[^>]*>(.*?)</ArticleTitle>",
                                                                          own))),
                           _first(r"<PubDate>.*?(\d{4})", own), _first(r"<ISOAbbreviation>(.*?)<", own)
                           or _first(r"<BookTitle[^>]*>(.*?)</BookTitle>", own), abstract,
-                          {"pubmed"}))
+                          {"pubmed"}, language, _first(r'<ArticleId IdType="pmc">(PMC\d+)</ArticleId>', own), pub_types))
     return out
 
 
 def parse_europepmc(obj):
-    return [Record("", r.get("pmid", ""), r.get("doi", "").lower(), _text(r.get("title", "")),
-                   str(r.get("pubYear", "")),
-                   r.get("journalTitle") or r.get("journalInfo", {}).get("journal", {}).get("title", ""),
-                   _text(r.get("abstractText", "")), {"europepmc"}) for r in obj["resultList"]["result"]]
+    out = []
+    for r in obj["resultList"]["result"]:
+        pub_types = r.get("pubTypeList", {}).get("pubType", [])
+        if isinstance(pub_types, str):
+            pub_types = [pub_types]
+        out.append(Record("", r.get("pmid", ""), r.get("doi", "").lower(), _text(r.get("title", "")),
+                          str(r.get("pubYear", "")),
+                          r.get("journalTitle") or r.get("journalInfo", {}).get("journal", {}).get("title", ""),
+                          _text(r.get("abstractText", "")), {"europepmc"}, str(r.get("language", "")).strip().lower(),
+                          str(r.get("pmcid", "")).strip(), tuple(str(t) for t in pub_types)))
+    return out
 
 
 def dedupe(records):
@@ -71,12 +86,13 @@ def dedupe(records):
                      if k in index and not (k.startswith("title:") and clash(index[k], record))), None)
         if kept is None:
             kept = Record(keys[0], record.pmid, record.doi.lower(), record.title, record.year, record.journal,
-                          record.abstract, set(record.sources))
+                          record.abstract, set(record.sources), record.language, record.pmcid, tuple(record.pub_types))
             out.append(kept)
         else:
             kept.sources |= record.sources
-            for name in ("pmid", "doi", "abstract", "journal"):
+            for name in ("pmid", "doi", "abstract", "journal", "language", "pmcid"):
                 setattr(kept, name, getattr(kept, name) or getattr(record, name))
+            kept.pub_types = tuple(dict.fromkeys(kept.pub_types + tuple(record.pub_types)))
         index.update({k: kept for k in keys})
     return out
 
