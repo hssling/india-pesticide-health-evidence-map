@@ -1,0 +1,417 @@
+"""Phase 2, step 7: extraction batches for the two reader passes, and their strict collection.
+
+Run (NOT with -I: isolated mode ignores PYTHONPATH and drops the script folder from sys.path, so `import pem` fails):
+  PYTHONPATH=src python src/07_extract_batches.py            write one prompt file per paper, for each pass
+  PYTHONPATH=src python src/07_extract_batches.py collect    read both passes back, reconcile, write the four tables
+
+WHAT IS SENT. Every record of data/screening/ta_kept.csv (route full_text) goes to both readers, whether or not the retraction
+check has flagged it: a retraction is applied in code and checked again on the day the tables are fixed, so extraction does
+not depend on a verdict that can change. Each paper is one file, `data_raw/extraction/batches/pass1|pass2/<key>.txt` (git-ignored:
+they hold third-party text and abstracts), made of `docs/prompts/extract.md` and `docs/EXTRACTION_FORM.md` verbatim (both frozen,
+never edited here) and then the paper: a `### <key>` line, a `fulltext: full` or `fulltext: abstract_only` line, and the text (or
+the title and abstract). The two passes get identical files: they differ in the reader, not in what it is shown.
+
+TWO VOCABULARIES. Retrieval (`data/fulltext/status.csv`) knows four statuses; `pem.evidence` accepts two (`full`, `abstract_only`;
+`link_reports` and `ohat_tier` raise on anything else, and that raise stays). The extraction form's `fulltext_status` records what
+the reader was GIVEN, never the retrieval outcome:
+  full, abstract_only   sent, and written on the paper row as such
+  not_obtained_text     neither a usable text nor an abstract: never sent, never in the papers frame; listed with that reason in
+                        data/extraction/not_obtained.csv for the PRISMA box and the exclusion table
+  retrieval_failed      must not reach this script (06_fulltext.py exits 1 while any record holds it): a pipeline fault, raised
+                        with the records named, never skipped and never turned into another status
+Anything else, a kept record with no status row (retrieval unfinished), a `full` record whose text is missing or empty, an
+`abstract_only` record with no abstract, a `not_obtained_text` record that has an abstract (a stale status), and a kept record not
+routed `full_text` (adjudication unresolved) are refused too. Nothing is written unless all of it is consistent.
+
+WHAT COMES BACK. A reader writes the rows of its paper (header = `pem.evidence.EXTRACT_COLUMNS`) to a CSV in its own folder,
+`data_raw/extraction/returned/pass1|pass2/` (any file name; a pass may use one file per paper or one for all). `collect_extraction`
+reads a folder strictly: the exact header, whole rows, one paper row per expected paper and nothing for any other paper, a
+pesticide and an outcome group on every association row, one association row per paper x pesticide x outcome group, and a
+`fulltext_status` that is `full` or `abstract_only` and is the one the reader was given (data/extraction/manifest.csv, written with
+the batches, is the record of what each was given; `status.csv` may change later and is not consulted). The slip is refused, not
+repaired: a reader that wrote `full` over an abstract would otherwise corrupt the ranking and the not-assessable rating.
+
+RECONCILIATION. `pem.review.reconcile` runs on the keys `paper`, `pesticide_as_named`, `outcome_group` (a paper row has the other
+two empty), on the fields in PAPER_FIELDS and ASSOCIATION_FIELDS. The keys are compared without case or spacing, and numbers as
+numbers (1.8 is 1.80; 1,200 is 1200; exact, no rounding), State lists without order. Wording is not compared: the free-text
+columns (population, design, exposure, outcome, outcome_text, notes) differ in words between any two readers, which would send
+every paper to the adjudicator for nothing (population labels have their own reconciling pass, docs/prompts/population_group.md);
+`level`, `active`, `cls` and `linked_reports` are set by code; `fulltext_status` is checked against the manifest. A test fails if
+a column is in neither list. `collect` writes, in data/extraction/ (committed: values, no source text):
+  pass1.csv, pass2.csv   each reader's rows as read
+  agreed.csv             the rows both readers agree on, as the primary reader (pass 1) wrote them (so the free text is its wording)
+  disagreements.csv      key, paper, pesticide_as_named, outcome_group, row_type, field, pass1, pass2: one line per differing field,
+                         or field `row` (present / absent) where only one reader wrote the row: the input of docs/prompts/adjudicate.md
+"""
+import csv
+import math
+import re
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+from import_guard import assert_pem_is_local
+from pem.evidence import ASSOCIATION_COLUMNS, EXTRACT_COLUMNS, PAPER_COLUMNS
+from pem.fulltext import _file_name
+from pem.review import reconcile
+
+ROOT = Path(__file__).resolve().parents[1]
+PASSES = (1, 2)
+SENT_STATUSES = ("full", "abstract_only")                      # what `pem.evidence._FULLTEXT_RANK` accepts, and so all a reader is given
+KNOWN_STATUSES = SENT_STATUSES + ("not_obtained_text", "retrieval_failed")
+KEYS = ["paper", "pesticide_as_named", "outcome_group"]
+MANIFEST_COLUMNS = ["key", "file", "fulltext_status"]
+DISAGREEMENT_COLUMNS = ["key", "paper", "pesticide_as_named", "outcome_group", "row_type", "field", "pass1", "pass2"]
+USAGE = "usage: PYTHONPATH=src python src/07_extract_batches.py  |  PYTHONPATH=src python src/07_extract_batches.py collect"
+
+PAPER_FIELDS = ["language", "report_type", "india", "diaspora", "human", "review", "multi_country", "india_separable",
+                "design_group", "comparison", "state", "period", "n_total", "exposure_route", "exposure_method", "layer",
+                "eligibility", "reason", "rob_confounding", "rob_exposure", "rob_outcome", "bm_comparison", "bm_lab_blinded",
+                "bm_n_adequate", "bm_smoking_age"]
+ASSOCIATION_FIELDS = ["effect_measure", "estimate", "ci_low", "ci_high", "direction", "direction_rule"]
+NOT_COMPARED = {  # column -> why two readers' values for it are not tested for equality
+    "paper": "a key", "row_type": "decides which fields are compared", "pesticide_as_named": "a key", "outcome_group": "a key",
+    "fulltext_status": "what the reader was given: checked against the manifest",
+    "population": "free text; the population-label pass reconciles it", "design": "free text (design_group is compared)",
+    "exposure": "free text", "outcome": "free text", "outcome_text": "free text", "notes": "free text",
+    "linked_reports": "filled by code (pem.evidence.link_reports)", "active": "filled by code (pem.names.resolve)",
+    "cls": "filled by code (pem.names.resolve)", "level": "overwritten by code (pem.names.resolve)"}
+NUMERIC = ("n_total", "estimate", "ci_low", "ci_high")
+
+
+# ---- the prompt ------------------------------------------------------------------------------------------------------
+
+def _protocol_text():
+    docs = ROOT / "docs"
+    return ((docs / "prompts" / "extract.md").read_text(encoding="utf-8").strip(),
+            (docs / "EXTRACTION_FORM.md").read_text(encoding="utf-8").strip())
+
+
+def _defuse(text):
+    """A line of a paper's text that begins with `#` cannot start a line that looks like a `### key` header."""
+    return re.sub(r"(?m)^([ \t]*)#", r"\1\\#", text)
+
+
+def prompt_for(paper: dict) -> str:
+    """The text sent to a reader for one paper: the frozen extraction prompt and form, then the paper.
+
+    `paper` has `key`, `fulltext_status` (`full` or `abstract_only`, nothing else), `text` (the full text, for `full`),
+    `abstract` and optionally `title` (shown with the abstract of an abstract-only paper). ValueError for any other status
+    (a retrieval_failed one is named as a pipeline fault), for a `full` paper with no text and an `abstract_only` paper with no
+    abstract: a prompt must never describe what the reader was not given."""
+    key, status = str(paper.get("key") or "").strip(), str(paper.get("fulltext_status") or "").strip()
+    if not key:
+        raise ValueError("a paper needs a key")
+    if status == "retrieval_failed":
+        raise ValueError(f"{key}: retrieval_failed reached the extraction step: a pipeline fault (06_fulltext.py must finish "
+                         "first); the record is not sent and is not given another status")
+    if status not in SENT_STATUSES:
+        raise ValueError(f"{key}: a paper is sent as full or abstract_only, not {status!r}")
+    protocol, form = _protocol_text()
+    head = f"{protocol}\n\n---\n\n{form}\n\n---\n\nThe paper to read follows; its key is on the `###` line.\n\n### {key}\nfulltext: {status}\n"
+    if status == "full":
+        text = str(paper.get("text") or "").strip()
+        if not text:
+            raise ValueError(f"{key}: marked full but there is no text to send")
+        return head + _defuse(text) + "\n"
+    abstract = " ".join(str(paper.get("abstract") or "").split())
+    if not abstract:
+        raise ValueError(f"{key}: marked abstract_only but there is no abstract to send")
+    title = " ".join(str(paper.get("title") or "").split())
+    return head + (f"TITLE: {title}\n" if title else "") + f"ABSTRACT: {abstract}\n"
+
+
+# ---- what is sent ----------------------------------------------------------------------------------------------------
+
+def _paths(root):
+    root = Path(root)
+    return {"kept": root / "data" / "screening" / "ta_kept.csv", "status": root / "data" / "fulltext" / "status.csv",
+            "table": root / "data" / "search" / "records.csv", "raw": root / "data_raw" / "search" / "records.jsonl",
+            "out": root / "data" / "extraction", "manifest": root / "data" / "extraction" / "manifest.csv",
+            "not_obtained": root / "data" / "extraction" / "not_obtained.csv",
+            "batches": {n: root / "data_raw" / "extraction" / "batches" / f"pass{n}" for n in PASSES},
+            "returned": {n: root / "data_raw" / "extraction" / "returned" / f"pass{n}" for n in PASSES}}
+
+
+def _read(path):
+    return pd.read_csv(path, dtype=str, keep_default_na=False)
+
+
+def load_papers(root):
+    """(papers, not_obtained): the papers to send, in ta_kept order, each {key, fulltext_status, text, abstract, title}
+    with fulltext_status `full` or `abstract_only` only, and the keys that have neither text nor abstract (excluded before
+    extraction as `not_obtained_text`). RuntimeError, naming the records, on anything inconsistent (see the module docstring)."""
+    import json
+    paths = _paths(root)
+    root = Path(root)
+    for name in ("kept", "status", "table", "raw"):
+        if not paths[name].exists():
+            raise RuntimeError(f"{paths[name]} is missing; the earlier steps must finish first. Nothing was written")
+    kept, status = _read(paths["kept"]), _read(paths["status"])
+    bad_route = kept[kept["route"] != "full_text"]
+    if len(bad_route):
+        raise RuntimeError("records kept but not routed full_text (the adjudication is unresolved): "
+                           + ", ".join(f"{k} ({r})" for k, r in zip(bad_route["key"], bad_route["route"])))
+    if status["key"].duplicated().any():
+        raise RuntimeError(f"data/fulltext/status.csv lists a record twice: {sorted(status[status['key'].duplicated()]['key'])[:5]}")
+    by_key = status.set_index("key").to_dict("index")
+    absent = [k for k in kept["key"] if k not in by_key]
+    if absent:
+        raise RuntimeError(f"{len(absent)} kept records have no row in data/fulltext/status.csv (full-text retrieval is not "
+                           f"finished), for example {absent[:10]}. Nothing was written")
+    failed = [k for k in kept["key"] if by_key[k]["fulltext_status"] == "retrieval_failed"]
+    if failed:
+        raise RuntimeError(f"PIPELINE FAULT: retrieval_failed for {len(failed)} records, {', '.join(failed)}. 06_fulltext.py "
+                           "exits 1 while any record holds it: run it again until none does. They are not sent and not "
+                           "given another status. Nothing was written")
+    unknown = [(k, by_key[k]["fulltext_status"]) for k in kept["key"] if by_key[k]["fulltext_status"] not in KNOWN_STATUSES]
+    if unknown:
+        raise RuntimeError("a fulltext_status outside " + "/".join(KNOWN_STATUSES) + ": " + ", ".join(f"{k} is {s!r}" for k, s in unknown))
+    titles = dict(zip(*(_read(paths["table"])[c] for c in ("key", "title"))))
+    abstracts = {}
+    with open(paths["raw"], encoding="utf-8") as handle:
+        for row in (json.loads(line) for line in handle if line.strip()):
+            abstracts[row["key"]] = row.get("abstract") or ""
+    papers, not_obtained, faults = [], [], []
+    for key in kept["key"]:
+        state, abstract = by_key[key]["fulltext_status"], abstracts.get(key, "")
+        if state == "not_obtained_text":
+            if abstract.strip():
+                faults.append(f"{key}: status not_obtained_text but an abstract is held (re-run 06_fulltext.py: it would be abstract_only)")
+            else:
+                not_obtained.append(key)
+            continue
+        text = ""
+        if state == "full":
+            path = by_key[key]["path"]
+            file = root / path if path else None
+            text = file.read_text(encoding="utf-8") if file is not None and file.is_file() else ""
+            if not text.strip():
+                faults.append(f"{key}: status full but its text ({path or 'no path'}) is missing or empty")
+        elif not abstract.strip():
+            faults.append(f"{key}: status abstract_only but no abstract is held")
+        papers.append({"key": key, "fulltext_status": state, "text": text, "abstract": abstract, "title": titles.get(key, "")})
+    if faults:
+        raise RuntimeError("; ".join(faults) + ". Nothing was written")
+    return papers, not_obtained
+
+
+def _returned_files(paths):
+    return sorted(p for folder in paths["returned"].values() if folder.exists() for p in folder.glob("*.csv"))
+
+
+def write_batches(root=ROOT):
+    """Write one prompt file per paper for each pass, the manifest (key, file, fulltext_status: what each reader was given,
+    no text) and not_obtained.csv; return the manifest. RuntimeError, nothing written, if a reader's rows already exist (writing
+    again would orphan them) or load_papers finds a fault."""
+    paths = _paths(root)
+    papers, not_obtained = load_papers(root)
+    returned = _returned_files(paths)
+    if returned:
+        raise RuntimeError(f"reader rows already exist ({len(returned)} files, for example {returned[0]}); writing the batches "
+                           "again would orphan them. Nothing was written")
+    files = {p["key"]: f"{_file_name(p['key'])}.txt" for p in papers}
+    if len(set(files.values())) != len(files):
+        raise RuntimeError("two record keys give one file name; nothing was written")
+    prompts = {p["key"]: prompt_for(p) for p in papers}
+    manifest = pd.DataFrame([(p["key"], files[p["key"]], p["fulltext_status"]) for p in papers], columns=MANIFEST_COLUMNS)
+    for folder in paths["batches"].values():
+        folder.mkdir(parents=True, exist_ok=True)
+        for old in folder.glob("*.txt"):
+            old.unlink()
+        for key, name in files.items():
+            (folder / name).write_text(prompts[key], encoding="utf-8", newline="\n")
+    paths["out"].mkdir(parents=True, exist_ok=True)
+    manifest.to_csv(paths["manifest"], index=False, encoding="utf-8", lineterminator="\n")
+    pd.DataFrame({"key": not_obtained, "reason": "not_obtained_text"}, columns=["key", "reason"]).to_csv(
+        paths["not_obtained"], index=False, encoding="utf-8", lineterminator="\n")
+    return manifest
+
+
+# ---- what comes back -------------------------------------------------------------------------------------------------
+
+def _norm(value):
+    return " ".join(str(value).split()).lower()
+
+
+def collect_extraction(folder, expected, fulltext_status=None) -> pd.DataFrame:
+    """The rows of every CSV in a pass folder as one frame (columns EXTRACT_COLUMNS, text, paper rows first within a paper,
+    papers in `expected` order). ValueError, naming file, paper or line, unless: the folder holds a CSV; each CSV has exactly the
+    columns of the form and whole rows; every row is `paper` or `association` for an expected paper; every expected paper has
+    exactly one paper row; association rows name a pesticide and an outcome group and do not repeat one (case and spacing
+    aside); every paper row's fulltext_status is `full` or `abstract_only` and, where `fulltext_status` (paper -> what the
+    reader was given) is passed, that one. All the problems found are reported together."""
+    folder = Path(folder)
+    files = sorted(folder.glob("*.csv")) if folder.is_dir() else []
+    if not files:
+        raise ValueError(f"no CSV in {folder}")
+    expected = list(expected)
+    if not expected:
+        raise ValueError("no papers are expected")
+    problems, rows = [], []
+    for path in files:
+        with open(path, encoding="utf-8-sig", newline="") as handle:
+            reader = csv.reader(handle)
+            header = [h.strip() for h in next(reader, [])]
+            if sorted(header) != sorted(EXTRACT_COLUMNS):
+                lacking, extra = [c for c in EXTRACT_COLUMNS if c not in header], [c for c in header if c not in EXTRACT_COLUMNS]
+                raise ValueError(f"{path.name}: the header is not the extraction form: missing columns {lacking}, "
+                                 f"extra columns {extra}")
+            for cells in reader:
+                if not cells:
+                    continue
+                if len(cells) != len(header):
+                    problems.append(f"{path.name} line {reader.line_num} is cut off or has extra cells "
+                                    f"({len(cells)} cells, the header has {len(header)}; first cell {cells[0]!r})")
+                    continue
+                rows.append({**dict(zip(header, (c.strip() for c in cells))), "_file": path.name})
+    papers, seen = {}, set()
+    for row in rows:
+        paper, kind = row["paper"], row["row_type"]
+        if kind not in ("paper", "association"):
+            problems.append(f"{row['_file']}: row_type must be paper or association, not {kind!r} (paper {paper!r})")
+            continue
+        if not paper or paper not in expected:
+            problems.append(f"{row['_file']}: unexpected paper {paper!r}, not one of the {len(expected)} sent")
+            continue
+        if kind == "paper":
+            papers[paper] = papers.get(paper, 0) + 1
+            state = row["fulltext_status"].lower()
+            row["fulltext_status"] = state
+            if state not in SENT_STATUSES:
+                problems.append(f"{paper}: fulltext_status must be full or abstract_only (what the reader was given), not {state!r}")
+            elif fulltext_status is not None and fulltext_status.get(paper) != state:
+                problems.append(f"{paper}: fulltext_status is {state!r} but the reader was given {fulltext_status.get(paper)!r}")
+        else:
+            for name in ("pesticide_as_named", "outcome_group"):
+                if not row[name]:
+                    problems.append(f"{paper}: an association row has an empty {name}")
+            key = (paper, _norm(row["pesticide_as_named"]), _norm(row["outcome_group"]))
+            if key in seen:
+                problems.append(f"{paper}: two association rows for {key[1]} x {key[2]}")
+            seen.add(key)
+    for paper, count in papers.items():
+        if count > 1:
+            problems.append(f"{paper}: more than one paper row ({count})")
+    absent = [p for p in expected if p not in papers]
+    if absent:
+        problems.append(f"{len(absent)} papers missing a paper row, for example {absent[:5]}")
+    if problems:
+        raise ValueError("; ".join(problems))
+    order = {p: i for i, p in enumerate(expected)}
+    frame = pd.DataFrame(rows)
+    frame["_order"] = frame["paper"].map(order)
+    frame["_assoc"] = (frame["row_type"] == "association").astype(int)
+    frame = frame.sort_values(["_order", "_assoc"], kind="stable")
+    return frame[EXTRACT_COLUMNS].reset_index(drop=True)
+
+
+# ---- reconciling the two passes --------------------------------------------------------------------------------------
+
+def _number(text):
+    try:
+        value = float(text.replace(",", ""))
+    except ValueError:
+        return text
+    return repr(value) if math.isfinite(value) else text
+
+
+def _canonical(field, value):
+    text = " ".join(str(value).split())
+    if field in NUMERIC:
+        return _number(text)
+    if field == "state":
+        return "; ".join(sorted(p for p in (s.strip().lower() for s in re.split(r"[;,]", text)) if p))
+    return text
+
+
+def _prepared(frame, fields):
+    """The frame the comparison runs on: keys without case or spacing, the compared fields in canonical form."""
+    out = frame[["row_type"] + KEYS].copy()
+    for name in ("pesticide_as_named", "outcome_group"):
+        out[name] = out[name].map(_norm)
+    out["paper"] = frame["paper"]
+    for name in fields:
+        out[name] = frame[name].map(lambda v, n=name: _canonical(n, v))
+    return out
+
+
+def _tuple(row):
+    return (row["paper"], _norm(row["pesticide_as_named"]), _norm(row["outcome_group"]))
+
+
+def reconcile_passes(pass1, pass2):
+    """(agreed, disagreements) for two collected frames: `agreed` the primary reader's rows that both agree on (EXTRACT_COLUMNS,
+    in the order the reader wrote them), `disagreements` the long frame of DISAGREEMENT_COLUMNS."""
+    assert not set(EXTRACT_COLUMNS) - set(NOT_COMPARED) - set(PAPER_FIELDS) - set(ASSOCIATION_FIELDS), "a column is untreated"
+    originals = {n: {(r["row_type"],) + _tuple(r): r for r in f.to_dict("records")} for n, f in ((1, pass1), (2, pass2))}
+    agreed_keys, lines = set(), []
+    for kind, fields in (("paper", PAPER_FIELDS), ("association", ASSOCIATION_FIELDS)):
+        one, two = (_prepared(f[f["row_type"] == kind], fields) for f in (pass1, pass2))
+        agreed, disputed = reconcile(one, two, KEYS, fields)
+        agreed_keys |= {(kind, *tuple(r)) for r in agreed[KEYS].itertuples(index=False, name=None)}
+        for rec in disputed.to_dict("records"):
+            tup = (rec["paper"], rec["pesticide_as_named"], rec["outcome_group"])
+            first, second = originals[1].get((kind,) + tup), originals[2].get((kind,) + tup)
+            source = first or second
+            base = {"key": " | ".join(p for p in (source["paper"], source["pesticide_as_named"], source["outcome_group"]) if p),
+                    "paper": source["paper"], "pesticide_as_named": source["pesticide_as_named"],
+                    "outcome_group": source["outcome_group"], "row_type": kind}
+            if first is None or second is None:
+                lines.append({**base, "field": "row", "pass1": "present" if first else "absent", "pass2": "present" if second else "absent"})
+                continue
+            for name in fields:
+                if _norm(rec[name]) != _norm(rec[name + "_2"]):
+                    lines.append({**base, "field": name, "pass1": first[name], "pass2": second[name]})
+    keep = [i for i, r in enumerate(pass1.to_dict("records")) if (r["row_type"],) + _tuple(r) in agreed_keys]
+    return pass1.iloc[keep].reset_index(drop=True), pd.DataFrame(lines, columns=DISAGREEMENT_COLUMNS)
+
+
+def collect_passes(root=ROOT):
+    """Read both passes strictly against the manifest, reconcile, and write data/extraction/pass1.csv, pass2.csv, agreed.csv and
+    disagreements.csv. Nothing is written unless both passes are complete and well formed (ValueError naming the pass).
+    Returns the counts."""
+    paths = _paths(root)
+    if not paths["manifest"].exists():
+        raise ValueError(f"the batch manifest {paths['manifest']} does not exist; write the batches first")
+    manifest = _read(paths["manifest"])
+    sent = dict(zip(manifest["key"], manifest["fulltext_status"]))
+    frames = {}
+    for number in PASSES:
+        try:
+            frames[number] = collect_extraction(paths["returned"][number], list(manifest["key"]), fulltext_status=sent)
+        except ValueError as err:
+            raise ValueError(f"pass {number}: {err}") from err
+    agreed, disagreements = reconcile_passes(frames[1], frames[2])
+    paths["out"].mkdir(parents=True, exist_ok=True)
+    for name, frame in (("pass1.csv", frames[1]), ("pass2.csv", frames[2]), ("agreed.csv", agreed),
+                        ("disagreements.csv", disagreements)):
+        frame.to_csv(paths["out"] / name, index=False, encoding="utf-8", lineterminator="\n")
+    disputed_rows = len(disagreements.drop_duplicates(["key", "row_type"]))
+    return {"papers": len(manifest), "rows": {n: len(f) for n, f in frames.items()}, "agreed": len(agreed),
+            "disputed_rows": disputed_rows, "disagreement_lines": len(disagreements),
+            "by_field": disagreements["field"].value_counts().to_dict()}
+
+
+def main(argv):
+    assert_pem_is_local()
+    if argv not in ([], ["collect"]):
+        sys.exit(USAGE)
+    try:
+        if argv:
+            summary = collect_passes(ROOT)
+            print(f"{summary['papers']} papers; rows pass1 {summary['rows'][1]}, pass2 {summary['rows'][2]}; agreed {summary['agreed']}; "
+                  f"{summary['disputed_rows']} rows disputed ({summary['disagreement_lines']} lines) {summary['by_field']}")
+        else:
+            manifest = write_batches(ROOT)
+            not_obtained = pd.read_csv(_paths(ROOT)["not_obtained"], dtype=str, keep_default_na=False)
+            counts = manifest["fulltext_status"].value_counts().to_dict()
+            print(f"{len(manifest)} papers sent to each pass ({counts}); {len(not_obtained)} not obtained (neither text nor "
+                  "abstract), excluded before extraction: data/extraction/not_obtained.csv")
+    except (ValueError, RuntimeError) as err:
+        sys.exit(f"stopped, nothing was written: {err}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
