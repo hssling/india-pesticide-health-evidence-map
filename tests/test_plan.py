@@ -141,8 +141,9 @@ def test_deviations_log_starts_with_its_header_and_the_convention():
     assert DEVIATIONS.startswith("# Deviations")
     assert "| id | date | change | results seen (yes/no) | reason |" in DEVIATIONS
     assert "convention" in DEVIATIONS.lower()
+    # empty at registration; since then one row per change, with running ids and no gaps (DEV-1, DEV-2, ...)
     rows = [line for line in DEVIATIONS.splitlines() if line.startswith("| DEV-")]
-    assert rows == []
+    assert [line.split("|")[1].strip() for line in rows] == [f"DEV-{n}" for n in range(1, len(rows) + 1)]
 
 
 def test_zenodo_metadata_follows_study_31s_pattern():
