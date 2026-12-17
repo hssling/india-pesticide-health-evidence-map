@@ -3,7 +3,8 @@
 Run: python src/02_search.py (live; Europe PMC and PubMed). Writes
   data/search/records.csv       the de-duplicated pool, no abstracts (committed)
   data_raw/search/records.jsonl the same records plus abstract (git-ignored: abstracts are third-party text)
-  outputs/search_log.csv        one row per search: source, query_key, search_date, hit_count, retrieved (committed)
+  outputs/search_log.csv        one row per search: source, query_key, search_date, hit_count, retrieved,
+                                count_provenance (committed)
 
 Importable (the file name starts with a digit, so use importlib: `importlib.import_module("02_search")` with src/ on the
 path, or `importlib.util.spec_from_file_location`). `records_table` is a pure function of its argument and keeps no module
@@ -33,19 +34,33 @@ ROOT = Path(__file__).resolve().parents[1]
 SEARCHES = (("main_pubmed", "pubmed"), ("main_europepmc", "europepmc"),
             ("biomarker_pubmed", "pubmed"), ("biomarker_europepmc", "europepmc"))
 TABLE_COLUMNS = ["key", "pmid", "doi", "title", "year", "journal", "language", "pmcid", "pub_types", "sources"]
-LOG_COLUMNS = ["source", "query_key", "search_date", "hit_count", "retrieved"]
-# The count of each registered string when it was taken live on 17 December 2026, as recorded in the deposit. The plan
-# (docs/ANALYSIS_PLAN.md, "How far these counts were checked") gives 1,810 (PubMed main), 1,796 and 1,142 (Europe PMC main
-# and biomarker); it gives no PubMed biomarker count: 1,224 is the live count recorded in the Phase 1 final review. They
-# are the guard against a silently narrow search: in Phase 1 the Europe PMC main string once returned 74 records instead
-# of 1,796, and the fetcher's own check compares the service only with itself.
-REGISTERED_COUNTS = {"main_pubmed": 1810, "biomarker_pubmed": 1224, "main_europepmc": 1796, "biomarker_europepmc": 1142}
+LOG_COLUMNS = ["source", "query_key", "search_date", "hit_count", "retrieved", "count_provenance"]
+# The three counts recorded in the Zenodo deposit (doi 10.5281/zenodo.25323584): docs/ANALYSIS_PLAN.md line 558 gives
+# 1,810 (PubMed main) and line 579 gives 1,796 and 1,142 (Europe PMC main and biomarker), each counted live on 17 December
+# 2026. These are the registered counts. They guard against a silently narrow search: in Phase 1 the Europe PMC main string
+# once returned 74 records instead of 1,796, and the fetcher's own check compares the service only with itself.
+REGISTERED_COUNTS = {"main_pubmed": 1810, "main_europepmc": 1796, "biomarker_europepmc": 1142}
+# The deposit holds NO PubMed biomarker count. 1,230 is a Phase 2 baseline, counted live on 17 December 2026 (count only; 1,224
+# had been seen during the Phase 1 build): it is not part of the deposit and was never registered. It is recorded as DEV-3
+# in docs/DEVIATIONS.md, and the search log marks it count_provenance = "phase2_baseline".
+PHASE2_BASELINE_COUNTS = {"biomarker_pubmed": 1230}
 COUNT_TOLERANCE = 0.05  # counts "drift by a handful of records between runs" (the plan), so a band, not equality
 LOG = logging.getLogger("pem.search_runner")
 
 
+def expected_count(query_key):
+    """The count a search is expected to return: its deposited (registered) count, or for the PubMed biomarker search
+    only, the Phase 2 baseline."""
+    return {**PHASE2_BASELINE_COUNTS, **REGISTERED_COUNTS}[query_key]
+
+
+def count_provenance(query_key):
+    """`registered` for a count in the deposit, `phase2_baseline` for one counted at the start of Phase 2 (DEV-3)."""
+    return "registered" if query_key in REGISTERED_COUNTS else "phase2_baseline"
+
+
 def within_band(count, expected, tolerance=None):
-    """Whether `count` is within the tolerance (default `COUNT_TOLERANCE`, 5%) either side of the registered `expected`."""
+    """Whether `count` is within the tolerance (default `COUNT_TOLERANCE`, 5%) either side of the `expected` count."""
     return abs(count - expected) <= expected * (COUNT_TOLERANCE if tolerance is None else tolerance)
 
 
@@ -93,12 +108,13 @@ class _Counted:
 
 
 def _band_failure(query_key, count, allow_count_drift):
-    """A count outside its registered band: raise, or (the explicit opt-out) log a loud warning and go on."""
-    expected = REGISTERED_COUNTS[query_key]
-    message = (f"{query_key}: the service reports {count} records, outside the registered {expected} "
+    """A count outside its band: raise, or (the explicit opt-out) log a loud warning and go on."""
+    expected = expected_count(query_key)
+    kind = "registered" if count_provenance(query_key) == "registered" else "Phase 2 baseline (not registered)"
+    message = (f"{query_key}: the service reports {count} records, outside the {kind} {expected} "
                f"(+/-{COUNT_TOLERANCE:.0%}, {expected * (1 - COUNT_TOLERANCE):.0f} to {expected * (1 + COUNT_TOLERANCE):.0f})")
     if not allow_count_drift:
-        raise RuntimeError(message + "; the search string is not the registered one or the service is faulty. Nothing was written")
+        raise RuntimeError(message + "; the search string is not the registered string or the service is faulty. Nothing was written")
     LOG.warning("COUNT OUT OF BAND, CONTINUING (allow_count_drift): %s", message)
 
 
@@ -117,7 +133,7 @@ def _checked_preflight(preflight, query, post, allow_count_drift=False):
     if count <= 0:
         raise RuntimeError(f"Europe PMC preflight returned registered_hit_count {count}, which is not a positive count; "
                            "no search was run")
-    if not within_band(count, REGISTERED_COUNTS["main_europepmc"]):
+    if not within_band(count, expected_count("main_europepmc")):
         _band_failure("main_europepmc", count, allow_count_drift)
     return count
 
@@ -130,7 +146,8 @@ def run(preflight, get, post, today, root=ROOT, allow_count_drift=False):
     overridden only by tests.
 
     Counts are guarded: the preflight's `registered_hit_count` and each search's `hit_count` (what the service said, not
-    what came back) must lie within `COUNT_TOLERANCE` of `REGISTERED_COUNTS`, else RuntimeError naming the query, the
+    what came back) must lie within `COUNT_TOLERANCE` of its expected count (`REGISTERED_COUNTS`, the deposit's three, or for the PubMed
+    biomarker search `PHASE2_BASELINE_COUNTS`, which is not registered; the log's `count_provenance` says which), else RuntimeError naming the query, the
     expected count and the count returned. `allow_count_drift=True` is the one explicit opt-out: it turns that raise into a
     loud logged warning. USING IT REQUIRES A DATED ENTRY IN `docs/DEVIATIONS.md` BEFORE THE RUN (the change to the
     registered search or the reason the counts moved, and that no results had been seen). It does not excuse a missing,
@@ -147,12 +164,13 @@ def run(preflight, get, post, today, root=ROOT, allow_count_drift=False):
         records = fetch(queries[query_key], transport.get, post=transport.post)
         if transport.hit_count is None:
             raise RuntimeError(f"{query_key}: the service reported no hit count")
-        if not within_band(transport.hit_count, REGISTERED_COUNTS[query_key]):
+        if not within_band(transport.hit_count, expected_count(query_key)):
             _band_failure(query_key, transport.hit_count, allow_count_drift)
         for record in records:
             record.sources.add(source)
         log.append({"source": source, "query_key": query_key, "search_date": today,
-                    "hit_count": transport.hit_count, "retrieved": len(records)})
+                    "hit_count": transport.hit_count, "retrieved": len(records),
+                    "count_provenance": count_provenance(query_key)})
         found += records
     pool = dedupe(found)
     table_path, raw_path, log_path = (root / "data" / "search" / "records.csv", root / "data_raw" / "search" / "records.jsonl",

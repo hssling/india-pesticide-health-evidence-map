@@ -17,7 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 runner = importlib.import_module("02_search")  # src/ is on the path (pytest.ini); import_module accepts a digit-led name
 records_table, run = runner.records_table, runner.run
 QUERIES = build_queries(ROOT / "data" / "search" / "evidence_map.yaml")
-REAL_COUNTS = {"main_pubmed": 1810, "biomarker_pubmed": 1224, "main_europepmc": 1796, "biomarker_europepmc": 1142}
+# The three counts of the Zenodo deposit (docs/ANALYSIS_PLAN.md lines 558 and 579) and, apart, the Phase 2 baseline (DEV-3)
+DEPOSITED = {"main_pubmed": 1810, "main_europepmc": 1796, "biomarker_europepmc": 1142}
+BASELINE = {"biomarker_pubmed": 1230}
 OK = lambda query, post=None: {"smoke_hit_count": 1, "registered_hit_count": 2}  # noqa: E731  (2 = the fakes' main_europepmc count)
 
 
@@ -74,6 +76,12 @@ class Services:
         return self._answer(url, body)
 
 
+def set_counts(monkeypatch, counts):
+    """Expect `counts`: the three deposited keys go to REGISTERED_COUNTS, biomarker_pubmed to PHASE2_BASELINE_COUNTS."""
+    monkeypatch.setattr(runner, "REGISTERED_COUNTS", {k: v for k, v in counts.items() if k != "biomarker_pubmed"})
+    monkeypatch.setattr(runner, "PHASE2_BASELINE_COUNTS", {k: v for k, v in counts.items() if k == "biomarker_pubmed"})
+
+
 @pytest.fixture
 def root(tmp_path):
     (tmp_path / "data" / "search").mkdir(parents=True)
@@ -84,7 +92,7 @@ def root(tmp_path):
 @pytest.fixture
 def fake_counts(monkeypatch):
     """The fakes return 2, 2, 2 and 1 records, not the registered 1,810 and so on: expect those counts instead."""
-    monkeypatch.setattr(runner, "REGISTERED_COUNTS", dict(FAKE_COUNTS))
+    set_counts(monkeypatch, FAKE_COUNTS)
 
 
 def go(root, today="2026-12-18", preflight=OK, **kw):
@@ -149,8 +157,24 @@ def test_preflight_is_given_the_registered_europe_pmc_main_string_and_the_post_t
 
 # ---- the registered counts ------------------------------------------------------------------------------------------
 
-def test_the_registered_counts_and_tolerance_are_the_ones_recorded_on_17_december_2026():
-    assert runner.REGISTERED_COUNTS == REAL_COUNTS and runner.COUNT_TOLERANCE == 0.05
+def test_the_registered_counts_are_the_three_of_the_deposit_and_the_tolerance_is_five_per_cent():
+    assert runner.REGISTERED_COUNTS == DEPOSITED and runner.COUNT_TOLERANCE == 0.05
+    assert "biomarker_pubmed" not in runner.REGISTERED_COUNTS  # the deposit holds no PubMed biomarker count
+
+
+def test_the_pubmed_biomarker_expectation_is_a_phase_2_baseline_and_is_not_called_registered():
+    # counted live on 17 December 2026 (1,230; 1,224 had been seen in Phase 1), recorded as DEV-3, not in the deposit
+    assert runner.PHASE2_BASELINE_COUNTS == BASELINE
+    assert runner.count_provenance("biomarker_pubmed") == "phase2_baseline" != "registered"
+    assert [runner.count_provenance(k) for k in DEPOSITED] == ["registered"] * 3
+    assert runner.expected_count("biomarker_pubmed") == 1230
+    assert {k: runner.expected_count(k) for k in DEPOSITED} == DEPOSITED
+
+
+def test_the_baseline_constant_is_commented_as_outside_the_deposit_and_logged_as_dev_3():
+    source = (ROOT / "src" / "02_search.py").read_text(encoding="utf-8")
+    comment = source[:source.index("PHASE2_BASELINE_COUNTS = ")][-800:]
+    assert "not part of the deposit" in comment and "DEV-3" in comment
 
 
 @pytest.mark.parametrize("count, inside", [(1810, True), (1810 - 90, True), (1810 + 90, True), (1810 - 91, False),
@@ -165,7 +189,7 @@ def test_the_band_is_five_per_cent_either_side_of_the_registered_count(count, in
     ("main_europepmc", 2, 3),           # a third lower than registered
     ("biomarker_europepmc", 1, 74)])
 def test_a_search_whose_hit_count_is_outside_its_band_stops_the_run_and_writes_nothing(root, monkeypatch, key, hits, expected):
-    monkeypatch.setattr(runner, "REGISTERED_COUNTS", {**FAKE_COUNTS, key: expected})
+    set_counts(monkeypatch, {**FAKE_COUNTS, key: expected})
     with pytest.raises(RuntimeError) as error:
         go(root)
     assert key in str(error.value) and str(expected) in str(error.value) and str(hits) in str(error.value)
@@ -175,14 +199,14 @@ def test_a_search_whose_hit_count_is_outside_its_band_stops_the_run_and_writes_n
 
 def test_a_hit_count_inside_the_band_is_accepted_without_being_equal(root, monkeypatch):
     monkeypatch.setattr(runner, "COUNT_TOLERANCE", 0.5)
-    monkeypatch.setattr(runner, "REGISTERED_COUNTS", {**FAKE_COUNTS, "main_pubmed": 3})  # service says 2: 1 off, band 1.5
+    set_counts(monkeypatch, {**FAKE_COUNTS, "main_pubmed": 3})  # service says 2: 1 off, band 1.5
     go(root)
     log = pd.read_csv(root / "outputs" / "search_log.csv")
     assert list(log["hit_count"]) == [2, 2, 2, 1]
 
 
 def test_the_opt_out_logs_a_loud_warning_and_the_run_completes(root, monkeypatch, caplog):
-    monkeypatch.setattr(runner, "REGISTERED_COUNTS", {**FAKE_COUNTS, "main_pubmed": 100, "biomarker_europepmc": 74})
+    set_counts(monkeypatch, {**FAKE_COUNTS, "main_pubmed": 100, "biomarker_europepmc": 74})
     with caplog.at_level(logging.WARNING):
         go(root, preflight=lambda q, post=None: {"registered_hit_count": 74}, allow_count_drift=True)
     warned = [r for r in caplog.records if r.levelno >= logging.WARNING]
@@ -244,7 +268,9 @@ def test_abstracts_are_not_written_to_the_committed_table():
 def test_search_log_records_hit_count_and_retrieved_per_query(root, fake_counts):
     go(root)
     log = pd.read_csv(root / "outputs" / "search_log.csv", dtype={"search_date": str})
-    assert list(log.columns) == ["source", "query_key", "search_date", "hit_count", "retrieved"] and len(log) == 4
+    assert list(log.columns) == ["source", "query_key", "search_date", "hit_count", "retrieved", "count_provenance"]
+    assert len(log) == 4
+    assert list(log["count_provenance"]) == ["registered", "registered", "phase2_baseline", "registered"]
     assert list(log["query_key"]) == ["main_pubmed", "main_europepmc", "biomarker_pubmed", "biomarker_europepmc"]
     assert list(log["source"]) == ["pubmed", "europepmc", "pubmed", "europepmc"]
     assert list(log["hit_count"]) == [2, 2, 2, 1] and list(log["retrieved"]) == [2, 2, 2, 1]
@@ -264,8 +290,7 @@ def test_hit_count_is_what_the_service_said_and_retrieved_is_what_came_back(root
 
     monkeypatch.setattr(runner, "search_pubmed", truncated("pubmed", 5))
     monkeypatch.setattr(runner, "search_europepmc", truncated("europepmc", 7))
-    monkeypatch.setattr(runner, "REGISTERED_COUNTS", {"main_pubmed": 5, "biomarker_pubmed": 5, "main_europepmc": 7,
-                                                      "biomarker_europepmc": 7})
+    set_counts(monkeypatch, {"main_pubmed": 5, "biomarker_pubmed": 5, "main_europepmc": 7, "biomarker_europepmc": 7})
     run(preflight=lambda q, p=None: {"registered_hit_count": 7}, get=post, post=post, today="2026-12-18", root=root)
     log = pd.read_csv(root / "outputs" / "search_log.csv")
     assert list(log["hit_count"]) == [5, 7, 5, 7] and list(log["retrieved"]) == [2, 2, 2, 2]
@@ -276,7 +301,7 @@ def test_a_short_query_goes_by_get_and_its_count_is_read_from_that_path(root, mo
     short = {"main_pubmed": "alpha", "main_europepmc": "bravo", "biomarker_pubmed": "charlie", "biomarker_europepmc": "delta"}
     (root / "data" / "search" / "evidence_map.yaml").write_text(
         "".join(f"{k}: {v}\n" for k, v in short.items()) + "handsearch_targets: []\n", encoding="utf-8")
-    monkeypatch.setattr(runner, "REGISTERED_COUNTS", dict(FAKE_COUNTS))
+    set_counts(monkeypatch, FAKE_COUNTS)
     services = Services(queries=short)
     run(preflight=OK, get=services.get, post=None, today="2026-12-18", root=root)  # post=None: any POST would fail
     log = pd.read_csv(root / "outputs" / "search_log.csv")
@@ -330,7 +355,7 @@ def test_the_committed_table_must_be_read_as_text_to_keep_identifiers(root, monk
     # a default read_csv turns PMID "007" into 7 and every empty field into NaN, which would silently break the retraction
     # check and full-text retrieval; the files are written so that dtype=str, keep_default_na=False reads them back exactly
     monkeypatch.setitem(PUBMED, "main_pubmed", ["007", "2"])
-    monkeypatch.setattr(runner, "REGISTERED_COUNTS", dict(FAKE_COUNTS))
+    set_counts(monkeypatch, FAKE_COUNTS)
     go(root)
     path = root / "data" / "search" / "records.csv"
     table = pd.read_csv(path, dtype=str, keep_default_na=False)
@@ -356,3 +381,10 @@ def test_nothing_is_written_if_a_search_fails_part_way(root, fake_counts):
     assert not (root / "data" / "search" / "records.csv").exists()
     assert not (root / "outputs" / "search_log.csv").exists()
     assert not (root / "data_raw" / "search" / "records.jsonl").exists()
+
+
+def test_a_band_failure_on_the_biomarker_pubmed_search_calls_its_expectation_a_baseline_not_registered(root, monkeypatch):
+    set_counts(monkeypatch, {**FAKE_COUNTS, "biomarker_pubmed": 74})
+    with pytest.raises(RuntimeError) as error:
+        go(root)
+    assert "Phase 2 baseline (not registered)" in str(error.value) and "74" in str(error.value)
