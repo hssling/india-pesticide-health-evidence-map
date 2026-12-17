@@ -1,0 +1,132 @@
+import re
+from pathlib import Path
+
+import pytest
+
+import pem.fetch
+from pem.queries import build_queries
+
+YAML = Path(__file__).resolve().parents[1] / "data" / "search" / "evidence_map.yaml"
+KEYS = ["main_pubmed", "main_europepmc", "biomarker_pubmed", "biomarker_europepmc"]
+PESTICIDE = ["pesticide", "insecticide", "herbicide", "fungicide", "organochlorine", "organophosphate", "carbamate",
+             "pyrethroid"]
+STATES = ["andhra pradesh", "bihar", "kerala", "punjab", "tamil nadu", "uttar pradesh", "west bengal", "maharashtra",
+          "delhi", "jammu", "ladakh", "puducherry", "andaman"]
+MAIN_OUTCOMES = ["cancer", "neoplasm", "leukaemia", "lymphoma", "parkinson", "dementia", "alzheimer", "motor neuron",
+                 "neuropathy", "neurodevelopment", "autism", "adhd", "cognitive", "nerve conduction"]
+BIOMARKERS = ["micronucleus", "comet", "chromosomal aberration", "sister chromatid", "cholinesterase"]
+JOURNALS = ["Indian Journal of Occupational and Environmental Medicine", "Indian Journal of Medical Research",
+            "Indian Journal of Community Medicine", "Asian Pacific Journal of Cancer Prevention", "Neurology India"]
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    def refuse(*a, **k):
+        raise AssertionError("no query may be sent in Phase 1")
+    monkeypatch.setattr(pem.fetch, "http_get", refuse)
+
+
+@pytest.fixture(scope="module")
+def built():
+    return build_queries(YAML)
+
+
+@pytest.fixture(scope="module")
+def queries(built):
+    return {k: built[k] for k in KEYS}
+
+
+def test_four_queries_and_the_hand_search_list(built):
+    assert sorted(built) == sorted(KEYS + ["handsearch_targets"])
+
+
+def test_every_query_has_the_pesticide_block_and_the_india_block(queries):
+    for key, query in queries.items():
+        low = query.lower()
+        for term in PESTICIDE + STATES + ["india", "indian"]:
+            assert term in low, (key, term)
+    assert '"Pesticides"[Mesh]' in queries["main_pubmed"] and '"Pesticides"[Mesh]' in queries["biomarker_pubmed"]
+    assert 'MESH:"Pesticides"' in queries["main_europepmc"] and 'MESH:"Pesticides"' in queries["biomarker_europepmc"]
+
+
+def test_main_queries_name_the_outcomes_and_not_the_biomarkers(queries):
+    for key in ("main_pubmed", "main_europepmc"):
+        low = queries[key].lower()
+        for term in MAIN_OUTCOMES:
+            assert term in low, (key, term)
+        for term in BIOMARKERS[:4]:
+            assert term not in low, (key, term)  # the layers stay separable
+
+
+def test_biomarker_queries_name_the_markers_and_not_the_disease_outcomes(queries):
+    for key in ("biomarker_pubmed", "biomarker_europepmc"):
+        low = queries[key].lower()
+        for term in BIOMARKERS:
+            assert term in low, (key, term)
+        for term in ("parkinson", "dementia", "leukaemia", "autism"):
+            assert term not in low, (key, term)
+
+
+def test_poisoning_and_suicide_are_never_search_terms(queries):
+    for key, query in queries.items():
+        assert not re.search(r"suicid|poison", query, re.I), key
+
+
+def test_no_language_filter(queries):
+    for key, query in queries.items():
+        assert not re.search(r"\[la\]|\[lang\]|LANG:|language|english", query, re.I), key
+
+
+def test_pubmed_uses_tiab_and_europepmc_uses_title_abs(queries):
+    for key in ("main_pubmed", "biomarker_pubmed"):
+        assert "[tiab]" in queries[key] and "TITLE_ABS:" not in queries[key], key
+    for key in ("main_europepmc", "biomarker_europepmc"):
+        assert "TITLE_ABS:" in queries[key] and "[tiab]" not in queries[key], key
+        assert "AFF:India" in queries[key]
+
+
+def test_no_unfilled_placeholder_and_balanced_brackets(queries):
+    for key, query in queries.items():
+        assert "{" not in query and "}" not in query, key
+        assert query.count("(") == query.count(")"), key
+
+
+def test_no_wildcard_inside_a_quoted_phrase(queries):
+    # PubMed ignores a wildcard in a phrase, so a phrase with one would silently search the wrong thing
+    for key, query in queries.items():
+        assert query.count('"') % 2 == 0, key
+        assert not [p for p in re.findall(r'"([^"]*)"', query) if "*" in p], key
+
+
+def test_a_wildcard_phrase_in_the_term_list_is_refused(tmp_path):
+    spec = tmp_path / "spec.yaml"
+    spec.write_text("pesticides: ['motor neuron*']\nmain_pubmed: '{pesticides:tiab}'\nmain_europepmc: '{pesticides:epmc}'\n"
+                    "biomarker_pubmed: '{pesticides:tiab}'\nbiomarker_europepmc: '{pesticides:epmc}'\n"
+                    "handsearch_targets: []\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="wildcard"):
+        build_queries(spec)
+
+
+def _issn_valid(issn):
+    digits = issn.replace("-", "")
+    total = sum((8 - i) * (10 if c == "X" else int(c)) for i, c in enumerate(digits))
+    return bool(re.fullmatch(r"\d{4}-\d{3}[\dX]", issn)) and total % 11 == 0
+
+
+def test_hand_search_targets_are_the_five_journals_with_checked_issns(built):
+    targets = built["handsearch_targets"]
+    assert [t["journal"] for t in targets] == JOURNALS
+    for t in targets:
+        assert _issn_valid(t["issn_print"]), t
+        assert t["issn_online"] == "" or _issn_valid(t["issn_online"]), t
+        assert t["issn_source"].strip(), t   # where each ISSN was read is recorded, never left implicit
+    assert len({t["issn_print"] for t in targets}) == 5
+
+
+def test_hand_search_issns_are_the_ones_read_from_the_sources(built):
+    got = {t["journal"]: (t["issn_print"], t["issn_online"]) for t in built["handsearch_targets"]}
+    assert got["Indian Journal of Medical Research"] == ("0971-5916", "2839-7185")
+    assert got["Asian Pacific Journal of Cancer Prevention"] == ("1513-7368", "2476-762X")
+    assert got["Indian Journal of Occupational and Environmental Medicine"] == ("0973-2284", "1998-3670")
+    assert got["Indian Journal of Community Medicine"] == ("0970-0218", "1998-3581")
+    assert got["Neurology India"] == ("0028-3886", "1998-4022")

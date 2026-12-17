@@ -1,0 +1,50 @@
+# Indian studies of pesticide exposure and cancer or neurological disease (study 27). Run only after the analysis plan
+# is deposited. A record must name a pesticide, an India term and, for the main search, a disease or function outcome;
+# for the biomarker search, a genotoxicity or cholinesterase marker. There is no language filter (author, 17 Dec 2026),
+# and no term for acute poisoning or self-harm: those records are excluded at screening, not by the search.
+# A term with a space is searched as a phrase, and a phrase never carries a wildcard (PubMed ignores it).
+pesticides: [pesticide*, insecticide*, herbicide*, fungicide*, rodenticide*, agrochemical*, "agricultural chemical", "agricultural chemicals",
+             organochlorine*, organophosphate*, "organophosphorus", carbamate*, dithiocarbamate*, pyrethroid*,
+             neonicotinoid*, DDT, DDE, endosulfan, HCH, "hexachlorocyclohexane", lindane, aldrin, dieldrin, malathion,
+             monocrotophos, chlorpyrifos, glyphosate, paraquat, mancozeb, atrazine]
+india_terms: [India, Indian, "Andhra Pradesh", "Arunachal Pradesh", Assam, Bihar, Chhattisgarh, Goa, Gujarat, Haryana,
+              "Himachal Pradesh", Jharkhand, Karnataka, Kerala, "Madhya Pradesh", Maharashtra, Manipur, Meghalaya,
+              Mizoram, Nagaland, Odisha, Orissa, Punjab, Rajasthan, Sikkim, "Tamil Nadu", Telangana, Tripura,
+              "Uttar Pradesh", Uttarakhand, "West Bengal", Delhi, Chandigarh, Puducherry, Pondicherry, Jammu, Kashmir,
+              Ladakh, Lakshadweep, Andaman, Nicobar, Dadra, Daman]
+cancers: ["cancer*", "neoplasm*", "carcinoma*", "tumor*", "tumour*", leukaemia, leukemia, "lymphoma*", "myeloma*",
+          malignancy, malignancies, oncogenic]
+neurological: ["Parkinson*", dementia, "Alzheimer*", "motor neuron", "motor neurone",
+               "amyotrophic lateral sclerosis", neuropathy, polyneuropathy, "peripheral nerve", "neurodevelopment*",
+               autism, autistic, ADHD, "attention deficit", "intellectual disability", cognitive,
+               cognition, neurobehavioral, neurobehavioural, neurotoxicity, neurological, "nerve conduction", IQ]
+biomarkers: [micronucleus, micronuclei, comet, "comet assay", "chromosomal aberration", "chromosomal aberrations",
+             "sister chromatid exchange", "sister-chromatid exchange", cholinesterase, acetylcholinesterase,
+             butyrylcholinesterase, genotoxic, genotoxicity, cytogenetic, "DNA damage"]
+main_pubmed: '(({pesticides:tiab}) OR "Pesticides"[Mesh]) AND ({cancers:tiab} OR {neurological:tiab}) AND ({india_terms:tiab} OR India[ad] OR "India"[Mesh])'
+main_europepmc: '(({pesticides:epmc}) OR MESH:"Pesticides") AND ({cancers:epmc} OR {neurological:epmc}) AND ({india_terms:epmc} OR AFF:India)'
+biomarker_pubmed: '(({pesticides:tiab}) OR "Pesticides"[Mesh]) AND ({biomarkers:tiab}) AND ({india_terms:tiab} OR India[ad] OR "India"[Mesh])'
+biomarker_europepmc: '(({pesticides:epmc}) OR MESH:"Pesticides") AND ({biomarkers:epmc}) AND ({india_terms:epmc} OR AFF:India)'
+# Hand search of five Indian journals (standard, not conditional): every issue is checked for records the searches
+# missed. ISSNs were read on 17 Dec 2026; issn_source says where, and each one passes the ISSN check-digit test.
+handsearch_targets:
+  - journal: Indian Journal of Occupational and Environmental Medicine
+    issn_print: "0973-2284"
+    issn_online: "1998-3670"
+    issn_source: "Wikipedia infobox (print 0973-2284, web 1998-3670), agreeing with the ISSN Portal and NLM records quoted in a web-search summary; the publisher site (journals.lww.com) refused automated access (HTTP 402), so the journal's own page was not read"
+  - journal: Indian Journal of Medical Research
+    issn_print: "0971-5916"
+    issn_online: "2839-7185"
+    issn_source: "journal's own site, ijmr.org.in/about-us: 'ISSN (Print): 0971-5916', 'ISSN (Online): 2839-7185'"
+  - journal: Indian Journal of Community Medicine
+    issn_print: "0970-0218"
+    issn_online: "1998-3581"
+    issn_source: "Wikipedia infobox (print 0970-0218, web 1998-3581), agreeing with the ISSN Portal records quoted in a web-search summary; the publisher site refused automated access (HTTP 402)"
+  - journal: Asian Pacific Journal of Cancer Prevention
+    issn_print: "1513-7368"
+    issn_online: "2476-762X"
+    issn_source: "journal's own site, journal.waocp.org: 'Print ISSN 1513-7368', 'Online ISSN 2476-762X'"
+  - journal: Neurology India
+    issn_print: "0028-3886"
+    issn_online: "1998-4022"
+    issn_source: "Wikipedia infobox (print 0028-3886, web 1998-4022), agreeing with the NLM catalogue and ISSN Portal records quoted in a web-search summary; the publisher site refused automated access (HTTP 402) and the Neurological Society of India page gives no ISSN"
