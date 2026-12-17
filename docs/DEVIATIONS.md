@@ -15,6 +15,8 @@ is read together with this log.
 | DEV-2 | 17 December 2026 | The journal listing is taken from PubMed, by each journal's print and online ISSN, for all five journals, including IJMR and APJCP, whose own sites did not refuse automated access. The plan allows PubMed only where the journal's site refuses. | no | One method for all five keeps the listing uniform and reproducible. Items PubMed does not hold cannot be listed, and an issue with no matching item cannot be told from an unindexed one, so the plan's duty to log an unlistable issue cannot be met as written. Both losses move the primary measure towards the study's own hypothesis. |
 | DEV-3 | 17 December 2026 | The PubMed biomarker search has no deposited count; its Phase 2 baseline is 1,230, counted live on 17 December 2026, and is not a registered figure. | no (count only; no record retrieved) | The Zenodo deposit records three counts (`main_pubmed` 1,810, `main_europepmc` 1,796, `biomarker_europepmc` 1,142) and none for `biomarker_pubmed`. |
 
+| DEV-4 | 17 December 2026 | Four pass-2 decisions carry the reason word `no_pesticide_exposure`, which is not one of the nine frozen codes in `pem.screen.TA_REASONS`. The frozen vocabulary is not changed and the four records are excluded, as both readers excluded them; for the PRISMA exclusion table they are counted as a tenth, separately labelled reason, 'no pesticide exposure studied', and `collect` is given the four as that label rather than refused. | yes (the two passes were complete: 3,160 paired decisions, 97.91% agreement, kappa 0.820) | The frozen code list has no word for a record that studies no pesticide at all, which a search with a 272-name molecule arm will certainly retrieve. The second reader flagged the gap rather than forcing a wrong code; the first reader forced three into `out_of_scope_outcome` (wrong: the outcome is in scope, the exposure is absent) and one into `animal_or_in_vitro` (wrong: it is a human taxonomy note). No record's include/exclude changes, and `pem.review.ta_route` inspects reasons only for poisoning words, so routing is unaffected. |
+
 ## DEV-1 in full
 
 **The hand search is restricted to the pesticide block.** 17 December 2026. Results seen: no (counts only; no record was
@@ -79,3 +81,23 @@ The Zenodo deposit (doi 10.5281/zenodo.25323584) records three search counts: `m
 `biomarker_pubmed` is **1,230**, counted live on 17 December 2026 with `rettype=count`. It is not a registered figure
 and must never be described as one. The search runner keeps the two apart: `REGISTERED_COUNTS` holds the three deposited
 counts and `PHASE2_BASELINE_COUNTS` holds the 1,230, and the search log marks it `count_provenance = phase2_baseline`.
+
+## DEV-4 in full
+
+**The frozen exclusion vocabulary has no code for "no pesticide exposure studied".** 17 December 2026. Results seen:
+yes — both screening passes were complete when this was found.
+
+The four records are R2985 (`pmid:34866998`, CCND1 protein and antioxidant enzymes in oral squamous cell carcinoma),
+R1357 (`pmid:33130928`, EZHIP expression in posterior fossa ependymoma), R2014 (`pmid:36707609`, metal contamination in
+fish, water and sediment in the East Kolkata Wetlands) and R1355 (`pmid:680897`, a short communication on *Anopheles
+varuna* in Rameswaram). None studies a pesticide exposure. They were retrieved because the registered strings carry a
+272-name molecule arm and a broad outcome arm, not because they are near-misses.
+
+Both readers excluded all four, so no record's fate turns on this and the primary measure cannot move. What the gap
+does affect is the PRISMA exclusion table, where a reason word is reported. The first reader's labels for these four are
+wrong in a way the second reader's is not, which is the reverse of what the model tiers would predict and is recorded
+here for that reason.
+
+`pem.screen.TA_REASONS` is frozen Phase 1 code and is NOT edited. The four are passed to `collect` under the tenth
+label and reported as their own row in the exclusion table, so the published count of each of the nine registered
+reasons stays exactly what the readers wrote.
