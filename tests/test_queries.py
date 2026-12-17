@@ -244,3 +244,15 @@ def test_the_spellings_added_after_the_independent_check_are_searched_and_resolv
         assert resolve(spelling).level == "molecule" and resolve(spelling).active == active, spelling
         for key, query in queries.items():
             assert (f'"{spelling}"' if " " in spelling else spelling) in query, (key, spelling)
+
+
+# G-1 follow-up, found by the live count: in Europe PMC an unparenthesised `OR MESH:"X"` collapses the whole OR chain before
+# it (the 61-term outcome block fell from 7.7 million records to 152 thousand, and the registered main string returned 74).
+# `OR (MESH:"X") ` behaves as a union (cancer* 2,984,072; cancer* OR (MESH:"Neoplasms") 3,017,036). Every MESH term of a
+# Europe PMC string is therefore wrapped in its own parentheses.
+def test_every_europepmc_mesh_term_is_wrapped_in_its_own_parentheses(queries):
+    for key in ("main_europepmc", "biomarker_europepmc"):
+        q = queries[key]
+        assert q.count("MESH:") == len(re.findall(r'OR \(MESH:"[^"]+"\)', q)), key
+        assert not re.search(r'(?<!\()MESH:', q), key
+    assert queries["main_europepmc"].count("MESH:") == 9 and queries["biomarker_europepmc"].count("MESH:") == 1

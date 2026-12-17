@@ -123,8 +123,8 @@ def test_the_europepmc_post_path_is_marked_as_exercised_live_and_the_smoke_test_
     import pem.fetch as fetch
     source = inspect.getsource(fetch)
     assert "EXERCISED LIVE ON 2026-12-17" in source and "NOT YET EXERCISED" not in source
-    assert "503 and then 500 errors" in source and "have not been run and carry no count" in source
-    assert "Phase 2 does not start until it passes" in source
+    assert "503 and then 500 errors" in source and "after a first count of 74" in source and "no record of either search has been retrieved" in source
+    assert "Phase 2 does not start until both pass" in source
     assert callable(fetch.europepmc_post_smoke_test)
 
 

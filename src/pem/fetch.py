@@ -11,8 +11,10 @@ EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resu
 # EXERCISED LIVE ON 2026-12-17. The Europe PMC POST path (this endpoint and its form fields) was run against the live service
 # on 2026-12-17 and returned the expected single record for `EXT_ID:1 AND SRC:MED`, so the transport is verified. Earlier the
 # same day the service had been returning 503 and then 500 errors (an outage, not a fault in this code). The registered
-# Europe PMC search strings themselves have not been run and carry no count. Because the service failed twice that day,
-# Phase 2 runs `europepmc_post_smoke_test` before any real search: Phase 2 does not start until it passes.
+# registered main and biomarker strings were then counted live, count only (1,796 and 1,142), after a first count of 74
+# exposed unparenthesised `OR MESH:` terms; no record of either search has been retrieved. Because the service failed twice
+# that day, Phase 2 runs `europepmc_preflight` (this smoke test and a count-only POST of the real main string) before any
+# real search: Phase 2 does not start until both pass.
 EPMC_POST = "https://www.ebi.ac.uk/europepmc/webservices/rest/searchPOST"
 URL_LIMIT = 2000  # a longer request line is POSTed: the registered search strings run to several thousand characters
 EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"

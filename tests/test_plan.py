@@ -460,12 +460,13 @@ def test_the_plan_states_the_size_of_the_molecule_arm_it_registers():
     assert len(spec["molecules"]) == 272 and "(272 names" in " ".join(PLAN.split()) and "272 names added" in " ".join(PLAN.split())
 
 
-def test_plan_says_how_the_counts_were_obtained_and_that_europepmc_was_never_run_and_gates_phase_2_on_the_smoke_test():
+def test_plan_says_how_the_counts_were_obtained_what_the_europepmc_counts_are_and_gates_phase_2_on_the_preflight():
     flat = " ".join(PLAN.split())
     assert "The PubMed count of 1,810 was obtained live on 17 December 2026" in flat
-    assert "The Europe PMC **transport** was also verified live on 17 December 2026" in flat
-    assert "The **registered Europe PMC search strings themselves have not been run** and carry no count, unlike PubMed's 1,810" in flat
-    assert "never been run" not in flat.split("How far these counts were checked.")[1].split("- **Reviews found")[0]
+    assert "The Europe PMC transport was also verified live that day" in flat
+    assert "the main string **1,796** records and the biomarker string **1,142**" in flat
+    assert "The first count of the main string was 74" in flat and "wrapped in its own parentheses" in flat
+    assert "No record of either Europe PMC search has been retrieved" in flat
     assert "`pem.fetch.europepmc_post_smoke_test`" in flat and "Phase 2 does not start until both pass" in flat
 
 

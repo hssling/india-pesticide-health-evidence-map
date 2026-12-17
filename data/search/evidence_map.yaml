@@ -80,9 +80,9 @@ biomarkers: ["micronucle*", comet, "comet assay", "chromosomal aberration", "chr
              "sister chromatid exchange", "sister-chromatid exchange", "cholinesterase*", "acetylcholinesterase*",
              "butyrylcholinesterase*", "genotox*", "cytogenetic*", "DNA damage"]
 main_pubmed: '(({pesticides:tiab} OR {molecules:tiab}) OR "Pesticides"[Mesh]) AND ({cancers:tiab} OR {neurological:tiab} OR "Neoplasms"[Mesh] OR "Parkinson Disease"[Mesh] OR "Dementia"[Mesh] OR "Motor Neuron Disease"[Mesh] OR "Neurodegenerative Diseases"[Mesh] OR "Neurodevelopmental Disorders"[Mesh] OR "Peripheral Nervous System Diseases"[Mesh] OR "Cognitive Dysfunction"[Mesh]) AND ({india_terms:tiab} OR India[ad] OR "India"[Mesh])'
-main_europepmc: '(({pesticides:epmc} OR {molecules:epmc}) OR MESH:"Pesticides") AND ({cancers:epmc} OR {neurological:epmc} OR MESH:"Neoplasms" OR MESH:"Parkinson Disease" OR MESH:"Dementia" OR MESH:"Motor Neuron Disease" OR MESH:"Neurodegenerative Diseases" OR MESH:"Neurodevelopmental Disorders" OR MESH:"Peripheral Nervous System Diseases" OR MESH:"Cognitive Dysfunction") AND ({india_terms:epmc} OR AFF:India)'
+main_europepmc: '(({pesticides:epmc} OR {molecules:epmc}) OR (MESH:"Pesticides")) AND ({cancers:epmc} OR {neurological:epmc} OR (MESH:"Neoplasms") OR (MESH:"Parkinson Disease") OR (MESH:"Dementia") OR (MESH:"Motor Neuron Disease") OR (MESH:"Neurodegenerative Diseases") OR (MESH:"Neurodevelopmental Disorders") OR (MESH:"Peripheral Nervous System Diseases") OR (MESH:"Cognitive Dysfunction")) AND ({india_terms:epmc} OR AFF:India)'
 biomarker_pubmed: '(({pesticides:tiab} OR {molecules:tiab}) OR "Pesticides"[Mesh]) AND ({biomarkers:tiab}) AND ({india_terms:tiab} OR India[ad] OR "India"[Mesh])'
-biomarker_europepmc: '(({pesticides:epmc} OR {molecules:epmc}) OR MESH:"Pesticides") AND ({biomarkers:epmc}) AND ({india_terms:epmc} OR AFF:India)'
+biomarker_europepmc: '(({pesticides:epmc} OR {molecules:epmc}) OR (MESH:"Pesticides")) AND ({biomarkers:epmc}) AND ({india_terms:epmc} OR AFF:India)'
 # Hand search of five Indian journals (standard, not conditional): every issue is checked for records the searches
 # missed. ISSNs were read on 17 Dec 2026; issn_source says where, and each one passes the ISSN check-digit test.
 handsearch_targets:
