@@ -1,4 +1,4 @@
-# Survey microdata and unit-level extracts are never committed (DHS terms of use).
+# Third-party source documents (data_raw/) and local working files are never committed: others hold the copyright.
 data_raw/
 data_local/
 *.dta

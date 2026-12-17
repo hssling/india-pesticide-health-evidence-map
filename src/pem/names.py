@@ -1,0 +1,142 @@
+"""Pesticide names as printed in papers: molecule, class or unspecified; chemical class; status on the CIB&RC lists today.
+
+A name that no table knows is returned as level "unresolved" and never guessed. Status comes from the pinned study 24
+lists (CIB&RC registered and banned lists, as on 31 Oct 2026), through the ported universe builder.
+"""
+import csv
+import re
+import unicodedata
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+
+import pandas as pd
+
+from pem.status import active_key, build_universe
+
+DATA = Path(__file__).resolve().parents[2] / "data"
+NO_OVERRIDES = pd.DataFrame(columns=["name_raw", "active_key", "reason"])
+# A restricted active whose use note starts like this has no agricultural use left (DDT). The wording is in
+# data/restriction_notes.csv, taken from the CIB&RC list of pesticides restricted for use.
+AG_BANNED = "banned for agriculture"
+# When one parent key has several rows (salts, a restricted and a banned entry), the most registered status wins.
+_STATUS_ORDER = ["restricted_registered", "registered_with_banned_formulation", "registered", "banned_formulation_only",
+                 "withdrawn", "banned", "refused"]
+_GROUPS = {"registered": "registered", "restricted_registered": "registered",
+           "registered_with_banned_formulation": "registered", "banned": "banned_or_withdrawn",
+           "withdrawn": "banned_or_withdrawn", "refused": "refused_or_never_registered",
+           "banned_formulation_only": "refused_or_never_registered", "not_on_register": "refused_or_never_registered"}
+
+
+@dataclass(frozen=True)
+class Resolved:
+    level: str  # molecule | class | unspecified | unresolved
+    active: str | None
+    cls: str | None
+    note: str
+
+
+def _norm(text: str) -> str:
+    """Case, whitespace, apostrophe and dash typography; spaces around commas and hyphens are ignored."""
+    text = unicodedata.normalize("NFKC", str(text)).casefold()
+    text = re.sub(r"[‘’′ʼ`]", "'", text)
+    text = re.sub(r"[‐-―−]", "-", text)
+    return re.sub(r"\s*([,-])\s*", r"\1", " ".join(text.split()))
+
+
+def _read(name: str) -> list[dict]:
+    with open(DATA / name, encoding="utf-8", newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+@cache
+def _taxonomy() -> dict[str, str]:
+    return {r["active"]: r["cls"] for r in _read("class_taxonomy.csv")}
+
+
+@cache
+def _aliases() -> dict[str, dict]:
+    return {_norm(r["as_printed"]): r for r in _read("literature_aliases.csv")}
+
+
+@cache
+def _synonyms() -> pd.DataFrame:
+    """Study 24 synonym rows that name an active. Group entries of the FSSAI list name no single molecule, so they are
+    left out: a paper that says "dithiocarbamates" means the class (see literature_aliases.csv)."""
+    syn = pd.read_csv(DATA / "pinned/pesticide_synonyms.csv").dropna(subset=["iso_name"])
+    group = syn["source"].str.contains("group name only|generic dithiocarbamate", case=False, na=False)
+    return syn[~group].reset_index(drop=True)
+
+
+@cache
+def _synonym_lookup() -> dict[str, str]:
+    syn = _synonyms()
+    return {_norm(n): p.lower() for n, p in zip(syn["name_raw"], syn["parent_for_mrl"])}
+
+
+@cache
+def _children() -> dict[str, set[str]]:
+    out: dict[str, set[str]] = {}
+    for iso, parent in zip(_synonyms()["iso_name"], _synonyms()["parent_for_mrl"]):
+        out.setdefault(parent.lower(), set()).add(iso.lower())
+    return out
+
+
+@cache
+def _universe() -> dict[str, str]:
+    d = DATA / "pinned"
+    universe = build_universe(pd.read_csv(d / "registered_pesticides.csv"), pd.read_csv(d / "banned_pesticides.csv"),
+                              pd.read_csv(d / "pesticide_synonyms.csv"), NO_OVERRIDES)
+    return dict(zip(universe["active_key"], universe["status"]))
+
+
+@cache
+def _restriction_notes() -> dict[str, str]:
+    return {r["active"]: r["use_note"] for r in _read("restriction_notes.csv")}
+
+
+def class_of(active: str) -> str:
+    """Chemical class of an active (a key of data/class_taxonomy.csv). Raises KeyError for an unclassified name."""
+    return _taxonomy()[active]
+
+
+def resolve(name_raw: str) -> Resolved:
+    """Alias table first (metabolites, isomers, class and unspecified phrases), then the study 24 synonyms."""
+    alias = _aliases().get(_norm(name_raw))
+    if alias:
+        if alias["level"] == "molecule":
+            return Resolved("molecule", alias["active"], class_of(alias["active"]), alias["note"])
+        return Resolved(alias["level"], None, alias["cls"] or None, alias["note"])
+    syn = _synonyms()
+    iso = active_key(name_raw, syn, NO_OVERRIDES)
+    parent = _synonym_lookup().get(_norm(name_raw))
+    if iso is not None and parent is None:  # exact printed name that is not typographically normalised
+        parent = syn.loc[syn["iso_name"].str.lower() == iso, "parent_for_mrl"].iloc[0].lower()
+    if parent is None:
+        return Resolved("unresolved", None, None, "")
+    return Resolved("molecule", parent, class_of(parent), "")
+
+
+def status_today(active: str) -> tuple[str, str]:
+    """(study 30 status, use note) of an active on the two CIB&RC lists; ("not_on_register", "") if it is on neither.
+
+    A parent key such as glyphosate takes the most registered status among its salts and esters.
+    """
+    status = _universe()
+    found = [status[k] for k in {active} | _children().get(active, set()) if k in status]
+    if not found:
+        return "not_on_register", ""
+    best = min(found, key=_STATUS_ORDER.index)
+    return best, _restriction_notes().get(active, "")
+
+
+def fig3_group(study30_status: str, level: str, use_note: str = "") -> str:
+    """Group for the register-status shares: registered | banned_or_withdrawn | refused_or_never_registered |
+    class_only | unspecified."""
+    if level == "class":
+        return "class_only"
+    if level == "unspecified":
+        return "unspecified"
+    if study30_status == "restricted_registered" and use_note.startswith(AG_BANNED):
+        return "banned_or_withdrawn"
+    return _GROUPS[study30_status]  # an unknown status is an error, not a default

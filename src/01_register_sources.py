@@ -6,6 +6,7 @@ Five of them (IARC, US EPA, ECHA, WHO, IRAC) were copied from the study 25 archi
 handbook and the PRISMA 2020 statement were downloaded for this study on 17 Dec 2026.
 """
 import csv
+import hashlib
 import subprocess
 from pathlib import Path
 
@@ -52,17 +53,23 @@ NOT_OBTAINABLE = []
 
 
 def pin():
-    """Copy each pinned file from its release tag, byte for byte, and write the manifest."""
+    """Copy each pinned file from its release tag and write the manifest.
+
+    The file on disk is the tag blob as it is (bytes unchanged). Git here normalises line endings when a file is
+    committed, so the committed copy can differ from the tag blob in CRLF only. The manifest therefore gives two
+    hashes: `sha256`, of the content with CRLF read as LF (what `pem.sources.sha256_file` gives, and what the tests
+    check), and `sha256_tag_blob`, of the raw bytes of the blob (`git show <tag>:<path> | sha256sum`).
+    """
     folder = ROOT / "data" / "pinned"
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / "MANIFEST.csv", "w", encoding="utf-8", newline="") as fh:
         writer = csv.writer(fh)
-        writer.writerow(["file", "sha256", "origin_repo", "tag"])
+        writer.writerow(["file", "sha256", "sha256_tag_blob", "origin_repo", "tag"])
         for name, repo, tag, path in PINNED:
             blob = subprocess.run(["git", "-C", str(ROOT.parent / repo), "show", f"{tag}:{path}"], check=True,
                                   capture_output=True).stdout
             (folder / name).write_bytes(blob)
-            writer.writerow([name, sha256_file(folder / name), repo, tag])
+            writer.writerow([name, sha256_file(folder / name), hashlib.sha256(blob).hexdigest(), repo, tag])
 
 
 def register():

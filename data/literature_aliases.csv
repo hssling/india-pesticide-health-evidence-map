@@ -1,0 +1,159 @@
+as_printed,level,active,cls,note
+DDT,molecule,ddt,,
+"p,p'-DDT",molecule,ddt,,
+"o,p'-DDT",molecule,ddt,,
+Total DDT,molecule,ddt,,
+ΣDDT,molecule,ddt,,
+Sum DDT,molecule,ddt,,
+Dichlorodiphenyltrichloroethane,molecule,ddt,,
+"p,p'-DDE",molecule,ddt,,metabolite of DDT
+"o,p'-DDE",molecule,ddt,,metabolite of DDT
+DDE,molecule,ddt,,metabolite of DDT
+"p,p'-DDD",molecule,ddt,,metabolite of DDT
+"o,p'-DDD",molecule,ddt,,metabolite of DDT
+DDD,molecule,ddt,,metabolite of DDT
+DDT metabolites,molecule,ddt,,metabolite of DDT
+HCH,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+BHC,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+Total HCH,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+ΣHCH,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+Sum HCH,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+Total BHC,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+HCH isomers,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+alpha-HCH,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+α-HCH,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+a-HCH,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+alpha-BHC,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+beta-HCH,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+β-HCH,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+b-HCH,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+beta-BHC,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+delta-HCH,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+δ-HCH,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+d-HCH,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+delta-BHC,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+epsilon-HCH,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+ε-HCH,molecule,hch,,HCH isomer or total HCH; the gamma isomer is lindane and is kept separate
+Lindane,molecule,lindane,,gamma-HCH is lindane (its own molecule)
+gamma-HCH,molecule,lindane,,gamma-HCH is lindane (its own molecule)
+γ-HCH,molecule,lindane,,gamma-HCH is lindane (its own molecule)
+g-HCH,molecule,lindane,,gamma-HCH is lindane (its own molecule)
+gamma-BHC,molecule,lindane,,gamma-HCH is lindane (its own molecule)
+Heptachlor,molecule,heptachlor,,
+Heptachlor epoxide,molecule,heptachlor,,metabolite of heptachlor
+Chlordane,molecule,chlordane,,chlordane component or metabolite
+cis-chlordane,molecule,chlordane,,chlordane component or metabolite
+trans-chlordane,molecule,chlordane,,chlordane component or metabolite
+gamma-chlordane,molecule,chlordane,,chlordane component or metabolite
+oxychlordane,molecule,chlordane,,chlordane component or metabolite
+trans-nonachlor,molecule,chlordane,,chlordane component or metabolite
+cis-nonachlor,molecule,chlordane,,chlordane component or metabolite
+alpha-endosulfan,molecule,endosulfan,,endosulfan isomer or total
+α-endosulfan,molecule,endosulfan,,endosulfan isomer or total
+beta-endosulfan,molecule,endosulfan,,endosulfan isomer or total
+β-endosulfan,molecule,endosulfan,,endosulfan isomer or total
+endosulfan I,molecule,endosulfan,,endosulfan isomer or total
+endosulfan II,molecule,endosulfan,,endosulfan isomer or total
+Total endosulfan,molecule,endosulfan,,endosulfan isomer or total
+endosulfan sulfate,molecule,endosulfan,,metabolite of endosulfan
+endrin aldehyde,molecule,endrin,,metabolite of endrin
+endrin ketone,molecule,endrin,,metabolite of endrin
+TCPy,molecule,chlorpyrifos,,also a chlorpyrifos-methyl metabolite
+"3,5,6-trichloro-2-pyridinol",molecule,chlorpyrifos,,also a chlorpyrifos-methyl metabolite
+"3,5,6-trichloro-2-pyridinol (TCPy)",molecule,chlorpyrifos,,also a chlorpyrifos-methyl metabolite
+chlorpyrifos oxon,molecule,chlorpyrifos,,metabolite of chlorpyrifos
+malaoxon,molecule,malathion,,metabolite of malathion
+dialkyl phosphates,class,,organophosphate,urinary metabolite shared by organophosphate pesticides
+dialkylphosphates,class,,organophosphate,urinary metabolite shared by organophosphate pesticides
+dialkyl phosphate metabolites,class,,organophosphate,urinary metabolite shared by organophosphate pesticides
+DAP,class,,organophosphate,urinary metabolite shared by organophosphate pesticides
+DAPs,class,,organophosphate,urinary metabolite shared by organophosphate pesticides
+DMP,class,,organophosphate,urinary metabolite shared by organophosphate pesticides
+DEP,class,,organophosphate,urinary metabolite shared by organophosphate pesticides
+DMTP,class,,organophosphate,urinary metabolite shared by organophosphate pesticides
+DETP,class,,organophosphate,urinary metabolite shared by organophosphate pesticides
+DMDTP,class,,organophosphate,urinary metabolite shared by organophosphate pesticides
+DEDTP,class,,organophosphate,urinary metabolite shared by organophosphate pesticides
+dimethylphosphate,class,,organophosphate,urinary metabolite shared by organophosphate pesticides
+diethylphosphate,class,,organophosphate,urinary metabolite shared by organophosphate pesticides
+dimethylthiophosphate,class,,organophosphate,urinary metabolite shared by organophosphate pesticides
+diethylthiophosphate,class,,organophosphate,urinary metabolite shared by organophosphate pesticides
+dimethyldithiophosphate,class,,organophosphate,urinary metabolite shared by organophosphate pesticides
+diethyldithiophosphate,class,,organophosphate,urinary metabolite shared by organophosphate pesticides
+3-PBA,class,,pyrethroid,urinary metabolite shared by pyrethroid pesticides
+3-phenoxybenzoic acid,class,,pyrethroid,urinary metabolite shared by pyrethroid pesticides
+cis-DCCA,class,,pyrethroid,urinary metabolite shared by pyrethroid pesticides
+trans-DCCA,class,,pyrethroid,urinary metabolite shared by pyrethroid pesticides
+DCCA,class,,pyrethroid,urinary metabolite shared by pyrethroid pesticides
+4-F-3-PBA,class,,pyrethroid,urinary metabolite shared by pyrethroid pesticides
+DBCA,class,,pyrethroid,urinary metabolite shared by pyrethroid pesticides
+organochlorine,class,,organochlorine,
+organochlorines,class,,organochlorine,
+organochlorine pesticides,class,,organochlorine,
+organochlorine insecticides,class,,organochlorine,
+OCP,class,,organochlorine,
+OCPs,class,,organochlorine,
+organochlorine pesticide residues,class,,organochlorine,
+total organochlorines,class,,organochlorine,
+organophosphate,class,,organophosphate,
+organophosphates,class,,organophosphate,
+organophosphate pesticides,class,,organophosphate,
+organophosphate insecticides,class,,organophosphate,
+organophosphorus,class,,organophosphate,
+organophosphorus pesticides,class,,organophosphate,
+organophosphorus insecticides,class,,organophosphate,
+organophosphorus compounds,class,,organophosphate,
+OP pesticides,class,,organophosphate,
+OPs,class,,organophosphate,
+carbamate,class,,carbamate,
+carbamates,class,,carbamate,
+carbamate pesticides,class,,carbamate,
+carbamate insecticides,class,,carbamate,
+dithiocarbamate,class,,dithiocarbamate,
+dithiocarbamates,class,,dithiocarbamate,
+dithiocarbamate fungicides,class,,dithiocarbamate,
+EBDC,class,,dithiocarbamate,
+EBDCs,class,,dithiocarbamate,
+ethylene bisdithiocarbamates,class,,dithiocarbamate,
+ethylene bis-dithiocarbamates,class,,dithiocarbamate,
+ethylene bis- dithiocarbamates,class,,dithiocarbamate,
+pyrethroid,class,,pyrethroid,
+pyrethroids,class,,pyrethroid,
+synthetic pyrethroids,class,,pyrethroid,
+pyrethroid insecticides,class,,pyrethroid,
+pyrethroid pesticides,class,,pyrethroid,
+neonicotinoid,class,,neonicotinoid,
+neonicotinoids,class,,neonicotinoid,
+neonicotinoid insecticides,class,,neonicotinoid,
+azole fungicides,class,,azole,
+conazole fungicides,class,,azole,
+triazole fungicides,class,,azole,
+phenoxy herbicides,class,,phenoxy,
+phenoxy acid herbicides,class,,phenoxy,
+chlorophenoxy herbicides,class,,phenoxy,
+bipyridyl herbicides,class,,bipyridyl,
+bipyridyl,class,,bipyridyl,
+bipyridyls,class,,bipyridyl,
+triazine,class,,triazine,
+triazines,class,,triazine,
+triazine herbicides,class,,triazine,
+pesticide,unspecified,,,
+pesticides,unspecified,,,
+pesticide exposure,unspecified,,,
+pesticide use,unspecified,,,
+pesticide application,unspecified,,,
+pesticide residues,unspecified,,,
+occupational pesticide exposure,unspecified,,,
+household pesticides,unspecified,,,
+agrochemical,unspecified,,,
+agrochemicals,unspecified,,,
+agrochemical exposure,unspecified,,,
+agricultural chemicals,unspecified,,,
+insecticide,unspecified,,,
+insecticides,unspecified,,,
+herbicide,unspecified,,,
+herbicides,unspecified,,,
+fungicide,unspecified,,,
+fungicides,unspecified,,,
+rodenticide,unspecified,,,
+rodenticides,unspecified,,,
