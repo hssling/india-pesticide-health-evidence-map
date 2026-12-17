@@ -11,7 +11,8 @@ Fixed before any search. Rules in code: `src/pem/evidence.py`; queries `data/sea
      *Neurology India* (ISSNs in the YAML, with where each was read) is checked for records the searches missed;
    - the backward citations of every included study (its reference list, screened for Indian human studies);
    - the reference lists of the relevant reviews (the three reviews the analysis plan names under "What had been seen
-     before registration"), which are themselves excluded as `review`.
+     before registration", and any other review of pesticide exposure and cancer or neurological outcomes that the four
+     searches return), which are themselves excluded as `review`.
    All records are merged on PMID, DOI, or title and year (`pem.search.dedupe`).
 2. **Language.** There is no language restriction. The language of every record is recorded. A record not in English is
    read as written (the model translates it for its own reading), and the PRISMA flow reports how many records were not
