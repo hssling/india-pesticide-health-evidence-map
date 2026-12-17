@@ -1,37 +1,53 @@
 """Phase 2, step 4: title-and-abstract screening batches for the two reader passes, and their strict collection.
 
 Run (NOT with -I: isolated mode ignores PYTHONPATH and drops the script folder from sys.path, so `import pem` fails):
-  python src/04_ta_batches.py [--max-chars N]   write the batches
-  python src/04_ta_batches.py collect           read the decisions back, route the records, measure agreement
+  python src/04_ta_batches.py [--max-chars N]                       write the batches
+  python src/04_ta_batches.py --pass N --only B07 [--max-chars N]   re-split ONE batch of one pass (a safety-filter retry)
+  python src/04_ta_batches.py collect                               read the decisions back, route, measure agreement
 (equivalently `PYTHONPATH=src python src/04_ta_batches.py ...`; every pipeline script first calls
 `import_guard.assert_pem_is_local()`, so `pem` must be this repository's code.)
 
 Writing the batches reads the pool (data/search/records.csv with data_raw/search/records.jsonl) and writes
   data_raw/screening/batches/pass1/B01.txt ...  and  .../pass2/B01.txt ...   (git-ignored: they hold abstracts)
-  data/screening/batch_index.csv                batch_id, key, batch_file, pass (committed: ids only)
+  data/screening/batch_index.csv                batch_id, key, batch_file, pass (committed: ids only, in file order)
 A batch file carries the record id, title and abstract and nothing else: a reader that could see the PMID, journal, year or
-source could look the paper up instead of reading it. The two passes get the same batches (ids are positional, `R0001`...,
-the same record in both passes, which `pem.screen.routes` needs) in two separate folders, and a reader writes its decisions
-as `id,decision,reason` into a CSV beside the batch file (`B01.csv`) of ITS OWN pass folder, never the other's. Batches hold
-up to MAX_CHARS characters of title and abstract; `--max-chars` makes them smaller for a safety-filter retry (the ids do not
-change with it). Writing is refused once any decision CSV exists, and nothing is written if the pool is inconsistent.
+source could look the paper up instead of reading it. Each record has ONE id (positional, `R0001`..., minted from the pass 1
+order), the same in both passes, which `pem.screen.routes` needs and which lets a `duplicate_text` reason cite a record. The
+passes are independent in everything else: separate folders, and each pass has its OWN order of the pool (PASS_SEEDS), so the
+two readers see different batch neighbours and a stop of the model's safety filter does not hit the same records twice. A
+reader writes its decisions as `id,decision,reason` into a CSV beside the batch file (`B01.csv`) of ITS OWN pass folder.
+Batches hold up to MAX_CHARS characters of title and abstract; `--max-chars` makes them smaller for a retry. Writing is
+refused once any decision CSV exists, and nothing is written if the pool is inconsistent.
+
+`--pass N --only B07` re-splits that one batch of that pass into `B07a`, `B07b`, ... (smaller by `--max-chars`, default
+half), keeping the ids, and changes nothing else: every other batch file and every existing decision stays. It is refused if
+decisions for the batch exist (move that batch's own CSV aside first). `collect` reads by id, so the sub-batches cover B07.
 
 The batch index is the only link from a reader id back to the record: `make_batches` mints positional ids that are not the
 record key, so every later stage joins through it.
 
 `collect` reads both pass folders strictly (`pem.screen.collect`: every id once, nothing else, a reason from the code list),
 routes each record (`pem.screen.routes`: full text if either pass keeps it, adjudication for a double exclusion that names
-poisoning, else exclude) and writes
-  data/screening/ta_routes.csv   one row per record: both decisions and reasons, the route, language status, no_abstract
+poisoning, else exclude), then applies the duplicate rule (`resolve_duplicate_routes`) and writes
+  data/screening/ta_routes.csv   one row per record: both decisions and reasons, the route, route_note, language status,
+                                 no_abstract
   data/screening/ta_kept.csv     the records that go on (route full_text or adjudicate: an adjudication is not a drop)
-  outputs/agreement.csv          percent agreement and Cohen's kappa between the two passes
-Nothing is written unless both passes are complete. A pass that came back short (a safety-filter stop) fails the run with
-the batch and the ids it lacks. Language is never a reason: each record carries `language_status` (english, non_english,
-language_unknown; `pem.search.is_non_english`) so every stage can count the three groups apart.
+  outputs/agreement.csv          percent agreement and Cohen's kappa between the two passes (an undefined kappa is `nan`)
+Nothing is written unless both passes are complete and well formed. Every pass that came back short, or with a row cut off
+(a safety-filter stop), is reported in one message with the batch and the ids it lacks. Language is never a reason: each
+record carries `language_status` (english, non_english, language_unknown; `pem.search.is_non_english`) so every stage can
+count the three groups apart.
+
+The duplicate rule: a `duplicate_text` exclusion stands only if it names a record that goes on. If the cited id does not
+exist, is the record itself, or is itself excluded (which includes two records citing each other), the record goes to
+adjudication with route_note `duplicate_text_without_a_kept_record`, so a paper that appears twice is never dropped whole.
 """
+import argparse
 import csv
 import json
 import random
+import re
+import string
 import sys
 from collections import Counter
 from pathlib import Path
@@ -45,10 +61,12 @@ from pem.search import is_non_english
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_CHARS = 170_000  # characters of title and abstract per batch (study 31); --max-chars lowers it for a retry
-SEED = 20261217  # fixes the batch order: the pool sorted by key, then shuffled once, so a batch is not one search's records
+PASS_SEEDS = {1: 20261217, 2: 20261218}  # each pass's order: the pool sorted by key, then shuffled once with its own seed
 PASSES = (1, 2)
 INDEX_COLUMNS = ["batch_id", "key", "batch_file", "pass"]
-USAGE = "usage: python src/04_ta_batches.py [--max-chars N]  |  python src/04_ta_batches.py collect"
+USAGE = ("usage: python src/04_ta_batches.py [--max-chars N]  |  python src/04_ta_batches.py --pass N --only B07 "
+         "[--max-chars N]  |  python src/04_ta_batches.py collect")
+DUPLICATE_NOTE = "duplicate_text_without_a_kept_record"
 
 
 def _paths(root):
@@ -79,6 +97,21 @@ def _decisions_exist(folders):
     return sorted(p for folder in folders.values() if folder.exists() for p in folder.glob("*.csv"))
 
 
+def _batch_text(batch):
+    """The text of one batch file: id, title, abstract, one line each, whitespace collapsed so that no title or abstract can
+    imitate a `### id` header."""
+    lines = []
+    for batch_id, record in batch:
+        lines += [f"### {batch_id}", "T: " + " ".join(record["title"].split()),
+                  "A: " + (" ".join(record["abstract"].split()) or "(no abstract)")]
+    return "\n".join(lines) + "\n"
+
+
+def _write_index(paths, index):
+    paths["screening"].mkdir(parents=True, exist_ok=True)
+    index.to_csv(paths["index"], index=False, encoding="utf-8", lineterminator="\n")
+
+
 def write_batches(root=ROOT, max_chars=MAX_CHARS):
     """Write the batch files for both passes and the batch index; return the index. Refuses (RuntimeError, nothing
     changed) if a reader's decisions already exist or the pool files disagree."""
@@ -90,26 +123,71 @@ def write_batches(root=ROOT, max_chars=MAX_CHARS):
                            "batches again would orphan them. Nothing was written")
     records = sorted(({"key": k, "title": t, "abstract": abstracts[k]} for k, t in zip(table["key"], table["title"])),
                      key=lambda r: r["key"])
-    random.Random(SEED).shuffle(records)
-    batches = make_batches(records, "R", max_chars)
-    files, rows = {}, []
-    for number, batch in enumerate(batches, 1):
-        name = f"B{number:02d}.txt"
-        lines = []
-        for batch_id, record in batch:
-            lines += [f"### {batch_id}", "T: " + " ".join(record["title"].split()),
-                      "A: " + (" ".join(record["abstract"].split()) or "(no abstract)")]
-            rows += [(batch_id, record["key"], name, str(n)) for n in PASSES]
-        files[name] = "\n".join(lines) + "\n"
-    index = pd.DataFrame(rows, columns=INDEX_COLUMNS).sort_values(["pass", "batch_id"], kind="stable").reset_index(drop=True)
-    paths["screening"].mkdir(parents=True, exist_ok=True)
-    for n, folder in paths["folders"].items():
+    orders = {}
+    for number in PASSES:
+        orders[number] = records[:]
+        random.Random(PASS_SEEDS[number]).shuffle(orders[number])
+    batches = {1: make_batches(orders[1], "R", max_chars)}
+    id_of = {record["key"]: batch_id for batch in batches[1] for batch_id, record in batch}   # ids come from the pass 1 order
+    batches[2] = [[(id_of[record["key"]], record) for _, record in batch] for batch in make_batches(orders[2], "R", max_chars)]
+    files, rows = {n: {} for n in PASSES}, []
+    for number in PASSES:
+        for position, batch in enumerate(batches[number], 1):
+            name = f"B{position:02d}.txt"
+            files[number][name] = _batch_text(batch)
+            rows += [(batch_id, record["key"], name, str(number)) for batch_id, record in batch]
+    index = pd.DataFrame(rows, columns=INDEX_COLUMNS)   # pass by pass, in the order of the batch files
+    for number, folder in paths["folders"].items():
         folder.mkdir(parents=True, exist_ok=True)
         for old in folder.glob("B*.txt"):
             old.unlink()
-        for name, text in files.items():
+        for name, text in files[number].items():
             (folder / name).write_text(text, encoding="utf-8", newline="\n")
-    index.to_csv(paths["index"], index=False, encoding="utf-8", lineterminator="\n")
+    _write_index(paths, index)
+    return index
+
+
+def split_batch(root, number, batch, max_chars=None):
+    """Re-split ONE batch of one pass into smaller batches `B07a`, `B07b`, ... keeping the record ids, for a batch the
+    model's safety filter stopped. Every other batch file and every existing decision is left alone; the index is rewritten
+    with the sub-batches in the old batch's place, and the old batch file is removed. `max_chars` defaults to half the
+    batch. ValueError if the batch is unknown; RuntimeError (nothing changed) if decisions for it already exist (the
+    operator moves that batch's own CSV aside first) or it cannot be split further."""
+    paths = _paths(root)
+    table, abstracts = load_pool(root)
+    index = read_index(root, set(table["key"]))
+    name = Path(batch).stem
+    mine = (index["pass"] == str(number)) & (index["batch_file"] == f"{name}.txt")
+    if not mine.any():
+        raise ValueError(f"pass {number} has no batch {name}")
+    ids = list(index[mine]["batch_id"])
+    folder = paths["folders"][number]
+    held = sorted(path.name for path, found in _ids_by_file(folder).items() if found & set(ids))
+    if held:
+        raise RuntimeError(f"pass {number} batch {name} already has decisions in {', '.join(held)}; move that file aside "
+                           "first (nothing else in the folder is touched). Nothing was changed")
+    title = dict(zip(table["key"], table["title"]))
+    records = [{"key": key, "title": title[key], "abstract": abstracts[key]} for key in index[mine]["key"]]
+    size = sum(len(r["title"]) + len(r["abstract"]) for r in records)
+    parts = make_batches(records, "", max_chars if max_chars is not None else max(1, -(-size // 2)))
+    if len(parts) < 2:
+        raise RuntimeError(f"pass {number} batch {name} cannot be split further at {max_chars or 'half its size'} characters "
+                           f"({len(records)} records, {size} characters); lower --max-chars")
+    if len(parts) > len(string.ascii_lowercase):
+        raise RuntimeError(f"splitting {name} would make {len(parts)} sub-batches; raise --max-chars")
+    new_rows, texts = [], {}
+    for letter, part in zip(string.ascii_lowercase, parts):
+        part = [(ids[int(positional) - 1], record) for positional, record in part]     # back to the record's own id
+        texts[f"{name}{letter}.txt"] = _batch_text(part)
+        new_rows += [(batch_id, record["key"], f"{name}{letter}.txt", str(number)) for batch_id, record in part]
+    first = int(mine.to_numpy().nonzero()[0][0])
+    rows = index.to_dict("records")
+    rows[first:first + len(ids)] = [dict(zip(INDEX_COLUMNS, row)) for row in new_rows]
+    index = pd.DataFrame(rows, columns=INDEX_COLUMNS)
+    (folder / f"{name}.txt").unlink(missing_ok=True)
+    for file_name, text in texts.items():
+        (folder / file_name).write_text(text, encoding="utf-8", newline="\n")
+    _write_index(paths, index)
     return index
 
 
@@ -134,57 +212,110 @@ def read_index(root, pool_keys):
     return index
 
 
-def _ids_returned(folder):
-    """Every id found in any CSV of a folder, read leniently (the strict reader runs afterwards and names the file)."""
-    found = set()
+def _ids_by_file(folder):
+    """path -> the ids found in that CSV, read leniently (the strict reader runs afterwards and names the file)."""
+    found = {}
     for path in sorted(Path(folder).glob("*.csv")):
         try:
             with open(path, encoding="utf-8-sig", newline="") as fh:
-                found |= {(row.get("id") or "").strip() for row in csv.DictReader(fh)}
+                found[path] = {(row.get("id") or "").strip() for row in csv.DictReader(fh)}
         except (OSError, UnicodeDecodeError, csv.Error):
-            continue
+            found[path] = set()
     return found
 
 
-def _check_complete(number, folder, index):
-    """ValueError naming each batch of a pass that came back short and the ids it lacks."""
+def _problems(number, folder, index):
+    """Lines describing what is wrong with one pass, [] if it is complete and every row has a decision: rows cut off after
+    the id (a stop mid-row leaves `R0548` alone, which the strict reader would die on without naming it), then each batch
+    that lacks ids. Returns (lines, the (pass, batch) pairs that lack ids)."""
     part = index[index["pass"] == str(number)]
-    missing = part[~part["batch_id"].isin(_ids_returned(folder))]
-    if missing.empty:
-        return
+    batch_of = dict(zip(part["batch_id"], part["batch_file"]))
+    lines, shorts = [], []
+    for path in sorted(Path(folder).glob("*.csv")):
+        try:
+            with open(path, encoding="utf-8-sig", newline="") as fh:
+                reader = csv.reader(fh)
+                header = [h.strip() for h in next(reader, [])]
+                if not {"id", "decision", "reason"} <= set(header):
+                    continue  # the strict reader refuses it, naming the columns
+                for row in reader:
+                    if row and len(row) < 2:
+                        lines.append(f"pass {number}: {path.name} line {reader.line_num} is cut off after the id "
+                                     f"{row[0].strip()!r} (batch {Path(batch_of.get(row[0].strip(), '?')).stem}): no decision")
+        except (OSError, UnicodeDecodeError, csv.Error) as err:
+            lines.append(f"pass {number}: {path.name} cannot be read ({err})")
+    returned = set().union(*_ids_by_file(folder).values())
+    missing = part[~part["batch_id"].isin(returned)]
     detail = []
     for batch_file, rows in missing.groupby("batch_file", sort=True):
         size = int((part["batch_file"] == batch_file).sum())
         ids = sorted(rows["batch_id"])
+        shorts.append((number, Path(batch_file).stem))
         detail.append(f"batch {Path(batch_file).stem} lacks {len(ids)} of {size} ids: {', '.join(ids[:8])}"
                       + (" ..." if len(ids) > 8 else ""))
-    raise ValueError(f"pass {number} is missing {len(missing)} records ({'; '.join(detail)}). A reader that stopped partway "
-                     "(the model's safety filter can stop a batch about cancer) returns a short file. Re-run that batch in "
-                     f"pass {number}; if it stops again, rewrite smaller batches with --max-chars (the ids do not change; "
-                     "possible only before decisions are collected, so move finished decisions aside) and log the stop in "
-                     "docs/DEVIATIONS.md")
+    if len(missing):
+        lines.append(f"pass {number} is missing {len(missing)} records ({'; '.join(detail)})")
+    return lines, shorts
+
+
+def _advice(shorts):
+    example = f"--pass {shorts[0][0]} --only {shorts[0][1]}" if shorts else "--pass N --only B07"
+    return ("A reader that stopped partway (the model's safety filter can stop a batch about cancer) returns a short or "
+            "cut-off file. Re-run the named batch in its own pass; if it stops again, re-split just that batch with "
+            f"`python src/04_ta_batches.py {example} [--max-chars N]` (new files {shorts[0][1] if shorts else 'B07'}a, "
+            f"{shorts[0][1] if shorts else 'B07'}b, ...; every other batch and decision stays; move the batch's own CSV "
+            "aside first) and log the stop in docs/DEVIATIONS.md")
+
+
+def resolve_duplicate_routes(where, decided1, decided2):
+    """(routes, changed): `where` (id -> route) with every record whose `duplicate_text` exclusion does not stand sent to
+    "adjudicate". An exclusion stands only if the reason names (an id, R0007 style) a record that goes on, i.e. whose route
+    before this rule is not "exclude", and that is not the record itself. Two records citing each other, an id that is not
+    in the pool, no id at all and a cited record that is itself excluded all fail. Either pass failing is enough: err towards
+    keeping the paper. `decided1`/`decided2` are id -> (decision, reason). `changed` is the set of ids moved."""
+    fixed, changed = dict(where), set()
+    for record_id, route in where.items():
+        if route != "exclude":
+            continue
+        for decided in (decided1, decided2):
+            decision, reason = decided[record_id]
+            if decision != "exclude" or re.split(r"[\s:;,(]+", reason.lower(), maxsplit=1)[0] != "duplicate_text":
+                continue
+            cited = set(re.findall(r"R\d+", reason)) - {record_id}
+            if not any(where.get(other, "exclude") != "exclude" for other in cited):
+                fixed[record_id] = "adjudicate"
+                changed.add(record_id)
+    return fixed, changed
 
 
 def collect_passes(root=ROOT):
     """Read both passes strictly, route every record, measure agreement, and only then write the three outputs. Returns a
-    summary dict. ValueError/RuntimeError (nothing written) if anything is missing, extra, doubled or unreasoned."""
+    summary dict. ValueError/RuntimeError (nothing written) if anything is missing, cut off, extra, doubled or unreasoned;
+    a short or cut-off pass is reported for every pass at once."""
     paths = _paths(root)
     table, abstracts = load_pool(root)
     index = read_index(root, set(table["key"]))
     ids = list(index[index["pass"] == "1"]["batch_id"])
+    problems, shorts = [], []
+    for number in PASSES:
+        lines, short = _problems(number, paths["folders"][number], index)
+        problems, shorts = problems + lines, shorts + short
+    if problems:
+        raise ValueError("\n".join(problems) + "\n" + _advice(shorts))
     decided = {}
     for number in PASSES:
-        _check_complete(number, paths["folders"][number], index)
         try:
             decided[number] = collect(paths["folders"][number], ids)
         except ValueError as err:
             raise ValueError(f"pass {number}: {err}") from err
     where = routes(paths["folders"][1], paths["folders"][2], ids)
+    where, redone = resolve_duplicate_routes(where, decided[1], decided[2])
     key_of = index[index["pass"] == "1"].set_index("batch_id")["key"].to_dict()
     language = dict(zip(table["key"], table["language"]))
     status = {None: "language_unknown", False: "english", True: "non_english"}
     rows = [{"key": key_of[i], "batch_id": i, "pass1": decided[1][i][0], "pass2": decided[2][i][0],
              "reason1": decided[1][i][1], "reason2": decided[2][i][1], "route": where[i],
+             "route_note": DUPLICATE_NOTE if i in redone else "",
              "language_status": status[is_non_english(language[key_of[i]])],
              "no_abstract": "yes" if not abstracts[key_of[i]].strip() else "no"} for i in ids]
     frame = pd.DataFrame(rows)
@@ -194,36 +325,43 @@ def collect_passes(root=ROOT):
     paths["outputs"].mkdir(parents=True, exist_ok=True)
     frame.to_csv(paths["screening"] / "ta_routes.csv", index=False, encoding="utf-8", lineterminator="\n")
     kept.to_csv(paths["screening"] / "ta_kept.csv", index=False, encoding="utf-8", lineterminator="\n")
+    # na_rep: an undefined kappa is the word nan, which float() and pandas read back; the default is an empty cell
     pd.DataFrame([{"stage": "title_abstract", **result}]).to_csv(paths["outputs"] / "agreement.csv", index=False,
-                                                                  encoding="utf-8", lineterminator="\n")
+                                                                  encoding="utf-8", lineterminator="\n", na_rep="nan")
     return {"routes": dict(sorted(Counter(frame["route"]).items())), "agreement": result,
             "by_language": {r: dict(Counter(frame.loc[frame["route"] == r, "language_status"])) for r in sorted(set(frame["route"]))},
-            "no_abstract": int((frame["no_abstract"] == "yes").sum())}
+            "no_abstract": int((frame["no_abstract"] == "yes").sum()), "duplicate_adjudications": len(redone)}
 
 
 def main(argv):
     assert_pem_is_local()
-    args = list(argv)
-    max_chars = MAX_CHARS
-    if "--max-chars" in args:
-        at = args.index("--max-chars")
-        try:
-            max_chars = int(args[at + 1])
-        except (IndexError, ValueError):
-            sys.exit(USAGE)
-        del args[at:at + 2]
-    if args not in ([], ["collect"]) or (args == ["collect"] and max_chars != MAX_CHARS) or max_chars < 1:
-        sys.exit(USAGE)
+    parser = argparse.ArgumentParser(prog="04_ta_batches.py", usage=USAGE)
+    parser.add_argument("mode", nargs="?", choices=["collect"])
+    parser.add_argument("--max-chars", type=int)
+    parser.add_argument("--pass", dest="number", type=int, choices=PASSES)
+    parser.add_argument("--only")
+    args = parser.parse_args(argv)
+    if args.max_chars is not None and args.max_chars < 1:
+        parser.error("--max-chars must be a positive number")
+    if args.mode == "collect" and (args.only or args.number or args.max_chars):
+        parser.error("collect takes no other option")
+    if bool(args.only) != bool(args.number):
+        parser.error("--only B07 needs --pass N (the passes have their own batches), and --pass needs --only")
     try:
-        if args == ["collect"]:
+        if args.mode == "collect":
             summary = collect_passes(ROOT)
             result = summary["agreement"]
-            print(f"routes {summary['routes']}; by language {summary['by_language']}; title-only {summary['no_abstract']}")
+            print(f"routes {summary['routes']}; by language {summary['by_language']}; title-only {summary['no_abstract']}; "
+                  f"duplicate_text sent to adjudication {summary['duplicate_adjudications']}")
             print(f"agreement {result['percent']:.2f}% (n={result['n']}), Cohen's kappa {result['kappa']:.4f}")
+        elif args.only:
+            index = split_batch(ROOT, args.number, args.only, args.max_chars)
+            print(f"pass {args.number}: {Path(args.only).stem} split into "
+                  f"{sorted(f[:-4] for f in index[index['pass'] == str(args.number)]['batch_file'].unique() if f.startswith(Path(args.only).stem) and f != Path(args.only).stem + '.txt')}")
         else:
-            index = write_batches(ROOT, max_chars)
+            index = write_batches(ROOT, args.max_chars or MAX_CHARS)
             print(f"{index['batch_id'].nunique()} records in {index['batch_file'].nunique()} batches per pass "
-                  f"(max {max_chars} characters); index {len(index)} rows")
+                  f"(max {args.max_chars or MAX_CHARS} characters); index {len(index)} rows")
     except (ValueError, RuntimeError) as err:
         sys.exit(f"stopped, nothing was written: {err}")
 

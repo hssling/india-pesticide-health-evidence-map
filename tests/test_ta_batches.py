@@ -98,13 +98,28 @@ def test_a_batch_file_carries_only_the_id_the_title_and_the_abstract(tmp_path):
         assert "(no abstract)" in text                                  # a title-only record is shown as such, not dropped
 
 
-def test_the_two_pass_folders_hold_the_same_batches_and_no_decisions(tmp_path):
+def test_the_two_pass_folders_hold_the_same_records_and_no_decisions(tmp_path):
     _pool(tmp_path)
     ta.write_batches(tmp_path, max_chars=400)
     base = tmp_path / "data_raw" / "screening" / "batches"
     one, two = sorted(p.name for p in (base / "pass1").iterdir()), sorted(p.name for p in (base / "pass2").iterdir())
-    assert one == two and one and all(name.endswith(".txt") for name in one)      # no csv: nothing a reader decided
-    assert all((base / "pass1" / n).read_text(encoding="utf-8") == (base / "pass2" / n).read_text(encoding="utf-8") for n in one)
+    assert one and all(name.endswith(".txt") for name in one + two)                # no csv: nothing a reader decided
+
+    def ids(folder):
+        return sorted(line for p in folder.glob("*.txt") for line in p.read_text(encoding="utf-8").splitlines()
+                      if line.startswith("### "))
+    assert ids(base / "pass1") == ids(base / "pass2") and len(ids(base / "pass1")) == 12
+
+
+def test_pass_2_has_its_own_batch_order_but_the_same_ids_for_the_same_records(tmp_path):
+    rows = _pool(tmp_path)
+    index = ta.write_batches(tmp_path, max_chars=400)
+    one, two = index[index["pass"] == "1"], index[index["pass"] == "2"]
+    assert list(one["batch_id"]) != list(two["batch_id"])                          # a different order of the pool
+    assert list(one["batch_file"]) != list(two["batch_file"])                      # so different batch contents
+    assert one.set_index("batch_id")["key"].to_dict() == two.set_index("batch_id")["key"].to_dict()
+    assert sorted(two["key"]) == sorted(r["key"] for r in rows) and two["key"].is_unique
+    assert ta.PASS_SEEDS[1] != ta.PASS_SEEDS[2]                                    # the two seeds are recorded in the module
 
 
 def test_the_batch_index_holds_no_title_or_abstract_so_it_can_be_committed(tmp_path):
@@ -198,7 +213,7 @@ def test_a_short_pass_stops_the_run_naming_the_batch_and_the_missing_ids_and_wri
     message = str(caught.value)
     assert "missing" in message and "pass 2" in message and "B02" in message
     assert all(i in message for i in dropped)
-    assert "--max-chars" in message                                       # the actionable fallback named by the plan
+    assert "--pass 2 --only" in message and "--max-chars" in message          # the fallback named by the plan
     assert not (tmp_path / "data" / "screening" / "ta_routes.csv").exists()
     assert not (tmp_path / "data" / "screening" / "ta_kept.csv").exists()
     assert not (tmp_path / "outputs" / "agreement.csv").exists()
@@ -260,3 +275,236 @@ def test_the_committed_batch_index_covers_the_whole_pool_once_per_pass():
     for number in ("1", "2"):
         part = index[index["pass"] == number]
         assert len(part) == len(pool) and sorted(part["key"]) == sorted(pool["key"]) and part["batch_id"].is_unique
+
+
+# --- fix round 1 -----------------------------------------------------------------------------------------------------
+def _decide_all(root, rule, skip=()):
+    """Write decisions for every record of both passes, by id, into one file per batch file name (skip: names to omit)."""
+    index = pd.read_csv(root / "data" / "screening" / "batch_index.csv", dtype=str, keep_default_na=False)
+    for number in ("1", "2"):
+        folder = root / "data_raw" / "screening" / "batches" / f"pass{number}"
+        for batch_file, part in index[index["pass"] == number].groupby("batch_file"):
+            if (number, batch_file) in skip:
+                continue
+            with open(folder / (Path(batch_file).stem + ".csv"), "w", encoding="utf-8", newline="") as fh:
+                writer = csv.writer(fh)
+                writer.writerow(["id", "decision", "reason"])
+                for row in part.itertuples():
+                    writer.writerow([row.batch_id, *rule(int(number), row.key)])
+
+
+def _index(root):
+    return pd.read_csv(root / "data" / "screening" / "batch_index.csv", dtype=str, keep_default_na=False)
+
+
+# A: re-split exactly one batch
+def test_only_re_splits_one_batch_of_one_pass_and_leaves_everything_else_alone(tmp_path):
+    _pool(tmp_path)
+    before = ta.write_batches(tmp_path, max_chars=400)
+    base = tmp_path / "data_raw" / "screening" / "batches"
+    target = before[(before["pass"] == "2")]["batch_file"].iloc[0]                       # the first batch of pass 2
+    stem = Path(target).stem
+    others = {p: p.read_bytes() for p in base.glob("pass*/*.txt") if not (p.parent.name == "pass2" and p.name == target)}
+    ids = list(before[(before["pass"] == "2") & (before["batch_file"] == target)]["batch_id"])
+    after = ta.split_batch(tmp_path, 2, stem, max_chars=200)
+    new_files = [f for f in after[after["pass"] == "2"]["batch_file"].unique() if f.startswith(stem)]
+    assert len(new_files) >= 2 and all(f.startswith(stem) and f[len(stem):-4].isalpha() for f in new_files)   # B01a, B01b...
+    assert not (base / "pass2" / target).exists() and all((base / "pass2" / f).exists() for f in new_files)
+    assert {p: p.read_bytes() for p in others} == others                                  # every other batch file untouched
+    assert sorted(after[after["batch_file"].isin(new_files)]["batch_id"]) == sorted(ids)  # same ids, none lost or doubled
+    keep = lambda frame: frame[~frame["batch_file"].isin([target, *new_files])].reset_index(drop=True)  # noqa: E731
+    assert keep(before).equals(keep(after))                                               # the rest of the index is identical
+    on_disk = _index(tmp_path)
+    assert on_disk.equals(after.astype(str))
+    text = "".join((base / "pass2" / f).read_text(encoding="utf-8") for f in new_files)
+    assert all(f"### {i}" in text for i in ids) and "Journal-of-Leak" not in text
+
+
+def test_a_batch_that_was_re_split_is_collected_by_id(tmp_path):
+    _pool(tmp_path)
+    before = ta.write_batches(tmp_path, max_chars=400)
+    target = before[before["pass"] == "1"]["batch_file"].iloc[1]
+    after = ta.split_batch(tmp_path, 1, Path(target).stem, max_chars=150)
+    _decide_all(tmp_path, lambda n, key: ("include", ""))                                  # one file per (new) batch name
+    folder = tmp_path / "data_raw" / "screening" / "batches" / "pass1"
+    assert not (folder / (Path(target).stem + ".csv")).exists() and (folder / (Path(target).stem + "a.csv")).exists()
+    summary = ta.collect_passes(tmp_path)
+    assert summary["agreement"]["n"] == 12 and summary["routes"] == {"full_text": 12}
+    assert len(after[after["pass"] == "1"]) == 12
+
+
+def test_only_defaults_to_half_the_batch_and_refuses_what_cannot_be_split(tmp_path):
+    _pool(tmp_path)
+    ta.write_batches(tmp_path, max_chars=100_000)                                          # one batch of all 12 per pass
+    after = ta.split_batch(tmp_path, 1, "B01")
+    assert after[after["pass"] == "1"]["batch_file"].nunique() >= 2
+    with pytest.raises(RuntimeError, match="cannot be split"):
+        ta.split_batch(tmp_path, 1, "B01a", max_chars=10_000_000)                          # everything fits one batch
+
+
+def test_only_refuses_a_batch_that_already_has_decisions_and_an_unknown_batch(tmp_path):
+    _pool(tmp_path)
+    ta.write_batches(tmp_path, max_chars=400)
+    _decide_all(tmp_path, lambda n, key: ("include", ""))
+    folder = tmp_path / "data_raw" / "screening" / "batches" / "pass1"
+    before = {p.name: p.read_bytes() for p in folder.iterdir()}
+    with pytest.raises(RuntimeError, match="B01.csv"):                                     # names the file to move aside
+        ta.split_batch(tmp_path, 1, "B01", max_chars=100)
+    with pytest.raises(ValueError, match="no batch"):
+        ta.split_batch(tmp_path, 1, "B99")
+    assert before == {p.name: p.read_bytes() for p in folder.iterdir()}                    # decisions never touched
+
+
+def test_a_short_batch_can_be_re_split_and_then_finished(tmp_path):
+    _pool(tmp_path)
+    ta.write_batches(tmp_path, max_chars=400)
+    _decide_all(tmp_path, lambda n, key: ("include", ""), skip={("2", "B02.txt")})         # the filter stopped B02 of pass 2
+    with pytest.raises(ValueError, match="B02"):
+        ta.collect_passes(tmp_path)
+    ta.split_batch(tmp_path, 2, "B02", max_chars=100)
+    ids = _index(tmp_path)
+    redo = ids[(ids["pass"] == "2") & ids["batch_file"].str.startswith("B02")]
+    for name, part in redo.groupby("batch_file"):
+        (tmp_path / "data_raw" / "screening" / "batches" / "pass2" / (Path(name).stem + ".csv")).write_text(
+            "id,decision,reason\n" + "".join(f"{i},include,\n" for i in part["batch_id"]), encoding="utf-8")
+    assert ta.collect_passes(tmp_path)["agreement"]["n"] == 12
+
+
+def test_main_runs_only_with_a_pass(tmp_path, monkeypatch):
+    _pool(tmp_path)
+    ta.write_batches(tmp_path, max_chars=400)
+    monkeypatch.setattr(ta, "ROOT", tmp_path)
+    with pytest.raises(SystemExit):
+        ta.main(["--only", "B01"])                                                         # which pass? batches differ
+    ta.main(["--pass", "1", "--only", "B01", "--max-chars", "100"])
+    assert any(n.startswith("B01a") for n in _index(tmp_path)["batch_file"])
+
+
+# B: duplicate_text must name a record that survives
+def test_a_duplicate_citing_a_record_that_is_kept_is_an_ordinary_exclusion():
+    where = {"R0001": "exclude", "R0002": "full_text"}
+    fixed, changed = ta.resolve_duplicate_routes(where, {"R0001": ("exclude", "duplicate_text R0002"), "R0002": ("include", "")},
+                                                 {"R0001": ("exclude", "duplicate_text: R0002"), "R0002": ("include", "")})
+    assert fixed == where and changed == set()
+
+
+def test_two_records_citing_each_other_as_duplicates_are_adjudicated_not_dropped():
+    where = {"R0001": "exclude", "R0002": "exclude"}
+    both = {"R0001": ("exclude", "duplicate_text R0002"), "R0002": ("exclude", "duplicate_text R0001")}
+    fixed, changed = ta.resolve_duplicate_routes(where, both, both)
+    assert fixed == {"R0001": "adjudicate", "R0002": "adjudicate"} and changed == {"R0001", "R0002"}
+
+
+def test_a_duplicate_citing_an_id_that_does_not_exist_or_itself_is_adjudicated():
+    where = {"R0001": "exclude", "R0002": "exclude", "R0003": "full_text"}
+    reasons = {"R0001": ("exclude", "duplicate_text R9999"), "R0002": ("exclude", "duplicate_text"),
+               "R0003": ("include", "")}
+    fixed, _ = ta.resolve_duplicate_routes(where, reasons, reasons)
+    assert fixed["R0001"] == "adjudicate" and fixed["R0002"] == "adjudicate"          # dangling id, and no id at all
+    self_cite = {"R0001": ("exclude", "duplicate_text R0001")}
+    assert ta.resolve_duplicate_routes({"R0001": "exclude"}, self_cite, self_cite)[0] == {"R0001": "adjudicate"}
+
+
+def test_a_duplicate_citing_a_record_that_is_itself_excluded_is_adjudicated():
+    where = {"R0001": "exclude", "R0002": "exclude"}
+    r1 = {"R0001": ("exclude", "duplicate_text R0002"), "R0002": ("exclude", "review")}
+    fixed, changed = ta.resolve_duplicate_routes(where, r1, r1)
+    assert fixed == {"R0001": "adjudicate", "R0002": "exclude"} and changed == {"R0001"}   # R0002 stays a plain exclusion
+
+
+def test_one_pass_calling_it_a_duplicate_without_a_survivor_is_enough_to_adjudicate():
+    where = {"R0001": "exclude", "R0002": "exclude"}
+    one = {"R0001": ("exclude", "duplicate_text R0002"), "R0002": ("exclude", "review")}
+    two = {"R0001": ("exclude", "review"), "R0002": ("exclude", "review")}
+    assert ta.resolve_duplicate_routes(where, one, two)[0]["R0001"] == "adjudicate"
+
+
+def test_a_record_not_excluded_is_never_touched_by_the_duplicate_rule():
+    where = {"R0001": "full_text", "R0002": "adjudicate"}
+    reasons = {"R0001": ("include", ""), "R0002": ("exclude", "acute_poisoning")}
+    assert ta.resolve_duplicate_routes(where, reasons, reasons) == (where, set())
+
+
+def test_collect_does_not_drop_a_study_that_two_records_call_each_others_duplicate(tmp_path):
+    _pool(tmp_path)
+    ta.write_batches(tmp_path, max_chars=400)
+    index = _index(tmp_path)
+    id_of = index[index["pass"] == "1"].set_index("key")["batch_id"].to_dict()
+    a, b = id_of["pmid:9001"], id_of["pmid:9002"]
+
+    def rule(number, key):
+        if key == "pmid:9001":
+            return ("exclude", f"duplicate_text {b}")
+        if key == "pmid:9002":
+            return ("exclude", f"duplicate_text {a}")
+        return ("exclude", "review")
+    _decide_all(tmp_path, rule)
+    summary = ta.collect_passes(tmp_path)
+    routes_ = pd.read_csv(tmp_path / "data" / "screening" / "ta_routes.csv", dtype=str, keep_default_na=False).set_index("key")
+    assert routes_.loc["pmid:9001", "route"] == routes_.loc["pmid:9002", "route"] == "adjudicate"
+    assert routes_.loc["pmid:9001", "route_note"] == "duplicate_text_without_a_kept_record"
+    assert routes_.loc["pmid:9003", "route_note"] == "" and summary["routes"] == {"adjudicate": 2, "exclude": 10}
+    kept = pd.read_csv(tmp_path / "data" / "screening" / "ta_kept.csv", dtype=str, keep_default_na=False)
+    assert sorted(kept["key"]) == ["pmid:9001", "pmid:9002"]
+
+
+def test_collect_keeps_the_ordinary_duplicate_exclusion(tmp_path):
+    _pool(tmp_path)
+    ta.write_batches(tmp_path, max_chars=400)
+    id_of = _index(tmp_path).query("`pass` == '1'").set_index("key")["batch_id"].to_dict()
+
+    def rule(number, key):
+        if key == "pmid:9001":
+            return ("exclude", f"duplicate_text {id_of['pmid:9002']}")
+        return ("include", "") if key == "pmid:9002" else ("exclude", "review")
+    _decide_all(tmp_path, rule)
+    ta.collect_passes(tmp_path)
+    routes_ = pd.read_csv(tmp_path / "data" / "screening" / "ta_routes.csv", dtype=str, keep_default_na=False).set_index("key")
+    assert routes_.loc["pmid:9001", "route"] == "exclude" and routes_.loc["pmid:9002", "route"] == "full_text"
+
+
+# D: damaged and short passes
+def test_a_decision_file_cut_off_mid_row_fails_naming_the_pass_the_batch_and_the_row(tmp_path):
+    _pool(tmp_path)
+    ta.write_batches(tmp_path, max_chars=400)
+    _decide_all(tmp_path, lambda n, key: ("include", ""))
+    victim = tmp_path / "data_raw" / "screening" / "batches" / "pass1" / "B01.csv"
+    lines = victim.read_text(encoding="utf-8").splitlines()
+    cut = lines[-1].split(",")[0]
+    victim.write_text("\n".join(lines[:-1] + [cut]), encoding="utf-8")                      # "R0007" and nothing after it
+    with pytest.raises(ValueError) as caught:
+        ta.collect_passes(tmp_path)
+    assert not isinstance(caught.value, AttributeError)
+    message = str(caught.value)
+    assert "pass 1" in message and "B01" in message and cut in message and f"line {len(lines)}" in message
+    assert not (tmp_path / "data" / "screening" / "ta_routes.csv").exists()
+
+
+def test_every_short_pass_is_reported_in_one_message(tmp_path):
+    _pool(tmp_path)
+    ta.write_batches(tmp_path, max_chars=400)
+    _decide_all(tmp_path, lambda n, key: ("include", ""), skip={("1", "B01.txt"), ("2", "B02.txt")})
+    with pytest.raises(ValueError) as caught:
+        ta.collect_passes(tmp_path)
+    message = str(caught.value)
+    assert "pass 1 is missing" in message and "B01" in message and "pass 2 is missing" in message and "B02" in message
+
+
+def test_a_cut_row_in_one_pass_and_a_short_batch_in_the_other_are_both_reported(tmp_path):
+    _pool(tmp_path)
+    ta.write_batches(tmp_path, max_chars=400)
+    _decide_all(tmp_path, lambda n, key: ("include", ""), skip={("2", "B02.txt")})
+    victim = tmp_path / "data_raw" / "screening" / "batches" / "pass1" / "B01.csv"
+    victim.write_text(victim.read_text(encoding="utf-8").rstrip("\n").rsplit(",", 2)[0] + "\n", encoding="utf-8")
+    with pytest.raises(ValueError) as caught:
+        ta.collect_passes(tmp_path)
+    assert "pass 1" in str(caught.value) and "pass 2 is missing" in str(caught.value)
+
+
+def test_an_undefined_kappa_is_written_so_it_reads_back(tmp_path):
+    _run_collect(tmp_path, lambda n, key: ("include", ""))                                  # one category throughout
+    path = tmp_path / "outputs" / "agreement.csv"
+    cell = pd.read_csv(path, dtype=str, keep_default_na=False).loc[0, "kappa"]
+    assert cell != "" and math.isnan(float(cell))                                           # float() reads it back
+    assert math.isnan(pd.read_csv(path).loc[0, "kappa"])                                   # and so does a default read
+    assert float(pd.read_csv(path, dtype=str, keep_default_na=False).loc[0, "percent"]) == 100.0
