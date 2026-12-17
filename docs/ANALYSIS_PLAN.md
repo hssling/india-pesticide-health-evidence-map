@@ -50,8 +50,9 @@ Page numbers in this plan and in the data files are PDF page numbers unless "pri
 - **Linkage in both directions** (questions 3 and 4).
 - **Outcome groups** (`pem.evidence.OUTCOME_GROUPS`; the rules test them in the order given here for each family):
   - cancer: `haem_cancer` (leukaemia, lymphoma, myeloma and other blood cancers), `breast_cancer`,
-    `other_solid_cancer` (all other sites, grouped by organ system in the tables), `childhood_cancer` (any cancer in
-    people under 15, or a tumour named as a childhood tumour; it takes precedence over the site groups);
+    `other_solid_cancer` (all other sites, grouped by organ system in the tables), `childhood_cancer` (any cancer
+    described as in children, infants, adolescents or paediatric patients, or under 15, or a tumour that occurs only in
+    children such as neuroblastoma; it takes precedence over the site groups);
   - neurological: `parkinson` (Parkinson's disease and parkinsonism), `mnd` (motor neurone disease),
     `neurodevelopment` (neurodevelopmental disorders and test scores in children), `neuropathy` (chronic peripheral
     neuropathy), `dementia_cognitive` (dementia, Alzheimer's disease, cognitive impairment), `adult_function`
