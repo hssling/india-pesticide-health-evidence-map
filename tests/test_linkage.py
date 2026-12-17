@@ -184,8 +184,15 @@ def test_full_gap_targets_counts():
 from pem.linkage import REFUTED_AT, ecological_coverage, headline, layer_overlap, no_study_share  # noqa: E402
 
 
+# real taxonomy actives: a molecule-level record whose active is not a taxonomy key is refused (E-6)
+A = ["abamectin", "acephate", "acetamiprid", "aclonifen", "ametryn", "anilofos", "azinphos-ethyl", "bendiocarb", "bifenthrin",
+     "bitertanol", "boscalid", "bromadiolone", "bupirimate", "captan", "carbaryl", "carbendazim", "carbosulfan", "chlorfenapyr",
+     "chlorothalonil", "clomazone", "clothianidin", "cyanamide", "cyfluthrin", "cypermethrin", "dazomet", "diazinon", "dicamba",
+     "dimethoate", "diquat", "disulfoton", "edifenphos", "endrin", "epn", "ethion", "fenazaquin", "fenpropathrin", "fipronil"]
+
+
 def _targets(n_tier3, n_tier2=0):
-    acts = [f"a{i}" for i in range(n_tier3 + n_tier2)]
+    acts = [A[i] for i in range(n_tier3 + n_tier2)]
     return pd.DataFrame({"active": acts, "tier": ["3"] * n_tier3 + ["2"] * n_tier2, "n_food_pairs_no_mrl": 1,
                          "cls": ["organochlorine"] * (n_tier3 + n_tier2)})
 
@@ -193,10 +200,10 @@ def _targets(n_tier3, n_tier2=0):
 def test_headline_counts_only_main_individual_molecule_studies_and_the_three_sensitivities_are_separate():
     t = _targets(4, 1)
     recs = pd.DataFrame([
-        _rec("S1", "molecule", "a0"),                                   # counts for a0
+        _rec("S1", "molecule", A[0]),                                   # counts for a0
         _rec("S2", "class", cls="organochlorine"),                      # class only: a1, a2, a3 (a0 is named)
-        _rec("S3", "molecule", "a1", layer="biomarker"),                # biomarker: a1
-        _rec("S4", "molecule", "a2", design="ecological"),              # ecological: a2
+        _rec("S3", "molecule", A[1], layer="biomarker"),                # biomarker: a1
+        _rec("S4", "molecule", A[2], design="ecological"),              # ecological: a2
         _rec("S5", "unspecified"),
     ], columns=COLS)
     h = headline(recs, t)
@@ -204,15 +211,15 @@ def test_headline_counts_only_main_individual_molecule_studies_and_the_three_sen
                  "n_class_not_applicable": 0, "sensitivity_class_applies_to": 4, "sensitivity_biomarker": 2, "sensitivity_ecological": 2, "refuted": False}
     assert no_study_share(recs, t, "3") == (3, 4) and no_study_share(recs, t, "2") == (1, 1)
     assert ecological_coverage(recs, t).set_index("active")["n_ecological_studies"].to_dict() == {
-        "a0": 0, "a1": 0, "a2": 1, "a3": 0, "a4": 0}
+        A[0]: 0, A[1]: 0, A[2]: 1, A[3]: 0, A[4]: 0}
 
 
 def test_a_study_in_both_layers_counts_for_a_molecule_only_through_its_main_layer_records():
     t = _targets(3)
     recs = pd.DataFrame([
-        _rec("S1", "molecule", "a0"),                                   # S1 names a0 in the main layer
-        _rec("S1", "molecule", "a1", layer="biomarker"),                # ... and a1 only in a biomarker record
-        _rec("S2", "molecule", "a2", layer="biomarker"),                # S2 is biomarker only
+        _rec("S1", "molecule", A[0]),                                   # S1 names a0 in the main layer
+        _rec("S1", "molecule", A[1], layer="biomarker"),                # ... and a1 only in a biomarker record
+        _rec("S2", "molecule", A[2], layer="biomarker"),                # S2 is biomarker only
     ], columns=COLS)
     h = headline(recs, t)
     assert h["n_with_study"] == 1 and h["n_no_study"] == 2              # a1 and a2 have no main-layer study
@@ -223,7 +230,7 @@ def test_a_study_in_both_layers_counts_for_a_molecule_only_through_its_main_laye
 def test_the_hypothesis_is_refuted_at_eighteen_of_thirty_five_and_not_at_seventeen():
     t = _targets(35)
     def with_studies(k):
-        return pd.DataFrame([_rec(f"S{i}", "molecule", f"a{i}") for i in range(k)], columns=COLS)
+        return pd.DataFrame([_rec(f"S{i}", "molecule", A[i]) for i in range(k)], columns=COLS)
     assert REFUTED_AT == 18
     assert headline(with_studies(17), t)["refuted"] is False and headline(with_studies(17), t)["n_no_study"] == 18
     assert headline(with_studies(18), t)["refuted"] is True and headline(with_studies(18), t)["n_no_study"] == 17
@@ -279,7 +286,7 @@ def test_a_class_level_record_cannot_be_filed_under_other():
 
 
 def test_headline_discloses_how_many_targets_the_class_sensitivity_cannot_differ_for():
-    t = pd.DataFrame({"active": ["a0", "a1", "a2", "a3"], "tier": ["3"] * 4, "n_food_pairs_no_mrl": 1,
+    t = pd.DataFrame({"active": [A[0], A[1], A[2], A[3]], "tier": ["3"] * 4, "n_food_pairs_no_mrl": 1,
                       "cls": ["other", "other", "organochlorine", "organochlorine"]})
     recs = pd.DataFrame([_rec("S1", "class", cls="organochlorine")], columns=COLS)
     h = headline(recs, t)
@@ -310,3 +317,13 @@ def test_the_915_depends_on_not_filtering_registered_pesticide_and_a_filter_woul
     unregistered = no_mrl[no_mrl["registered_pesticide"].eq("False")]
     assert len(unregistered) == 7 and sorted(unregistered["pesticide_key"].unique()) == ["ethaboxam", "ipconazole", "tolpyralate"]
     assert len(no_mrl[no_mrl["registered_pesticide"].eq("True")]) == 908
+
+
+def test_a_molecule_level_record_must_name_a_taxonomy_active():
+    """E-6 (final review M-2): an unknown active would otherwise be silently uncounted (35 of 35 'no study')."""
+    for bad_active in ("glyphosate-ammonium", "not-a-pesticide", "Glyphosate"):
+        bad = pd.DataFrame([_rec("S1", "molecule", bad_active)], columns=COLS)
+        with pytest.raises(ValueError, match="taxonomy"):
+            headline(bad, _targets(3))
+    ok = pd.DataFrame([_rec("S1", "molecule", "glyphosate")], columns=COLS)
+    assert headline(ok, _targets(3))["n_no_study"] == 3

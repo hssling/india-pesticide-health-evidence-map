@@ -22,6 +22,17 @@ class Record:
     pub_types: tuple = ()
 
 
+def is_non_english(language) -> bool | None:
+    """Whether a record counts as non-English in the stage-wise PRISMA count: False if its language field lists `eng` (a
+    record in "hin;eng" is English), True if it lists languages and none is `eng`, None if the field is empty or
+    undetermined (`und`): such a record is language unknown, counted and reported apart, never as English or non-English."""
+    tokens = [t for t in str(language or "").lower().replace(",", ";").split(";") if t.strip()]
+    tokens = [t.strip() for t in tokens]
+    if not tokens or tokens == ["und"]:
+        return None
+    return "eng" not in tokens
+
+
 def _text(fragment):
     # only real tags are removed, so "<0.5 mg/L" survives
     return " ".join(html.unescape(re.sub(r"</?[A-Za-z][^<>]*>", " ", fragment or "")).split())

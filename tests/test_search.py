@@ -77,3 +77,12 @@ def test_a_search_record_reaches_full_text_retrieval_by_its_pmcid(tmp_path):
         return body
     text, source = fetch({**asdict(r), "key": "pmid:22"}, get, tmp_path)
     assert source == "epmc_oa" and "PMC123456" in seen[0]
+
+
+# E-6 (final review M-6): the stage-wise non-English count needs a definition for a multi-language and an empty field.
+def test_non_english_is_defined_for_multiple_and_for_empty_language_fields():
+    from pem.search import is_non_english
+    assert is_non_english("eng") is False and is_non_english("hin;eng") is False and is_non_english("ENG ") is False
+    assert is_non_english("hin") is True and is_non_english("spa;fre") is True
+    assert is_non_english("") is None and is_non_english(None) is None       # unknown: reported apart, never English
+    assert is_non_english("und") is None                                       # PubMed's code for "undetermined"

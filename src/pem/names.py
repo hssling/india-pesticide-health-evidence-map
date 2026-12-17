@@ -115,6 +115,14 @@ def known_classes() -> frozenset[str]:
     return frozenset(_taxonomy().values())
 
 
+def known_actives() -> frozenset[str]:
+    """The keys a molecule-level record may name: the keys of data/class_taxonomy.csv except salts and esters, which
+    `resolve` maps to their parent key (the census keys on the parent), so a record naming one has skipped `resolve`."""
+    children = {iso.lower() for iso, parent in zip(_synonyms()["iso_name"], _synonyms()["parent_for_mrl"])
+                if iso.lower() != parent.lower()}
+    return frozenset(_taxonomy()) - children
+
+
 def class_can_host_a_study(cls: str) -> bool:
     """True for a chemical class; False for the residual bucket `other`, under which no study is ever recorded (an alias
     may not map there, `tests/test_names.py`), so a class-only count for it is structurally empty, not a finding."""

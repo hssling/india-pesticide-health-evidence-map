@@ -16,7 +16,9 @@ Fixed before any search. Rules in code: `src/pem/evidence.py`; queries `data/sea
    All records are merged on PMID, DOI, or title and year (`pem.search.dedupe`).
 2. **Language.** There is no language restriction. The language of every record is recorded. A record not in English is
    read as written (the model translates it for its own reading), and the PRISMA flow reports how many records were not
-   in English at each stage. Language is never a reason to exclude (there is no language reason code).
+   in English at each stage. A record is non-English if its language field lists languages and has no `eng` token ("hin;eng"
+   is English); a record whose field is empty or undetermined is language unknown, reported on its own line at each stage
+   (`pem.search.is_non_english`). Language is never a reason to exclude (there is no language reason code).
 3. **Title and abstract.** Two independent passes, neither seeing the other's decisions: `claude-sonnet-5-5` (primary
    reader) and `claude-haiku-5-5` (second reader), with `docs/prompts/ta_screen.md`. A record is kept for full text if
    either pass keeps it (`pem.review.ta_keep`). A record both passes exclude goes to the adjudicator, with the reasons

@@ -440,3 +440,21 @@ def test_the_register_lists_are_said_to_come_from_study_24_everywhere():
     for name in ("registered_pesticides.csv", "banned_pesticides.csv"):
         assert rows[name]["origin_repo"] == "india-pesticide-label-mrl-census" and rows[name]["tag"] == "v1.0.2"
     assert "study 30 holds identical copies" in flat
+
+
+def test_plan_states_the_lower_bound_the_non_english_rule_the_trade_names_and_the_census_status_rule():
+    flat = " ".join(PLAN.split())
+    # E-2: abstract-only extraction can only lower the count of molecules named
+    assert "Abstract-only extraction can only lower the count of molecules named" in flat
+    assert "lower bounds" in flat and "reported beside the headline" in flat
+    # E-6: non-English
+    assert "has no `eng` token" in flat and "language unknown" in flat
+    # E-3: the census status rule, beside the 915 note
+    assert "never labelled `not_on_register`" in flat and "carbon tetrachloride" in flat
+    assert "systematic evidence map" not in json.loads((ROOT / "zenodo_meta_v0.1.0.json").read_text(encoding="utf-8"))["description"]
+
+
+def test_the_plan_states_the_size_of_the_molecule_arm_it_registers():
+    import yaml
+    spec = yaml.safe_load((ROOT / "data/search/evidence_map.yaml").read_text(encoding="utf-8"))
+    assert len(spec["molecules"]) == 265 and "(265 names" in " ".join(PLAN.split()) and "265 names added" in " ".join(PLAN.split())

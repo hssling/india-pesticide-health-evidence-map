@@ -174,7 +174,10 @@ freeze is logged in `docs/DEVIATIONS.md` before it is used.
 
 - **No language restriction.** The author chose this on 17 December 2026 to widen the evidence base. The language of
   every record is recorded. A record not in English is read as written (the model translates it for its own reading).
-  The PRISMA flow reports how many records were not in English at each stage. Language is never a reason to exclude, and
+  The PRISMA flow reports how many records were not in English at each stage. **A record is non-English if its
+  language field lists languages and has no `eng` token** (a record in "hin;eng" is English, one in "hin" is not); a
+  record whose language field is empty or undetermined is **language unknown**, counted and reported on its own line at each
+  stage, never as English or non-English (`pem.search.is_non_english`). Language is never a reason to exclude, and
   the code has no language reason code. What was not relaxed: a comparison group is required, every record gets two
   independent reader passes, every extracted estimate is verified, and the author checks a sample.
 - **Models, pinned.** The primary reader is `claude-sonnet-5-5` and the second reader is `claude-haiku-5-5`.
@@ -192,7 +195,12 @@ freeze is logged in `docs/DEVIATIONS.md` before it is used.
   either pass keeps it (`pem.review.ta_keep`).
 - **Full text.** Open full text is sought through Europe PMC, PubMed Central and OpenAlex (which lists an open-access PDF; a copy it does not mark open access is not used). There is no author
   retrieval of paywalled papers. A record without open full text is extracted from its abstract, kept in the counts,
-  rated `not_assessable` for risk of bias, and shown as its own box in the PRISMA flow. A record whose text is not the
+  rated `not_assessable` for risk of bias, and shown as its own box in the PRISMA flow. **Abstract-only extraction can only
+  lower the count of molecules named**: a paper whose molecule panel (a residue table, an exposure table) sits in a
+  full text that is not open will name fewer molecules in its abstract than in its body, which is the headline's own bias
+  direction (fewer targets with a study). Molecule-level counts from abstract-only records are therefore **lower bounds**,
+  and the number of included studies that are abstract-only, and how many of those name a gap-list molecule, is reported
+  beside the headline. A record whose text is not the
   paper (a title page) is listed as "full text not obtained" (`not_obtained_text`), never judged from its title.
   An abstract-only record whose abstract is silent about a comparison group is not excluded as `no_comparison`: it is
   routed to adjudication (`comparison_not_stated`).
@@ -349,7 +357,11 @@ is derived for a study from several records.
   study 25 versions pinned above, the census holds 1,689 registered food pairs, of which 915 are `registered_no_mrl`
   (54.2%; study 24's published figure). The count does **not** filter on the census column `registered_pesticide`: seven
   of the 915 rows (ethaboxam 2, ipconazole 4, tolpyralate 1) carry `registered_pesticide = False`, study 24 counts them,
-  and filtering them out would give 908 (`pem.linkage._food_pairs`; both numbers are pinned in a test). The gap list is 35 tier 3
+  and filtering them out would give 908 (`pem.linkage._food_pairs`; both numbers are pinned in a test). The same quirk
+  could have mislabelled targets in Fig. 3, so a molecule with a registered pair in the census is **never labelled
+  `not_on_register`**: four gap-list targets (ipconazole, ethaboxam, tolpyralate and carbon tetrachloride) had no name
+  match on the CIB&RC registered list, or carry `registered_pesticide = False`, and are `registered`
+  (`pem.names.status_today`; a banned status is kept). The gap list is 35 tier 3
   pesticides (the main table) and 91 tier 2 pesticides (the supplementary table, with their flags shown). Every one of
   the 35 has at least one food pair without a residue limit. A flag filter on tier 2 (any IARC group, US EPA
   descriptor, CLP carcinogenicity or STOT RE nervous-system class, or an AChE inhibitor) would pass 85 of 91, so it adds
@@ -700,6 +712,11 @@ Changes made after the final whole-branch review (17 December 2026), all before 
 - **Fig. 3 and Table 3.** The status shares count the same population as the no-study share (ecological studies in
   neither); Table 3 prints n/a, never 0, in the class column of the 24 of 35 tier 3 targets (83 of 126) whose class is
   `other`, and analysis (a) is reported as identical to the primary measure for them.
+- **Retrieval and ascertainment.** The registered search gained a molecule-name arm and outcome MeSH headings (above),
+  with its count of 1,795; the plan states that abstract-only counts are lower bounds; a gap-list target is never labelled
+  `not_on_register`; the plan states the non-English rule and that a trade name maps to its active; a molecule-level
+  record must name a taxonomy key or is refused; the adjudicator's title-and-abstract output uses `include`, which
+  `pem.screen.collect` reads; the CIB&RC lists are attributed to the study 24 archive.
 - **The 915.** The count does not filter on `registered_pesticide`; the 1,689, 915 and the 908 that filtering would give
   are pinned in a test and explained above.
 - **Direction.** A tie-break (the interval decides, else the authors' stated significance) and a `direction_rule` column.

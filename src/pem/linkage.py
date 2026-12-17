@@ -14,7 +14,7 @@ Counting rules, which keep the two tables consistent with each other:
 import pandas as pd
 
 from pem.hazard import hazard_of
-from pem.names import class_of, class_can_host_a_study, fig3_group, known_classes, status_today
+from pem.names import class_can_host_a_study, class_of, fig3_group, known_actives, known_classes, status_today
 
 RECORD_COLUMNS = ["study_id", "layer", "design_group", "level", "active", "cls", "outcome_group", "direction", "rob_tier"]
 TARGET_TIERS = ("3", "2")  # the gap list: tier 3 is the main list, tier 2 the supplement
@@ -47,6 +47,10 @@ def _records(records: pd.DataFrame) -> pd.DataFrame:
         raise ValueError(f"cls is not a known class: {sorted(unknown)}")
     if (out["level"].eq("molecule") & out["active"].eq("")).any():
         raise ValueError("a molecule-level record has no active")
+    unknown_active = set(out.loc[out["level"].eq("molecule"), "active"]) - known_actives()
+    if unknown_active:  # else the record would match no target and be silently uncounted
+        raise ValueError(f"a molecule-level record names an active that is not a key of the class taxonomy: "
+                         f"{sorted(unknown_active)}; resolve it with pem.names.resolve first")
     if (out["level"].eq("class") & out["cls"].eq("")).any():
         raise ValueError("a class-level record has no class")
     if (out["level"].eq("class") & ~out["cls"].map(lambda c: c == "" or class_can_host_a_study(c))).any():
