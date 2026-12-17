@@ -39,12 +39,12 @@ poisoning, else exclude), then applies the duplicate rule (`resolve_duplicate_ro
                                  decision and reason (empty unless adjudicated), language status, no_abstract
   data/screening/ta_kept.csv     the records that go on (route full_text, or adjudicate while no adjudication has been applied)
   outputs/agreement.csv          percent agreement and Cohen's kappa between the two passes (an undefined kappa is `nan`)
-Adjudication: if data_raw/screening/adjudication/ exists, `collect` reads its CSVs (`id,decision,reason`) strictly and applies them
+Adjudication: if data_raw/screening/adjudication/ exists, `collect` reads its A*.csv files (`id,decision,reason`; any other CSV there is ignored) strictly and applies them
 to the records routed `adjudicate`: include becomes route full_text, exclude becomes route exclude, and the adjudicator's decision
 and reason go into their own columns (reason1 and reason2 keep the readers' words). It refuses an id not routed adjudicate, a
 routed id with no row, an id decided twice, a decision word other than include/exclude, and an exclusion whose reason does not
-start with acute_poisoning or poisoning_sequelae (duplicate_text too, for a record the duplicate rule sent to adjudication). A
-folder with no CSV raises; an absent folder means none was applied, and the summary says so.
+start with acute_poisoning or poisoning_sequelae (duplicate_text too, but only for a record the duplicate rule sent to
+adjudication, and only if it cites another record whose final route is full_text). A folder with no A*.csv raises; an absent folder means none was applied, and the summary says so.
 Nothing is written unless both passes are complete and well formed. Every pass that came back short, or with a row cut off
 (a safety-filter stop), is reported in one message with the batch and the ids it lacks. Language is never a reason: each
 record carries `language_status` (english, non_english, language_unknown; `pem.search.is_non_english`) so every stage can
@@ -370,17 +370,19 @@ def _decision_folder(paths, number):
     return folder
 
 
+ADJUDICATION_GLOB = "A*.csv"      # only A01.csv, A02.csv ...: a stray or scratch CSV in the folder is never read as adjudication
 ADJUDICATION_CODES = ("acute_poisoning", "poisoning_sequelae")   # what an adjudicated exclusion must name (docs/prompts/adjudicate.md)
 
 
 def read_adjudication(folder, adjudicate, duplicates=()):
-    """id -> (decision, reason) from every CSV in the adjudication folder, strictly: three columns, include or exclude, each id
+    """id -> (decision, reason) from every A*.csv in the adjudication folder, strictly: three columns, include or exclude, each id
     once, only ids routed `adjudicate`, every such id decided, and an exclusion whose reason starts with a poisoning code (a
-    duplicate_text exclusion is also allowed for an id in `duplicates`, which the duplicate rule sent to adjudication).
-    ValueError otherwise; nothing is applied silently."""
-    paths = sorted(Path(folder).glob("*.csv"))
+    duplicate_text exclusion is also allowed, for an id in `duplicates` only, which the duplicate rule sent to adjudication;
+    `check_duplicate_exclusions` then checks it against the final routes). ValueError otherwise; nothing is applied silently."""
+    paths = sorted(Path(folder).glob(ADJUDICATION_GLOB))
     if not paths:
-        raise ValueError(f"the adjudication folder {folder} holds no CSV file; remove the folder if there is no adjudication")
+        raise ValueError(f"the adjudication folder {folder} holds no {ADJUDICATION_GLOB} file; remove the folder if there is no "
+                         "adjudication")
     found = {}
     for path in paths:
         with open(path, encoding="utf-8-sig", newline="") as fh:
@@ -404,6 +406,18 @@ def read_adjudication(folder, adjudicate, duplicates=()):
     if undecided:
         raise ValueError(f"{len(undecided)} records routed adjudicate have no adjudication row, for example {undecided[:5]}")
     return found
+
+
+def check_duplicate_exclusions(judged, final):
+    """ValueError unless every adjudicated `duplicate_text` exclusion cites at least one id that exists, is not the record
+    itself and whose FINAL route is full_text: the standard `resolve_duplicate_routes` applies to the readers, checked after the
+    adjudication is applied so that two records excluding each other cannot both be dropped (the paper would vanish)."""
+    for record_id, (decision, reason) in sorted(judged.items()):
+        if decision != "exclude" or re.split(CODE_SPLIT, reason.lower(), maxsplit=1)[0] != "duplicate_text":
+            continue
+        if not any(other != record_id and final.get(other) == "full_text" for other in re.findall(r"R\d+", reason)):
+            raise ValueError(f"adjudication {record_id}: a duplicate_text exclusion must cite another record that goes on "
+                             f"(final route full_text); {reason!r} cites none, so the paper would be dropped")
 
 
 def collect_passes(root=ROOT):
@@ -435,6 +449,7 @@ def collect_passes(root=ROOT):
         judged = read_adjudication(paths["adjudication"], adjudicate, duplicates=redone)
         where = {i: (("full_text" if judged[i][0] == "include" else "exclude") if i in judged else route)
                  for i, route in where.items()}
+        check_duplicate_exclusions(judged, where)
     key_of = index[index["pass"] == "1"].set_index("batch_id")["key"].to_dict()
     language = dict(zip(table["key"], table["language"]))
     status = {None: "language_unknown", False: "english", True: "non_english"}

@@ -820,17 +820,64 @@ def test_collect_leaves_the_adjudication_files_byte_identical(tmp_path):
     assert path.read_bytes() == before
 
 
-def test_a_duplicate_sent_to_adjudication_may_be_excluded_as_duplicate_text_and_nothing_else_is_relaxed(tmp_path):
+# --- the duplicate_text allowance: narrow, checked against the FINAL routes ---------------------------------------------
+def _mutual_duplicates(tmp_path, adjudication):
+    """Records 1 and 2 cite each other as duplicates (both readers), so the duplicate rule sends both to adjudication."""
     _pool(tmp_path)
     ta.write_batches(tmp_path, max_chars=400)
     a, b = _ids_of(tmp_path, 1, 2)
     _decide_all(tmp_path, lambda n, key: ("exclude", f"duplicate_text {b if key.endswith('001') else a}")
                 if key[-3:] in ("001", "002") else ("exclude", "review"))
-    _adjudicate(tmp_path, {"A01.csv": [[a, "exclude", "duplicate_text of the other record"], [b, "include", "x"]]})
-    routes_ = ta.collect_passes(tmp_path) and pd.read_csv(tmp_path / "data" / "screening" / "ta_routes.csv", dtype=str,
-                                                          keep_default_na=False).set_index("batch_id")
+    _adjudicate(tmp_path, {"A01.csv": adjudication(a, b)})
+    return a, b
+
+
+def _routes_of(tmp_path):
+    return pd.read_csv(tmp_path / "data" / "screening" / "ta_routes.csv", dtype=str, keep_default_na=False).set_index("batch_id")
+
+
+def test_two_mutually_citing_duplicates_both_adjudicated_exclude_are_refused_not_dropped(tmp_path):
+    _mutual_duplicates(tmp_path, lambda a, b: [[a, "exclude", f"duplicate_text {b}"], [b, "exclude", f"duplicate_text {a}"]])
+    with pytest.raises(ValueError, match="duplicate_text"):
+        ta.collect_passes(tmp_path)
+    assert not (tmp_path / "data" / "screening" / "ta_routes.csv").exists()
+
+
+def test_an_adjudicated_duplicate_exclusion_citing_a_record_that_goes_on_is_accepted(tmp_path):
+    a, b = _mutual_duplicates(tmp_path, lambda a, b: [[a, "exclude", f"duplicate_text {b}"], [b, "include", "x"]])
+    ta.collect_passes(tmp_path)
+    routes_ = _routes_of(tmp_path)
     assert routes_.loc[a, "route"] == "exclude" and routes_.loc[b, "route"] == "full_text"
-    assert routes_.loc[a, "route_note"] == "duplicate_text_without_a_kept_record"
-    _adjudicate(tmp_path, {"A01.csv": [[a, "exclude", "review"], [b, "include", "x"]]})
+    kept = pd.read_csv(tmp_path / "data" / "screening" / "ta_kept.csv", dtype=str, keep_default_na=False)
+    assert list(kept["batch_id"]) == [b]
+
+
+@pytest.mark.parametrize("label, reason", [("cites nothing", lambda a, b: "duplicate_text"),
+                                           ("cites an id that does not exist", lambda a, b: "duplicate_text R9999"),
+                                           ("cites itself", lambda a, b: f"duplicate_text {a}")])
+def test_an_adjudicated_duplicate_exclusion_that_cites_no_record_that_goes_on_is_refused(tmp_path, label, reason):
+    _mutual_duplicates(tmp_path, lambda a, b: [[a, "exclude", reason(a, b)], [b, "include", "x"]])
+    with pytest.raises(ValueError, match="duplicate_text"):
+        ta.collect_passes(tmp_path)
+
+
+def test_duplicate_text_from_the_adjudicator_is_refused_for_a_record_the_duplicate_rule_did_not_send(tmp_path):
+    one, four = _adj_setup(tmp_path)                                # routed adjudicate for poisoning, not as a duplicate
+    (kept_one,) = _ids_of(tmp_path, 2)                              # a record that goes on, so the citation itself is fine
+    _adjudicate(tmp_path, {"A01.csv": [[one, "include", "x"], [four, "exclude", f"duplicate_text {kept_one}"]]})
     with pytest.raises(ValueError, match="an exclusion must start with"):
+        ta.collect_passes(tmp_path)
+
+
+def test_a_stray_csv_in_the_adjudication_folder_is_not_read(tmp_path):
+    one, four = _adj_setup(tmp_path)
+    _adjudicate(tmp_path, {"A01.csv": [[one, "include", "x"], [four, "exclude", "acute_poisoning y"]],
+                           "scratch.csv": [["R9999", "maybe", "junk"]], "notes_A02.csv": [[one, "include", "again"]]})
+    assert ta.collect_passes(tmp_path)["adjudication"]["read"] == 2
+
+
+def test_an_adjudication_folder_holding_only_a_stray_csv_is_refused(tmp_path):
+    _adj_setup(tmp_path)
+    _adjudicate(tmp_path, {"scratch.csv": [["R0001", "include", "x"]]})
+    with pytest.raises(ValueError, match=r"no A\*\.csv"):
         ta.collect_passes(tmp_path)
