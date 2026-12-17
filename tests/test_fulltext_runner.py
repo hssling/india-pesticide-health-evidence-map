@@ -471,3 +471,166 @@ def test_m4_a_real_author_pdf_is_still_full(tmp_path):
     root = make_repo(tmp_path, kept=("pmid:007",))
     put_author_pdf(root, "pmid_007", text="Author supplied results text. " * 80)
     assert run(lambda u: pytest.fail("network used"), lambda u: b"", root)["fetched"] == 1
+
+
+# ---- R1: Europe PMC answers 500 for a PMCID it does not hold; a control request tells record from service -----------------
+
+def http500(url):
+    raise urllib.error.HTTPError(url, 500, "Internal Server Error", None, None)
+
+
+def epmc_world(record_500=(), control_ok=True, log=None, others=not_found):
+    """Europe PMC: the PMCIDs in `record_500` answer 500 (the live behaviour for a PMCID it does not hold); the control PMCIDs
+    answer 200 JATS if `control_ok`, else 500; anything else is `others` (404 by default)."""
+    def get(url):
+        if log is not None:
+            log.append(url)
+        if "PMC2927996" in url or "PMC6618179" in url or "id=2927996" in url or "id=6618179" in url:
+            return JATS if control_ok else http500(url)
+        if any(p in url for p in record_500):
+            return http500(url)
+        return others(url)
+    return get
+
+
+def is_control(url):
+    return any(c in url for c in ("PMC2927996", "PMC6618179", "id=2927996", "id=6618179"))
+
+
+def test_r1_a_5xx_for_one_record_with_a_healthy_control_is_an_absence_with_its_own_source(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:4",))  # PMC44, abstract held
+    counts = run(epmc_world(record_500=("PMC44",)), lambda u: b"", root)
+    row = read_status(root).iloc[0]
+    assert counts["retrieval_failed"] == 0 and counts["abstract_only"] == 1
+    assert row["fulltext_status"] == "abstract_only" and row["source"] == "epmc_5xx_record_level"
+
+
+def test_r1_the_record_level_source_is_distinguishable_from_an_ordinary_no_open_copy(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:1", "pmid:4"))  # PMC11 is simply not open (404); PMC44 answers 500
+    run(epmc_world(record_500=("PMC44",)), lambda u: b"", root)
+    table = read_status(root).set_index("key")
+    assert table.at["pmid:1", "source"] == "not_obtained" and table.at["pmid:4", "source"] == "epmc_5xx_record_level"
+    assert table.at["pmid:1", "fulltext_status"] == table.at["pmid:4", "fulltext_status"] == "abstract_only"  # same status, told apart by source
+
+
+def test_r1_a_5xx_with_a_failing_control_is_retrieval_failed_never_an_absence(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:4",))
+    counts = run(epmc_world(record_500=("PMC44",), control_ok=False), lambda u: b"", root)
+    row = read_status(root).iloc[0]
+    assert counts["retrieval_failed"] == 1 and counts["abstract_only"] == 0
+    assert row["fulltext_status"] == "retrieval_failed" and row["source"] == "fetch_failed"
+
+
+def test_r1_a_control_that_answers_200_with_a_non_xml_page_is_not_a_healthy_service(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:4",))
+
+    def get(url):
+        if is_control(url):
+            return HTML_PAGE
+        if "PMC44" in url:
+            return http500(url)
+        return not_found(url)
+
+    assert run(get, lambda u: b"", root)["retrieval_failed"] == 1
+
+
+def test_r1_a_200_behaves_as_before_and_no_control_is_called(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:1", "pmid:007"))
+    log = []
+    counts = run(epmc_world(log=log), lambda u: b"", root)  # PMC11 404 -> absence; 007 has no PMCID
+    assert counts["abstract_only"] == 2 and counts["retrieval_failed"] == 0
+    assert not any(is_control(u) for u in log)
+
+
+def test_r1_a_200_with_text_gives_full_and_no_control_is_called(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:1",))
+    log = []
+
+    def get(url):
+        log.append(url)
+        return JATS
+
+    assert run(get, lambda u: b"", root)["fetched"] == 1 and not any(is_control(u) for u in log)
+
+
+def test_r1_no_control_is_called_when_nothing_5xxed_even_with_404s_and_403s(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:1", "pmid:4"))
+    log = []
+    run(epmc_world(log=log, others=lambda u: (_ for _ in ()).throw(urllib.error.HTTPError(u, 403, "x", None, None))),
+        lambda u: b"", root)
+    assert not any(is_control(u) for u in log)
+
+
+def test_r1_one_control_serves_several_failing_records_in_the_same_run(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:1", "pmid:4"))
+    log = []
+    counts = run(epmc_world(record_500=("PMC11", "PMC44"), log=log), lambda u: b"", root)
+    assert counts["retrieval_failed"] == 0
+    assert sum("europepmc" in u and is_control(u) for u in log) == 1  # one control request, two failing records
+    assert list(read_status(root)["source"]) == ["epmc_5xx_record_level"] * 2
+
+
+def test_r1_a_control_result_is_not_reused_for_ever(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:1", "pmid:4"))
+    log, now = [], [0.0]
+    run(epmc_world(record_500=("PMC11", "PMC44"), log=log), lambda u: b"", root, clock=lambda: now.__setitem__(0, now[0] + 500) or now[0])
+    assert sum("europepmc" in u and is_control(u) for u in log) == 2  # the clock jumps 500 s per reading: each result expired
+
+
+def test_r1_a_service_that_goes_down_after_a_good_control_is_caught_by_the_next_control(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:1", "pmid:4"))
+    state = {"down": False}
+    now = [0.0]
+
+    def get(url):
+        if is_control(url):
+            if state["down"]:
+                return http500(url)
+            return JATS
+        if "PMC11" in url:
+            return http500(url)
+        if "PMC44" in url:
+            state["down"] = True  # the outage begins here
+            return http500(url)
+        return not_found(url)
+
+    def clock():
+        now[0] += 500
+        return now[0]
+
+    run(get, lambda u: b"", root, clock=clock)
+    assert list(read_status(root)["fulltext_status"]) == ["abstract_only", "retrieval_failed"]
+
+
+def test_r1_the_rule_also_covers_the_pmc_efetch_path(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:4",))
+
+    def get(url):
+        if is_control(url):
+            return JATS
+        if "efetch" in url and "id=44" in url:
+            return http500(url)
+        return not_found(url)  # Europe PMC 404 first, then PMC efetch answers 5xx for this record
+
+    row = (run(get, lambda u: b"", root), read_status(root).iloc[0])[1]
+    assert row["source"] == "pmc_5xx_record_level" and row["fulltext_status"] == "abstract_only"
+
+
+def test_r1_a_5xx_from_openalex_is_still_a_failure_the_rule_does_not_cover_it(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:007",))  # no PMCID: OpenAlex only
+    log = []
+    counts = run(epmc_world(record_500=("openalex",), log=log), lambda u: b"", root)
+    assert counts["retrieval_failed"] == 1 and not any(is_control(u) for u in log)
+
+
+def test_r1_a_failure_elsewhere_in_the_same_record_outweighs_a_record_level_5xx(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:4",))
+
+    def get(url):
+        if is_control(url):
+            return JATS
+        if "europepmc" in url:
+            return http500(url)  # record-level (control healthy)
+        raise TimeoutError("PMC efetch times out: a real failure")
+
+    assert run(get, lambda u: b"", root)["retrieval_failed"] == 1

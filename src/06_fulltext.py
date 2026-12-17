@@ -30,6 +30,23 @@ not_obtained_text; the run prints it, and the script exits with status 1 until a
 PDF downloads from publisher sites are not counted (a site that refuses is not retried by other means); those of the API
 lookups (Europe PMC, PMC, OpenAlex) are.
 
+A 5xx FOR ONE RECORD IS NOT A DOWN SERVICE. Europe PMC answers HTTP 500 (not 404) for a PMCID it does not hold, so treating
+5xx as an outage would leave one stale identifier `retrieval_failed` for ever, and treating 5xx as absence would hide a real
+outage. So a 5xx on a Europe PMC `fullTextXML` request or a PMC efetch request (after the retries inside `http_get`) triggers a
+CONTROL REQUEST to the same service: a full-text request for a known-good PMCID (CONTROL_PMCIDS; the service is up if any one
+answers 200 with parseable JATS XML that has a body). Control healthy: the fault belongs to the record, which is written as an
+ABSENCE with its own source, `epmc_5xx_record_level` or `pmc_5xx_record_level`, so it is visible and countable and never merged
+with an ordinary "no open copy" (`not_obtained`); its status is abstract_only or not_obtained_text as usual. Control failing: the
+service is down, the record is `retrieval_failed`, and the exit status is 1. One control result (healthy or failing) is kept for
+CONTROL_TTL seconds and serves every failing record in that window, so a run makes one control request per service per window,
+not one per failure, and a service that goes down mid-run is caught when the window expires. No control is made unless a 5xx
+occurred. The rule covers ONLY Europe PMC fullTextXML and PMC efetch; a 5xx from OpenAlex stays a failure (OpenAlex says 404
+for a DOI it does not hold). A failure elsewhere in the same record (timeout, 403, unparseable 200) still makes it
+retrieval_failed. The body of the error (a Spring-style JSON naming our path) is deliberately NOT used as a signal.
+
+`require_pdf_reader()` stops a run even when no author PDF will be fetched: that is intended (open-access PDFs from OpenAlex
+need the reader too, and finding the dependency missing once, up front, beats finding it record by record).
+
 RESUMABLE: a record whose text is already on disk is not fetched again; a re-run retries only the rest and reports both counts
 (a record that failed before, or whose author PDF has since been supplied, is simply tried again). status.csv is rewritten
 after every record, so a stop part-way loses nothing, and a failure on one record leaves that record without text and the run
@@ -39,6 +56,7 @@ shows none).
 import json
 import logging
 import sys
+import time
 import urllib.error
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -47,7 +65,7 @@ import pandas as pd
 
 from import_guard import assert_pem_is_local
 from pem.fetch import http_get
-from pem.fulltext import _file_name, fetch
+from pem.fulltext import EPMC_XML, PMC_XML, _file_name, fetch
 
 ROOT = Path(__file__).resolve().parents[1]
 LOG = logging.getLogger("pem.fulltext_runner")
@@ -108,20 +126,67 @@ def _parses(url, body):
     return True
 
 
-def watching(get, failures):
-    """`get` that appends every transport failure to `failures` (including a 200 whose body does not parse) and otherwise
-    passes everything through unchanged, so `fetch` behaves exactly as before."""
-    def watched(url):
+CONTROL_PMCIDS = ("PMC2927996", "PMC6618179")  # old, stable, open-access records that answered 200 with full JATS on 2026-12-18
+CONTROL_TTL = 120  # seconds one control result is reused
+
+
+def _service_of(url):
+    """'epmc' or 'pmc' for the two full-text URLs the 5xx rule covers, else None."""
+    if url.startswith(EPMC_XML.split("{}")[0]) and url.endswith("/fullTextXML"):
+        return "epmc"
+    if url.startswith(PMC_XML.split("{}")[0]):
+        return "pmc"
+    return None
+
+
+class Watcher:
+    """The getter handed to `fetch`. It passes everything through unchanged, and records, for the record being fetched:
+    `failures` (transport failures, including a 200 whose body does not parse, and a 5xx while the service's control fails)
+    and `record_level` (a 5xx while the service's control request succeeds: the fault is the record's, not the service's)."""
+
+    def __init__(self, get, clock=time.monotonic, ttl=CONTROL_TTL):
+        self.get, self.clock, self.ttl, self.controls = get, clock, ttl, {}
+        self.failures, self.record_level = [], []
+
+    def start_record(self):
+        self.failures, self.record_level = [], []
+
+    def _healthy(self, service):
+        """One control request per service per `ttl` seconds: True if the service answered a known-good record."""
+        cached = self.controls.get(service)
+        if cached is not None and self.clock() - cached[0] < self.ttl:
+            return cached[1]
+        urls = [EPMC_XML.format(c) for c in CONTROL_PMCIDS] if service == "epmc" else [PMC_XML.format(c.removeprefix("PMC"))
+                                                                                       for c in CONTROL_PMCIDS]
+        ok = False
+        for url in urls:
+            try:
+                body = self.get(url)
+                ET.fromstring(body)
+                ok = "<body" in body
+            except Exception:  # noqa: BLE001 - a control that errors in any way says the service is not healthy
+                ok = False
+            if ok:
+                break
+        self.controls[service] = (self.clock(), ok)
+        return ok
+
+    def __call__(self, url):
         try:
-            body = get(url)
+            body = self.get(url)
         except Exception as error:
-            if is_transport_failure(error):
-                failures.append((url, type(error).__name__))
+            service = _service_of(url)
+            if isinstance(error, urllib.error.HTTPError) and error.code >= 500 and service is not None:
+                if self._healthy(service):
+                    self.record_level.append((service, url, error.code))
+                else:
+                    self.failures.append((url, f"HTTP {error.code}, control failed"))
+            elif is_transport_failure(error):
+                self.failures.append((url, type(error).__name__))
             raise
         if not _parses(url, body):
-            failures.append((url, "unparseable 200 body"))
+            self.failures.append((url, "unparseable 200 body"))
         return body
-    return watched
 
 
 def require_pdf_reader():
@@ -134,11 +199,11 @@ def require_pdf_reader():
                            "(`pip install pymupdf`) and run again. Nothing was written") from error
 
 
-def run(get, get_bytes, root=ROOT):
+def run(get, get_bytes, root=ROOT, clock=time.monotonic):
     """Fetch what is not yet on disk. Returns {"already_on_disk", "fetched", "abstract_only", "not_obtained_text",
     "retrieval_failed"}: `already_on_disk` records were skipped, `fetched` got a text in this run, and the rest are the
     records still without one (retrieval_failed: a transport failure stopped the look, so the answer is not "no open copy").
-    `get(url)` returns text and `get_bytes(url)` bytes."""
+    `get(url)` returns text and `get_bytes(url)` bytes; `clock` times the control results (tests inject one)."""
     require_pdf_reader()
     root = Path(root)
     records = load_kept(root)
@@ -157,6 +222,7 @@ def run(get, get_bytes, root=ROOT):
         pd.DataFrame([rows[r["key"]] for r in records if r["key"] in rows], columns=COLUMNS, dtype=str).to_csv(
             status_path, index=False, encoding="utf-8", lineterminator="\n")
 
+    watcher = Watcher(get, clock)
     try:
         for record in records:
             target = text_dir / f"{_file_name(record['key'])}.txt"
@@ -169,10 +235,11 @@ def run(get, get_bytes, root=ROOT):
                                        "path": relative}
                 write()
                 continue
-            failures = []
+            watcher.start_record()
+            failures = watcher.failures
             text, source, error_seen = None, "not_obtained", None
             try:
-                text, source = fetch(record, watching(get, failures), author_dir, get_bytes=get_bytes,
+                text, source = fetch(record, watcher, author_dir, get_bytes=get_bytes,
                                      oa_dir=root / "data_raw" / "fulltext" / "oa_pdf")
             except Exception as error:  # noqa: BLE001 - one record's failure must not stop the run or lose the others
                 error_seen = error
@@ -185,6 +252,8 @@ def run(get, get_bytes, root=ROOT):
                 LOG.warning("%s: no text after %d transport failure(s), e.g. %s; recorded as retrieval_failed", record["key"],
                             len(failures), failures[0] if failures else repr(error_seen))
                 source = "fetch_failed"
+            if source == "not_obtained" and text is None and watcher.record_level:
+                source = f"{watcher.record_level[0][0]}_5xx_record_level"  # an absence, told apart from a plain no-open-copy
             if source == "fetch_failed":
                 status = "retrieval_failed"
             else:
