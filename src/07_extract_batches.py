@@ -37,11 +37,14 @@ numbers (1.8 is 1.80; 1,200 is 1200; exact, no rounding), State lists without or
 columns (population, design, exposure, outcome, outcome_text, notes) differ in words between any two readers, which would send
 every paper to the adjudicator for nothing (population labels have their own reconciling pass, docs/prompts/population_group.md);
 `level`, `active`, `cls` and `linked_reports` are set by code; `fulltext_status` is checked against the manifest. A test fails if
-a column is in neither list. `collect` writes, in data/extraction/ (committed: values, no source text):
+a column is in neither list. The wording of those free-text columns has one reader (pass 1's is kept; DEV-6), EXCEPT where it
+matters to the code: `pem.evidence.screen` reads `exposure` and `outcome`, so it is run on each pass's paper row and the two verdicts
+(keep, reason, layer, also_biomarker) are compared (`rule_disagreements`); a difference, or a row the rule cannot run on, routes the
+paper to adjudication even if every compared field agrees, and its paper row is then not in agreed.csv. `collect` writes, in data/extraction/ (committed: values, no source text):
   pass1.csv, pass2.csv   each reader's rows as read
   agreed.csv             the rows both readers agree on, as the primary reader (pass 1) wrote them (so the free text is its wording)
   disagreements.csv      key, paper, pesticide_as_named, outcome_group, row_type, field, pass1, pass2: one line per differing field,
-                         or field `row` (present / absent) where only one reader wrote the row: the input of docs/prompts/adjudicate.md
+                         or field `row` (present / absent) where only one reader wrote the row, or `rule_verdict` / `rule:<part>` for the rule check: the input of docs/prompts/adjudicate.md
 """
 import csv
 import math
@@ -52,7 +55,7 @@ from pathlib import Path
 import pandas as pd
 
 from import_guard import assert_pem_is_local
-from pem.evidence import ASSOCIATION_COLUMNS, EXTRACT_COLUMNS, PAPER_COLUMNS
+from pem.evidence import ASSOCIATION_COLUMNS, EXTRACT_COLUMNS, PAPER_COLUMNS, screen
 from pem.fulltext import _file_name
 from pem.review import reconcile
 
@@ -341,6 +344,42 @@ def _tuple(row):
     return (row["paper"], _norm(row["pesticide_as_named"]), _norm(row["outcome_group"]))
 
 
+RULE_PARTS = ("keep", "reason", "layer", "also_biomarker")
+
+
+def rule_verdict(row):
+    """The verdict of `pem.evidence.screen` on one reader's paper row, as {keep, reason, layer, also_biomarker} text, or
+    {"error": message} if the rule cannot run on the row (a required yes/no field that is neither, an unknown design group).
+    The rule reads the free-text `exposure` and `outcome` (poisoning words, outcome classification) and the coded
+    `design_group` (the rule's `design`), so two readers who code alike can still land in different places (DEV-6)."""
+    try:
+        out = screen({**row, "design": row["design_group"]})
+    except (ValueError, KeyError, TypeError) as err:
+        return {"error": f"{type(err).__name__}: {err}"}
+    return {part: str(out[part]) for part in RULE_PARTS}
+
+
+def _verdict_text(verdict):
+    return f"error: {verdict['error']}" if "error" in verdict else " ".join(f"{p}={verdict[p]}" for p in RULE_PARTS)
+
+
+def rule_disagreements(pass1, pass2):
+    """Lines (DISAGREEMENT_COLUMNS) for each paper whose rule verdict differs between the passes, or cannot be computed for
+    either: one `rule_verdict` line carrying both whole verdicts, then one `rule:<part>` line for each part that differs."""
+    lines = []
+    two = {r["paper"]: r for r in pass2[pass2["row_type"] == "paper"].to_dict("records")}
+    for row in pass1[pass1["row_type"] == "paper"].to_dict("records"):
+        first, second = rule_verdict(row), rule_verdict(two[row["paper"]])
+        if "error" not in first and "error" not in second and first == second:
+            continue
+        base = {"key": row["paper"], "paper": row["paper"], "pesticide_as_named": "", "outcome_group": "", "row_type": "paper"}
+        lines.append({**base, "field": "rule_verdict", "pass1": _verdict_text(first), "pass2": _verdict_text(second)})
+        if "error" not in first and "error" not in second:
+            lines += [{**base, "field": f"rule:{part}", "pass1": first[part], "pass2": second[part]}
+                      for part in RULE_PARTS if first[part] != second[part]]
+    return lines
+
+
 def reconcile_passes(pass1, pass2):
     """(agreed, disagreements) for two collected frames: `agreed` the primary reader's rows that both agree on (EXTRACT_COLUMNS,
     in the order the reader wrote them), `disagreements` the long frame of DISAGREEMENT_COLUMNS."""
@@ -364,6 +403,9 @@ def reconcile_passes(pass1, pass2):
             for name in fields:
                 if _norm(rec[name]) != _norm(rec[name + "_2"]):
                     lines.append({**base, "field": name, "pass1": first[name], "pass2": second[name]})
+    by_rule = rule_disagreements(pass1, pass2)          # a paper whose rule verdicts differ is not agreed, whatever its coded fields say
+    lines += by_rule
+    agreed_keys -= {("paper", line["paper"], "", "") for line in by_rule}
     keep = [i for i, r in enumerate(pass1.to_dict("records")) if (r["row_type"],) + _tuple(r) in agreed_keys]
     return pass1.iloc[keep].reset_index(drop=True), pd.DataFrame(lines, columns=DISAGREEMENT_COLUMNS)
 
@@ -390,7 +432,7 @@ def collect_passes(root=ROOT):
         frame.to_csv(paths["out"] / name, index=False, encoding="utf-8", lineterminator="\n")
     disputed_rows = len(disagreements.drop_duplicates(["key", "row_type"]))
     return {"papers": len(manifest), "rows": {n: len(f) for n, f in frames.items()}, "agreed": len(agreed),
-            "disputed_rows": disputed_rows, "disagreement_lines": len(disagreements),
+            "disputed_rows": disputed_rows, "rule_disputed_papers": int((disagreements["field"] == "rule_verdict").sum()), "disagreement_lines": len(disagreements),
             "by_field": disagreements["field"].value_counts().to_dict()}
 
 

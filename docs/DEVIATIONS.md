@@ -17,7 +17,7 @@ is read together with this log.
 
 | DEV-4 | 17 December 2026 | Four pass-2 decisions carry the reason word `no_pesticide_exposure`, which is not one of the nine frozen codes in `pem.screen.TA_REASONS`. The frozen vocabulary is not changed and the four records are excluded, as both readers excluded them; for the PRISMA exclusion table they are counted as a tenth, separately labelled reason, 'no pesticide exposure studied'. `src/04_ta_batches.py collect` reads a normalised copy of each pass folder in which that one word is carried by the frozen code `out_of_scope_outcome` with the reader's own word kept as the note (`out_of_scope_outcome: no_pesticide_exposure`); the readers' files are not edited, and any other word outside the nine codes is still refused. | yes (the two passes were complete: 3,160 paired decisions, 97.91% agreement, kappa 0.820) | The frozen code list has no word for a record that studies no pesticide at all, which a search with a 272-name molecule arm will certainly retrieve. The second reader flagged the gap rather than forcing a wrong code; the first reader forced three into `out_of_scope_outcome` (wrong: the outcome is in scope, the exposure is absent) and one into `animal_or_in_vitro` (wrong: it is a human taxonomy note). No record's include/exclude changes, and `pem.review.ta_route` inspects reasons only for poisoning words, so routing is unaffected. |
 | DEV-5 | 17 December 2026 | The retraction check is wider than the plan's. (a) Crossref is asked for every record that has a DOI, not only for records with no PMID; for a record with a PMID that query is *supplementary* (its failure does not stop a clean PubMed answer from clearing the record, and a retraction it finds always stands), while PubMed (for a record with a PMID) and Crossref (for a record with a DOI and no PMID) are the *required* queries. (b) Two signals are added to the plan's PubMed types: the `CommentsCorrections` link types `RetractionIn` (this record has been retracted) and `RetractionOf` (this record is a notice), and PubMed's current label `Retraction Notice` beside the plan's older `Retraction of Publication`. (c) For Crossref, `updated-by` and `update-to` entries of type retraction and the work type `retraction` are read, not only the record. All three change which records are flagged only by adding detection. | no (the PubMed XML of two known public records, PMID 9500320 and PMID 20137807, neither in this study's pool, was read to see the live label strings; no kept record's retraction status was retrieved) | All three run in the direction of finding MORE retractions, never fewer: each adds a way for a record to be flagged and none removes one. A retracted paper leaves the study as `retracted`; a notice is not a study. The `signal` column of `outputs/retractions.csv` names the signal that fired, so a paper and a notice are told apart. A record is `not_retracted` only if every required query answered. |
-| DEV-6 | 18 December 2026 | The two extraction passes are compared, agreement and adjudication are computed, and the reported agreement is measured on the coded and numeric fields only (`src/07_extract_batches.py`: `PAPER_FIELDS`, `ASSOCIATION_FIELDS`). Not compared: the free-text columns `population`, `design`, `exposure`, `outcome`, `outcome_text` and `notes`, and the columns filled by code (`active`, `cls`, `level`, `linked_reports`). For those columns the value kept is the primary reader's (pass 1); pass 2's values stay in its raw file and in `data/extraction/pass2.csv` for audit, and no disagreement in them is adjudicated. | no (the extraction batches had not been sent to either reader) | The plan has two passes read each text and disagreements settled by a re-reading. Wording differs between any two readers, so comparing it would send substantially every paper to the adjudicator with no gain in accuracy. For these columns the study has one reader, not two; the paper says so. See DEV-6 in full for what the choice can and cannot move. |
+| DEV-6 | 18 December 2026 | The two extraction passes are compared, agreement and adjudication are computed, and the reported agreement is measured on the coded and numeric fields only (`src/07_extract_batches.py`: `PAPER_FIELDS`, `ASSOCIATION_FIELDS`). Not compared: the free-text columns `population`, `design`, `exposure`, `outcome`, `outcome_text` and `notes`, and the columns filled by code (`active`, `cls`, `level`, `linked_reports`). For those columns the value kept is the primary reader's (pass 1); pass 2's values stay in its raw file and in `data/extraction/pass2.csv` for audit, and no disagreement in their wording is adjudicated; but the verdict of the eligibility rule (`pem.evidence.screen`, which reads `exposure` and `outcome`) is computed on both passes and compared, and a difference in `keep`, reason or `layer` goes to adjudication. | no (the extraction batches had not been sent to either reader) | The plan has two passes read each text and disagreements settled by a re-reading. Wording differs between any two readers, so comparing it would send substantially every paper to the adjudicator with no gain in accuracy. For the wording of these columns the study has one reader, not two; the paper says so. See DEV-6 in full for what the choice can and cannot move. |
 
 ## DEV-1 in full
 
@@ -144,7 +144,7 @@ of the PRISMA flow with these signals and the `unreachable` and `not_held` resid
 
 ## DEV-6 in full
 
-**Agreement is measured on coded and numeric fields; the free-text columns have one reader.** 18 December 2026. Results seen:
+**Agreement is measured on coded and numeric fields; the wording of the free-text columns has one reader, and the eligibility rule is run on both.** 18 December 2026. Results seen:
 no (the extraction batches had not been sent to either reader).
 
 The plan (Eligibility and extraction) says the same two passes read each text with the extraction form and disagreements are
@@ -158,21 +158,30 @@ numbers (1.8 is 1.80, exact, no rounding) and State lists without order.
 **Not compared:** `population`, `design`, `exposure`, `outcome`, `outcome_text`, `notes` (free text) and `active`, `cls`,
 `level`, `linked_reports` (filled or overwritten by code); `fulltext_status` is checked against what the reader was given.
 For every excluded column the value kept in `data/extraction/agreed.csv` is pass 1's. Pass 2's values are kept in its raw
-file and in `data/extraction/pass2.csv`, and are available for audit. A disagreement in one of these columns is neither counted
-in the agreement figures nor sent to the adjudicator. **For these columns the study has one reader, not two.**
+file and in `data/extraction/pass2.csv`, and are available for audit. A disagreement in the wording of one of these columns is neither counted
+in the agreement figures nor sent to the adjudicator, unless it changes the eligibility rule's verdict (next paragraph). **For the wording of
+these columns the study has one reader, not two.**
 
 **Why.** Two readers never word a free-text field alike; comparing wording would send substantially every paper to adjudication
 and would not make the data better. Population labels have their own reconciling pass (`docs/prompts/population_group.md`).
 
-**What this can and cannot move.** The headline (`pem.linkage.headline`, `n_no_study`) is computed from the association
-records' `level`, `active` and `layer` (from `outcome_group`, a compared key), the paper's `design_group` and `eligibility`
-(both compared), so a disagreement in wording cannot reach it through the values themselves. Two of the excluded columns do
-reach the eligibility rules in code, and this is stated rather than left out: `pem.evidence.eligible` and `screen` read
-`exposure` and `outcome` (the poisoning rule, outcome classification into the layers, the out-of-scope list), and they read
-pass 1's text. A paper whose poisoning wording or outcome wording is in pass 2's text and not in pass 1's is not routed by the
-rule on that wording. The coded `eligibility`, `reason` and `layer` of both readers are compared, so a reader that judged the
-paper poisoning, out of scope or biomarker-only disagrees with the other there and the paper goes to adjudication; what is lost
-is only the rule's second look at the second reader's wording. The effect runs either way (a paper kept that the rule would have
-routed, or the reverse); it is not claimed to be in one direction. `population` feeds the linking of reports into studies, which
-changes counts of studies, not whether a molecule has a study. The paper reports agreement for the compared fields only and
-says that exposure and outcome wording had one reader.
+**The rule's verdict is compared on both passes.** Because `pem.evidence.screen` reads the free-text `exposure` and `outcome` (the
+poisoning rule; the classification of the outcome into the layers, the out-of-scope list and `outcome_unclassified`) and the coded
+`design_group`, the code runs `screen` on each pass's paper row and compares the two verdicts (`keep`, the reason code, `layer`,
+and `also_biomarker`). Any difference sends the paper to adjudication **even when every compared coded field agrees**: two readers
+who code alike but describe the exposure or outcome differently enough that the rule lands in different places are caught. A row on
+which the rule cannot run (a required yes/no field that is neither, an unknown design group) is sent as well. The line in
+`data/extraction/disagreements.csv` has the field `rule_verdict` and carries both whole verdicts, with one `rule:<part>` line for
+each part that differs, so the adjudicator sees why the paper was sent; the paper's row is then not in `agreed.csv`.
+
+**What this can and cannot move.** The wording of the free-text columns is still single-reader: pass 1's wording is kept, pass 2's
+is kept for audit, and a difference in wording that leaves the rule's verdict and every coded field unchanged is neither counted
+nor adjudicated. The headline (`pem.linkage.headline`, `n_no_study`) is computed from the association records' `level`, `active` and
+`layer` (from `outcome_group`, a compared key), the paper's `design_group` and `eligibility` (both compared). Wording can reach
+those only through the rule, and the rule's verdict is now compared, so a wording difference that would change `eligibility`, `reason`
+or `layer` is adjudicated and not resolved in pass 1's favour. What is genuinely lost is what no rule reads: the second reader's
+wording of `population`, `design`, `outcome_text` and `notes`. `population` feeds the linking of reports into studies, which changes
+counts of studies, not whether a molecule has a study. The check covers the rule as coded in `pem.evidence` and nothing else: a
+paper's exposure or outcome that neither reader's wording makes the rule notice is not caught, and no direction of any residual
+effect is claimed. The paper reports agreement for the compared fields, says that the wording of the free-text columns had one
+reader, and says that the eligibility rule's verdict was compared on both passes for every paper.

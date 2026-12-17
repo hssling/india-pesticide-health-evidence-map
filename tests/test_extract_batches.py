@@ -498,5 +498,60 @@ def test_dev6_logs_the_columns_with_one_reader_and_names_every_one_the_code_leav
     for column in ("population", "design", "exposure", "outcome", "outcome_text", "notes", "active", "cls", "level", "linked_reports"):
         assert column in eb.NOT_COMPARED and column in full
     assert "pass 1" in full and "one reader, not two" in full and "pass2.csv" in full
-    assert "exposure" in full and "poisoning rule" in full               # the two columns that do reach the eligibility rules
+    assert "poisoning rule" in full and "pem.evidence.screen" in full and "rule_verdict" in full   # exposure/outcome reach the rule
+    assert "even when every compared coded field agrees" in full and "no direction" in full
+    assert "none of the excluded fields" not in full.lower()                                        # the sentence that was false
     assert "coded and numeric fields only" in rows[0]
+
+
+# ---- the rule's verdict is computed on both passes and compared ------------------------------------------------------
+
+def _two_readers(tmp_path, wording1, wording2, **both):
+    """pmid:1 read by two readers whose coded fields all agree and whose free-text exposure/outcome differ as given."""
+    root = good_repo(tmp_path)
+    eb.write_batches(root)
+    status = {"pmid:1": "full", "pmid:2": "abstract_only", "pmid:4": "full"}
+
+    def rows(words):
+        return [paper_row(k, s, **({**words, **both} if k == "pmid:1" else {})) for k, s in status.items()]
+    returned(root, 1, rows(wording1))
+    returned(root, 2, rows(wording2))
+    summary = eb.collect_passes(root)
+    return root, summary, read(root, "disagreements.csv"), read(root, "agreed.csv")
+
+
+def test_two_readers_who_code_alike_but_word_the_exposure_so_the_rule_disagrees_go_to_adjudication(tmp_path):
+    """The decisive case: every compared coded field agrees (eligibility include, layer main, ...), but pass 2 describes the
+    exposure as an acute poisoning, so the rule (pem.evidence.screen) sends it to adjudication and pass 1's wording does not."""
+    root, summary, bad, agreed = _two_readers(tmp_path, {"exposure": "pesticide sprayers", "outcome": "leukaemia"},
+                                              {"exposure": "acute organophosphate poisoning cases", "outcome": "leukaemia"})
+    assert not set(bad["field"]) & set(eb.PAPER_FIELDS)                    # no coded field disagreed: only the rule did
+    lines = bad[bad["paper"] == "pmid:1"]
+    assert set(lines["row_type"]) == {"paper"} and set(lines["key"]) == {"pmid:1"}
+    verdict = lines[lines["field"] == "rule_verdict"].iloc[0]
+    assert "reason=include" in verdict["pass1"] and "reason=poisoning_to_adjudicate" in verdict["pass2"]   # both verdicts named
+    assert "layer=main" in verdict["pass1"] and "layer=None" in verdict["pass2"]     # the poisoning verdict carries no layer
+    assert dict(zip(lines["field"], zip(lines["pass1"], lines["pass2"])))["rule:reason"] == ("include", "poisoning_to_adjudicate")
+    assert "pmid:1" not in set(agreed[agreed["row_type"] == "paper"]["paper"])    # its paper row is not "agreed"
+    assert {"pmid:2", "pmid:4"} <= set(agreed["paper"]) and summary["rule_disputed_papers"] == 1
+
+
+def test_a_difference_in_layer_alone_routes(tmp_path):
+    _, _, bad, _ = _two_readers(tmp_path, {"outcome": "leukaemia"}, {"outcome": "micronucleus frequency"})
+    lines = bad[bad["paper"] == "pmid:1"]
+    assert set(lines["field"]) == {"rule_verdict", "rule:layer"}
+    assert dict(zip(lines["field"], zip(lines["pass1"], lines["pass2"])))["rule:layer"] == ("main", "biomarker")
+
+
+def test_wording_that_leaves_the_rules_verdict_unchanged_does_not_route(tmp_path):
+    _, summary, bad, agreed = _two_readers(tmp_path, {"exposure": "sprayers", "outcome": "leukaemia"},
+                                           {"exposure": "pesticide applicators in orchards", "outcome": "lymphoma and myeloma"})
+    assert bad.empty and summary["rule_disputed_papers"] == 0
+    assert "pmid:1" in set(agreed["paper"])
+
+
+def test_a_rule_that_cannot_run_on_a_paper_row_routes_it_with_the_error_named(tmp_path):
+    """`human` = unknown makes pem.evidence.eligible raise in both passes: identical, but no verdict exists, so a person looks."""
+    _, _, bad, _ = _two_readers(tmp_path, {}, {}, human="unknown")
+    line = bad[(bad["paper"] == "pmid:1") & (bad["field"] == "rule_verdict")].iloc[0]
+    assert "error" in line["pass1"] and "error" in line["pass2"] and "human" in line["pass1"]
