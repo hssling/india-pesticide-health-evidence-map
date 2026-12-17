@@ -7,9 +7,13 @@ by OpenAlex) and writes
   data_raw/fulltext/text/<key>.txt   the kept sections of the text (git-ignored: third-party text; open PDFs go to
                                      data_raw/fulltext/oa_pdf/, also git-ignored)
   data/fulltext/status.csv           key, fulltext_status, source, path   (committed: no text)
-`fulltext_status`: full (a text was obtained), abstract_only (no text, but the abstract is held), not_obtained_text (neither,
-or the file is not the paper: an author PDF with no text layer or too little text, `source` author_pdf_no_text, or one that
-cannot be opened, author_pdf_unreadable), and retrieval_failed (see below). None of them removes a record from the study.
+`fulltext_status`: full (a text was obtained), abstract_only (no text, but the abstract is held), not_obtained_text (neither), and
+retrieval_failed (see below). None of them removes a record from the study. An author PDF that is not the paper (no text layer
+or under 1,000 characters, `source` author_pdf_no_text; or one that cannot be opened, author_pdf_unreadable) is discarded, its
+text never kept or shown to a reader: the record is abstract_only if its abstract is held (it stays extractable; the protocol
+treats abstract-only records as included, and not_obtained_text would shrink the included set towards the study's hypothesis)
+and not_obtained_text if not, and `source` keeps the discard visible. A genuine very short letter under the floor is the
+author's to resolve.
 `fulltext_status` ALONE tells abstract_only from not_obtained_text: the `source` column is `not_obtained` for both (the
 fetcher's word for "no text"), and `path` is empty for both, so a later count of abstract-only papers must read
 `fulltext_status`, never infer the status from source or from a missing file.
@@ -148,9 +152,10 @@ def run(get, get_bytes, root=ROOT):
                 source = "fetch_failed"
             if source == "fetch_failed":
                 status = "retrieval_failed"
-            elif source in ("author_pdf_no_text", "author_pdf_unreadable"):
-                status = "not_obtained_text"  # protocol: a text that is not the paper is never judged from its title
             else:
+                # text is None for a discarded author PDF, so status_of gives abstract_only when the abstract is held (the
+                # record stays extractable, as the protocol treats abstract-only records) and not_obtained_text when it is
+                # not; the stub or title-page text is never kept or shown to a reader, and `source` records the discard
                 status = status_of({"text": text, "abstract": record["abstract"]})
             if status == "full":
                 target.write_text(text, encoding="utf-8", newline="\n")

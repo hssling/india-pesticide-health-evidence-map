@@ -356,28 +356,46 @@ def put_author_pdf(root, key, text=None, raw=None):
     (folder / f"{key}.pdf").write_bytes(raw)
 
 
-def test_m4_an_author_pdf_with_no_text_layer_is_not_obtained_text_not_abstract_only(tmp_path):
+def test_m4_an_author_pdf_with_no_text_layer_and_an_abstract_held_is_abstract_only_with_the_discard_recorded(tmp_path):
     root = make_repo(tmp_path, kept=("pmid:007",))  # this record HOLDS an abstract
     put_author_pdf(root, "pmid_007")  # a blank page: a scan without a text layer
     counts = run(lambda u: pytest.fail("network used"), lambda u: b"", root)
     row = read_status(root).iloc[0]
+    assert counts["abstract_only"] == 1 and counts["not_obtained_text"] == 0 and counts["fetched"] == 0
+    assert row["fulltext_status"] == "abstract_only" and row["source"] == "author_pdf_no_text" and row["path"] == ""
+    assert not (root / "data_raw/fulltext/text/pmid_007.txt").exists()  # the stub text is never kept for a reader
+
+
+def test_m4_an_author_pdf_with_no_text_layer_and_no_abstract_is_not_obtained_text(tmp_path):
+    root = make_repo(tmp_path, kept=("doi:10.2/b",))  # this record has NO abstract
+    put_author_pdf(root, "doi_10.2_b")
+    counts = run(lambda u: pytest.fail("network used"), lambda u: b"", root)
+    row = read_status(root).iloc[0]
     assert counts["not_obtained_text"] == 1 and counts["abstract_only"] == 0
     assert row["fulltext_status"] == "not_obtained_text" and row["source"] == "author_pdf_no_text" and row["path"] == ""
+
+
+def test_m4_an_author_pdf_that_is_only_a_title_page_is_not_the_paper_but_the_abstract_stays(tmp_path):
+    root = make_repo(tmp_path, kept=("pmid:007",))
+    put_author_pdf(root, "pmid_007", text="Title page. Journal of Things. Volume 3.")
+    assert run(lambda u: pytest.fail("network used"), lambda u: b"", root)["abstract_only"] == 1
     assert not (root / "data_raw/fulltext/text/pmid_007.txt").exists()
 
 
-def test_m4_an_author_pdf_that_is_only_a_title_page_is_not_the_paper(tmp_path):
-    root = make_repo(tmp_path, kept=("pmid:007",))
-    put_author_pdf(root, "pmid_007", text="Title page. Journal of Things. Volume 3.")
-    assert run(lambda u: pytest.fail("network used"), lambda u: b"", root)["not_obtained_text"] == 1
-
-
-def test_m4_an_author_pdf_that_cannot_be_opened_is_not_obtained_text_and_not_a_retryable_failure(tmp_path):
+def test_m4_an_unreadable_author_pdf_with_an_abstract_is_abstract_only_and_not_a_retryable_failure(tmp_path):
     root = make_repo(tmp_path, kept=("pmid:007",))
     put_author_pdf(root, "pmid_007", raw=b"this is not a pdf")
     counts = run(lambda u: pytest.fail("network used"), lambda u: b"", root)
-    assert counts["not_obtained_text"] == 1 and counts["retrieval_failed"] == 0
-    assert read_status(root).iloc[0]["source"] == "author_pdf_unreadable"
+    assert counts["abstract_only"] == 1 and counts["retrieval_failed"] == 0
+    row = read_status(root).iloc[0]
+    assert row["fulltext_status"] == "abstract_only" and row["source"] == "author_pdf_unreadable"
+
+
+def test_m4_an_unreadable_author_pdf_with_no_abstract_is_not_obtained_text(tmp_path):
+    root = make_repo(tmp_path, kept=("doi:10.2/b",))
+    put_author_pdf(root, "doi_10.2_b", raw=b"this is not a pdf")
+    row = (run(lambda u: pytest.fail("network used"), lambda u: b"", root), read_status(root).iloc[0])[1]
+    assert row["fulltext_status"] == "not_obtained_text" and row["source"] == "author_pdf_unreadable"
 
 
 def test_m4_a_real_author_pdf_is_still_full(tmp_path):
