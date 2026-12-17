@@ -1,0 +1,5 @@
+source,query_key,search_date,hit_count,retrieved,count_provenance
+pubmed,main_pubmed,2026-12-17,1810,1810,registered
+europepmc,main_europepmc,2026-12-17,1796,1796,registered
+pubmed,biomarker_pubmed,2026-12-17,1230,1230,phase2_baseline
+europepmc,biomarker_europepmc,2026-12-17,1143,1143,registered
