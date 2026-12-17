@@ -14,7 +14,7 @@ Counting rules, which keep the two tables consistent with each other:
 import pandas as pd
 
 from pem.hazard import hazard_of
-from pem.names import class_of, fig3_group, status_today
+from pem.names import class_of, fig3_group, known_classes, status_today
 
 RECORD_COLUMNS = ["study_id", "layer", "design_group", "level", "active", "cls", "outcome_group", "direction", "rob_tier"]
 TARGET_TIERS = ("3", "2")  # the gap list: tier 3 is the main list, tier 2 the supplement
@@ -33,12 +33,17 @@ def _records(records: pd.DataFrame) -> pd.DataFrame:
     if missing:
         raise ValueError(f"association records lack columns {missing}")
     out = records[RECORD_COLUMNS].copy()
+    if out["study_id"].isna().any() or out["study_id"].astype(str).str.strip().eq("").any():
+        raise ValueError("a record has no study_id")
     for col in ("active", "cls"):
         out[col] = out[col].fillna("").astype(str)
     for col, allowed in _ALLOWED.items():
         bad = set(out[col]) - allowed
         if bad:
             raise ValueError(f"{col} has values outside {sorted(allowed)}: {sorted(map(str, bad))}")
+    unknown = set(out["cls"]) - {""} - known_classes()
+    if unknown:
+        raise ValueError(f"cls is not a known class: {sorted(unknown)}")
     if (out["level"].eq("molecule") & out["active"].eq("")).any():
         raise ValueError("a molecule-level record has no active")
     if (out["level"].eq("class") & out["cls"].eq("")).any():
@@ -50,8 +55,14 @@ def _main_individual(records: pd.DataFrame) -> pd.DataFrame:
     return records[records["layer"].eq("main") & ~records["design_group"].eq("ecological")]
 
 
+def _food_pairs(census: pd.DataFrame) -> pd.DataFrame:
+    """Study 24's food pairs: a registered pesticide-crop pair assessed for a residue limit (with or without one)."""
+    return census[census["category"].isin(["registered_with_mrl", "registered_no_mrl"])
+                  & ~census["stratum"].eq("non_food")]
+
+
 def _food_no_mrl(census: pd.DataFrame) -> pd.DataFrame:
-    return census[census["category"].eq("registered_no_mrl") & ~census["stratum"].eq("non_food")]
+    return _food_pairs(census)[lambda t: t["category"].eq("registered_no_mrl")]
 
 
 def gap_targets(hazard: pd.DataFrame, census: pd.DataFrame) -> pd.DataFrame:
@@ -68,8 +79,7 @@ def gap_targets(hazard: pd.DataFrame, census: pd.DataFrame) -> pd.DataFrame:
 def studies_to_register(records: pd.DataFrame, census: pd.DataFrame, hazard=hazard_of) -> pd.DataFrame:
     """One row per molecule studied (main layer, individual-level designs): its register status, hazard and counts."""
     molecule = _main_individual(_records(records)).query("level == 'molecule'")
-    crops = census[census["category"].isin(["registered_with_mrl", "registered_no_mrl"])]
-    n_crops = crops.groupby("pesticide_key")["crop_key"].nunique()
+    n_crops = _food_pairs(census).groupby("pesticide_key")["crop_key"].nunique()
     n_pairs = _food_no_mrl(census).groupby("pesticide_key").size()
     rows = []
     for active, group in molecule.groupby("active"):
@@ -112,7 +122,7 @@ def status_shares(records: pd.DataFrame) -> pd.DataFrame:
     main = _records(records).query("layer == 'main'")
     groups = []
     for r in main.itertuples(index=False):
-        status, note = status_today(r.active) if r.level == "molecule" else ("", "")
-        groups.append(fig3_group(status, r.level, note, r.active))
+        status = status_today(r.active)[0] if r.level == "molecule" else ""
+        groups.append(fig3_group(status, r.level, active=r.active))
     counts = main.assign(group=groups).groupby("group")["study_id"].nunique()
     return pd.DataFrame({"fig3_group": FIG3_GROUPS, "n_studies": [int(counts.get(g, 0)) for g in FIG3_GROUPS]})

@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from pem.hazard import FLAGS, hazard_of, merge_values
+from pem.hazard import FLAGS, NOT_MATCHED, hazard_of, merge_values
 from pem.hazard_sources import cas_numbers
 from pem.names import class_of
 
@@ -69,10 +69,43 @@ def test_pointer_rows_do_not_hide_a_classification():
 
 
 @needs_raw
-def test_active_found_in_no_source_has_empty_flags():
+def test_active_that_cannot_be_searched_is_marked_not_matched_not_blank():
     h = hazard_of("compound-not-in-any-source")
     assert h["tier"] is None and h["basis"] == "not tiered by study 25"
-    assert all(h[f] == "" for f in FLAGS) and h["ache_inhibitor"] == ""
+    assert all(h[f] == NOT_MATCHED for f in FLAGS) and h["ache_inhibitor"] == ""
+
+
+@needs_raw
+def test_blank_means_searched_and_not_classified_not_matched_means_not_searched():
+    searched = hazard_of("ddt")                 # has a CAS number; the EPA cancer report does not list DDT
+    unsearched = hazard_of("pentachlorophenol")  # in the taxonomy and ungraded, but no CAS number in molecule_ids.csv
+    assert "pentachlorophenol" not in PINNED.index
+    assert searched["epa_descriptor"] == "" and unsearched["epa_descriptor"] == NOT_MATCHED
+    assert searched["clp_stot_re_ns"] == ""  # ECHA lists DDT, with no nervous-system STOT RE flag
+
+
+@needs_raw
+def test_chlorbenzilate_and_245t_are_matched_by_cas():
+    assert hazard_of("chlorbenzilate")["iarc_group"] != NOT_MATCHED
+    h = hazard_of("2,4,5-t")
+    assert h["who_class"] != NOT_MATCHED and h["clp_carc"] != NOT_MATCHED
+
+
+@needs_raw
+def test_every_cas_in_molecule_ids_is_found_in_a_source_under_a_matching_name():
+    from pem.hazard import _SOURCES, _source
+    ids = pd.read_csv(DATA / "molecule_ids.csv", dtype=str, keep_default_na=False)
+    records = [r for sid in _SOURCES for r in _source(sid)]
+    missing = [a for a, c in zip(ids["active"], ids["cas"]) if not any(c in r.cas for r in records)]
+    assert not missing, f"CAS number found in no archived source (check for a typo): {missing}"
+
+
+def test_molecule_ids_cover_the_organochlorine_and_organophosphate_taxonomy_that_study_25_did_not_grade():
+    ids = set(pd.read_csv(DATA / "molecule_ids.csv", dtype=str)["active"])
+    tax = pd.read_csv(DATA / "class_taxonomy.csv", keep_default_na=False)
+    wanted = {a for a, c in zip(tax["active"], tax["cls"])
+              if c in ("organochlorine", "organophosphate") and a not in PINNED.index}
+    assert wanted <= ids, sorted(wanted - ids)
 
 
 def test_merge_values_ignores_blanks_and_keeps_disagreement_visible():

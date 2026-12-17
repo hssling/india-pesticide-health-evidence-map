@@ -87,6 +87,31 @@ def test_studies_to_register_carries_status_crops_and_hazard():
     assert t2.loc["ddt", ["hazard_basis", "iarc_group", "who_class"]].tolist() == ["study 25 tier", "2A", "II"]
 
 
+def test_ecological_studies_are_excluded_from_molecule_and_class_only_counts():
+    eco = pd.DataFrame([_rec("E1", "molecule", "mancozeb", design="ecological"),
+                        _rec("E2", "class", cls="dithiocarbamate", design="ecological"),
+                        _rec("E3", "class", cls="organochlorine", design="ecological"),
+                        _rec("E3", "molecule", "ddt", design="ecological")], columns=COLS)
+    out = register_to_studies(pd.concat([recs_fx, eco]), targets_fx).set_index("active")
+    assert out.loc["mancozeb"].filter(like="n_").tolist() == [0, 0, 0]
+    assert out.loc["ddt", ["n_molecule_studies", "n_class_only_studies"]].tolist() == [1, 0]  # S1 only
+    assert out.loc["dicofol", "n_class_only_studies"] == 1                                   # S1 only, not E3
+    t2 = studies_to_register(pd.concat([recs_fx, eco]), census_fx, hazard=_stub_hazard)
+    assert "mancozeb" not in set(t2["active"]) and t2.set_index("active").loc["ddt", "n_studies"] == 1
+
+
+def test_n_food_crops_counts_registered_food_pairs_only():
+    census = pd.DataFrame([
+        ("mancozeb", "rice", "registered_no_mrl", "field_crop"), ("mancozeb", "tea", "registered_with_mrl", "field_crop"),
+        ("mancozeb", "tea", "registered_with_mrl", "field_crop"),      # the same crop twice counts once
+        ("mancozeb", "wheat", "mrl_not_registered", "field_crop"),     # a limit exists but it is not registered on wheat
+        ("mancozeb", "household", "", "non_food"), ("mancozeb", "milk", "", "animal_food"),
+    ], columns=["pesticide_key", "crop_key", "category", "stratum"])
+    recs = pd.DataFrame([_rec("S1", "molecule", "mancozeb")], columns=COLS)
+    row = studies_to_register(recs, census, hazard=_stub_hazard).iloc[0]
+    assert (row["n_food_crops"], row["n_food_pairs_no_mrl"]) == (2, 1)
+
+
 def test_unspecified_never_counts_for_a_target():
     only = recs_fx[recs_fx["study_id"].isin(["S5"])]
     out = register_to_studies(only, targets_fx)
@@ -129,6 +154,15 @@ def test_malformed_records_are_refused():
         register_to_studies(bad, targets_fx)
     with pytest.raises(ValueError, match="columns"):
         register_to_studies(recs_fx.drop(columns="rob_tier"), targets_fx)
+    plural = recs_fx.copy()
+    plural.loc[0, "cls"] = "organochlorines"
+    with pytest.raises(ValueError, match="known class"):
+        register_to_studies(plural, targets_fx)
+    for missing in (None, "  "):
+        nostudy = recs_fx.copy()
+        nostudy.loc[2, "study_id"] = missing
+        with pytest.raises(ValueError, match="study_id"):
+            register_to_studies(nostudy, targets_fx)
     noname = recs_fx.copy()
     noname.loc[1, "active"] = ""
     with pytest.raises(ValueError, match="no active"):

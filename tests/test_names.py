@@ -35,25 +35,25 @@ def test_registered_spellings_reach_study24_keys():
 def test_ddt_split_status():
     status, note = status_today("ddt")
     assert status == "restricted_registered" and "public-health" in note
-    assert fig3_group(status, "molecule", note, "ddt") == "banned_or_withdrawn"
+    assert fig3_group(status, "molecule", active="ddt") == "banned_or_withdrawn"
 
 
 def test_fenitrothion_groups_with_ddt_and_names_its_remaining_use():
     status, note = status_today("fenitrothion")
     assert status == "restricted_registered" and "locust" in note and "public health" in note
-    assert fig3_group(status, "molecule", note, "fenitrothion") == "banned_or_withdrawn"
+    assert fig3_group(status, "molecule", active="fenitrothion") == "banned_or_withdrawn"
 
 
 def test_ordinary_restricted_active_stays_registered():
     status, note = status_today("chlorpyrifos")  # banned on ber, citrus and tobacco only
-    assert fig3_group(status, "molecule", note, "chlorpyrifos") == "registered"
-    assert fig3_group(status, "molecule", note) == "registered"  # no active given: the flag cannot apply
+    assert fig3_group(status, "molecule", active="chlorpyrifos") == "registered"
 
 
-def test_the_note_text_does_not_decide_the_group():
-    assert fig3_group("restricted_registered", "molecule", "banned for agriculture; public-health only",
-                      "chlorpyrifos") == "registered"
-    assert fig3_group("restricted_registered", "molecule", "any wording", "ddt") == "banned_or_withdrawn"
+def test_the_flag_decides_the_group_for_every_restricted_active():
+    rows = list(csv.DictReader(open(DATA / "restriction_notes.csv", encoding="utf-8")))
+    for r in rows:
+        expected = "banned_or_withdrawn" if r["agriculture_banned"] == "True" else "registered"
+        assert fig3_group("restricted_registered", "molecule", active=r["active"]) == expected, r["active"]
 
 
 def test_every_restriction_row_decides_agriculture_banned():
@@ -64,7 +64,16 @@ def test_every_restriction_row_decides_agriculture_banned():
 
 
 def test_fig3_groups():
-    assert fig3_group("restricted_registered", "molecule") == "registered"
+    # `active` is required for a restricted active: the group depends on the agriculture_banned flag,
+    # so there is no safe default. Amended 17 Dec 2026 (ruling: no silent wrong group).
+    with pytest.raises(ValueError):
+        fig3_group("restricted_registered", "molecule")
+    assert fig3_group("restricted_registered", "molecule", active="chlorpyrifos") == "registered"
+    assert fig3_group("restricted_registered", "molecule", active="fenitrothion") == "banned_or_withdrawn"
+    with pytest.raises(KeyError):  # restricted, but no row in restriction_notes.csv
+        fig3_group("restricted_registered", "molecule", active="not-a-listed-active")
+    with pytest.raises(TypeError):  # active is keyword-only
+        fig3_group("restricted_registered", "molecule", "", "ddt")
     assert fig3_group("registered_with_banned_formulation", "molecule") == "registered"
     assert fig3_group("refused", "molecule") == "refused_or_never_registered"
     assert fig3_group("", "class") == "class_only"
@@ -135,7 +144,7 @@ def test_only_ddt_and_fenitrothion_are_banned_for_agriculture_among_restricted_a
     for a in restricted:
         status, note = status_today(a)
         assert status == "restricted_registered" and note, a  # every restricted active carries its restriction text
-        groups[a] = fig3_group(status, "molecule", note, a)
+        groups[a] = fig3_group(status, "molecule", active=a)
     assert sorted(a for a, g in groups.items() if g == "banned_or_withdrawn") == ["ddt", "fenitrothion"]
 
 

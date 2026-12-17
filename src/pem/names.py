@@ -102,6 +102,11 @@ def _restrictions() -> dict[str, tuple[bool, str]]:
     return {r["active"]: (_flag(r["agriculture_banned"]), r["use_note"]) for r in _read("restriction_notes.csv")}
 
 
+def known_classes() -> frozenset[str]:
+    """The chemical classes of data/class_taxonomy.csv."""
+    return frozenset(_taxonomy().values())
+
+
 def class_of(active: str) -> str:
     """Chemical class of an active (a key of data/class_taxonomy.csv). Raises KeyError for an unclassified name."""
     return _taxonomy()[active]
@@ -137,18 +142,22 @@ def status_today(active: str) -> tuple[str, str]:
     return best, _restrictions().get(active, (False, ""))[1]
 
 
-def fig3_group(study30_status: str, level: str, use_note: str = "", active: str = "") -> str:
+def fig3_group(study30_status: str, level: str, *, active: str = "") -> str:
     """Group for the register-status shares: registered | banned_or_withdrawn | refused_or_never_registered |
     class_only | unspecified.
 
     A restricted active maps to banned_or_withdrawn when data/restriction_notes.csv flags it agriculture_banned (DDT,
-    fenitrothion), otherwise to registered. The decision comes from that flag, looked up by `active`; `use_note` is only
-    the note text for display and plays no part.
+    fenitrothion), otherwise to registered. The group therefore depends on the active, so `active` is required for a
+    restricted status (ValueError if empty) and the active must have a row in that file (KeyError if not): a new CIB&RC
+    restriction is never filed under "registered" unnoticed.
     """
     if level == "class":
         return "class_only"
     if level == "unspecified":
         return "unspecified"
-    if study30_status == "restricted_registered" and _restrictions().get(active, (False, ""))[0]:
-        return "banned_or_withdrawn"
+    if study30_status == "restricted_registered":
+        if not active:
+            raise ValueError("fig3_group needs `active` for a restricted active: its group depends on agriculture_banned")
+        if _restrictions()[active][0]:
+            return "banned_or_withdrawn"
     return _GROUPS[study30_status]  # an unknown status is an error, not a default
