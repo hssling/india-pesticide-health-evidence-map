@@ -510,7 +510,7 @@ publication types were then fetched from PubMed by PMID and from Crossref by DOI
 owns every reference the sources returned. It is marked in code (`pem.backward`), has its own computed row in the log
 (`kept_without_any_metadata`, 1; the other 15 records with no identifier have a title and are `kept_no_identifier_with_title`), and
 is refused by name at retrieval (`src/06_fulltext.py` records it as `refused_no_metadata`, asks no service, and does not look for a
-file by its sanitised key), because a search or join on an empty title would match an arbitrary record. It cannot be retrieved, and
+file by its sanitised key), because a search or join on an empty title would match an arbitrary record. It is the ONLY record refused: the refusal judges a record's title, year, PMID and DOI together (`load_kept` in `src/06_fulltext.py` carries title and year), so the 15 title-only arm records and the registered pool's two `title:` records with no PMID and no DOI are retrieved as before. It cannot be retrieved, and
 no claim in this study may rest on it.
 
 **Retraction vocabulary.** The arm's retraction check (`src/14c_backward_retractions.py`) runs through `src/05_retractions.py` and
