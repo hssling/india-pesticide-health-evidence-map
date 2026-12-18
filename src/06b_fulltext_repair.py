@@ -6,7 +6,10 @@ Run: PYTHONPATH=src python src/06b_fulltext_repair.py   (live: NCBI PMC only; NO
 carry none of its table bodies. For every record of data/fulltext/status.csv with `fulltext_status` full, a `source` of epmc_oa
 or pmc and a PMCID in data/search/records.csv, this fetches the NCBI PMC copy and measures what share of the numbers in its
 `<table>` bodies appear in the stored text (`pem.completeness`). Where that share is strictly below 10% the stored text is
-replaced by the text `pem.fulltext.sections` extracts from the NCBI copy: the project's one extractor, called, not copied.
+replaced by `pem.completeness.repair_text`: what `pem.fulltext.sections` extracts from the NCBI copy (the project's extractor,
+called, not copied) plus the tables and figures of the copy's `<floats-group>`. `sections` reads `<body>` only, so a file whose
+tables sit in `<floats-group>` loses all of them whichever service supplied it: that is the cause of the defect, and
+`pem/fulltext.py` is deposited and is not edited.
 
   data_raw/fulltext/text_superseded/<same name>   the text the first pass of readers saw, moved here before the new one is
                                                   written (git-ignored with the rest of data_raw/; part of the audit record).
@@ -32,9 +35,9 @@ from pathlib import Path
 import pandas as pd
 
 from import_guard import assert_pem_is_local
-from pem.completeness import coverage, is_incomplete
+from pem.completeness import coverage, is_incomplete, repair_text
 from pem.fetch import http_get
-from pem.fulltext import PMC_XML, sections
+from pem.fulltext import PMC_XML
 
 ROOT = Path(__file__).resolve().parents[1]
 LOG = logging.getLogger("pem.fulltext_repair")
@@ -80,7 +83,7 @@ def run(get, root=ROOT, sleep=time.sleep, clock=time.monotonic, threshold=0.10):
             if not is_incomplete(stored, xml, threshold):
                 row["action"] = "ok" if total else "inapplicable"
                 continue
-            text = sections(xml)
+            text = repair_text(xml)
             if len(text) <= 200:
                 raise ValueError("the text extracted from the NCBI copy is under 200 characters")
             if is_incomplete(text, xml, threshold):

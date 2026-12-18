@@ -13,6 +13,8 @@ running text and says nothing about whether the table itself was kept.
 import re
 import xml.etree.ElementTree as ET
 
+from pem.fulltext import _strip_ns, _text, sections
+
 RUN = re.compile(r"[0-9.]+")
 TOKEN = re.compile(r"\d+\.\d+")
 
@@ -48,3 +50,21 @@ def is_incomplete(stored_text, xml_bytes, threshold=0.10):
     """True when the tables hold numbers and the share of them in the stored text is strictly below `threshold`."""
     present, total = coverage(stored_text, xml_bytes)
     return total > 0 and present / total < threshold
+
+
+def floats_text(xml_bytes):
+    """The text of the tables and figures that a JATS document keeps in `<floats-group>`, outside `<body>`, one item per
+    paragraph, in the form `pem.fulltext.sections` gives a table or figure from a section it drops (`_text` of the element).
+
+    This is the cause of the defect, not a second extractor: `sections` reads `<body>` only, and PMC files whose tables sit in
+    `<floats-group>` lose every table body (found on four records, DEV-11). `pem.fulltext` is deposited and is not edited, so
+    the repair is `sections` plus this."""
+    root = _strip_ns(ET.fromstring(xml_bytes.encode("utf-8") if isinstance(xml_bytes, str) else xml_bytes))
+    return "\n\n".join(_text(item) for group in root.iter("floats-group") for item in group.iter()
+                        if item.tag in ("table-wrap", "fig"))
+
+
+def repair_text(xml_bytes):
+    """The replacement text for a record whose stored text lost its tables: what `pem.fulltext.sections` extracts, then the
+    tables and figures held in `<floats-group>`."""
+    return "\n\n".join(part for part in (sections(xml_bytes), floats_text(xml_bytes)) if part)

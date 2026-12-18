@@ -4,7 +4,8 @@ import importlib
 import pandas as pd
 import pytest
 
-from pem.completeness import coverage, is_incomplete, numeric_tokens, table_numbers
+from pem.completeness import coverage, floats_text, is_incomplete, numeric_tokens, repair_text, table_numbers
+from pem.fulltext import sections
 
 repair = importlib.import_module("06b_fulltext_repair")
 run_orig = repair.run
@@ -57,6 +58,24 @@ def test_a_document_with_tables_but_no_numeric_tokens_is_inapplicable_not_incomp
 def test_coverage_returns_the_pair_not_a_ratio():
     result = coverage("2.566 1.45", jats())
     assert isinstance(result, tuple) and result == (2, 6)
+
+
+def jats_floats(body_text="Results text."):
+    """A PMC file whose tables sit in <floats-group>, outside <body>: what pem.fulltext.sections never reads."""
+    return jats(tables="", body_text=body_text).replace(b"</article>", f"<floats-group>{TABLE}<fig><label>Fig 1</label>"
+                                                        "<caption><p>A map</p></caption></fig></floats-group></article>".encode())
+
+
+def test_sections_alone_loses_floats_group_tables_and_repair_text_keeps_them():
+    xml = jats_floats()
+    assert coverage(sections(xml), xml) == (0, 6)  # the defect: the project's extractor reads <body> only
+    text = repair_text(xml)
+    assert coverage(text, xml) == (6, 6) and not is_incomplete(text, xml)
+    assert text.startswith(sections(xml)) and "A map" in text  # sections first, then the floats, nothing of sections changed
+
+
+def test_floats_text_is_empty_when_there_is_no_floats_group():
+    assert floats_text(jats()) == "" and repair_text(jats()) == sections(jats())
 
 
 def test_the_threshold_is_exclusive_at_exactly_ten_percent():
@@ -128,6 +147,13 @@ def test_an_incomplete_text_is_replaced_and_the_original_is_kept(tmp_path):
     report = pd.read_csv(root / "outputs/fulltext_completeness.csv", dtype=str, keep_default_na=False)
     assert list(report.columns) == ["key", "pmcid", "source", "tokens_total", "tokens_present", "share", "action"]
     assert report.at[0, "action"] == "repaired" and report.at[0, "share"] == "0.0000"
+
+
+def test_a_floats_group_record_is_repaired(tmp_path):
+    root = make_repo(tmp_path, [("pmid:1", "full", "epmc_oa", "PMC11", LOST)])
+    rows, failed, _, _ = go(root, {"11": jats_floats()})
+    assert failed == [] and rows[0]["action"] == "repaired"
+    assert "2.566 (1.683-3.912)" in (root / "data_raw/fulltext/text/pmid_1.txt").read_text(encoding="utf-8")
 
 
 def test_every_record_checked_is_in_the_report_and_only_the_incomplete_one_is_touched(tmp_path):
