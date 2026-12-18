@@ -12,6 +12,9 @@ published twin) yields no new reference. NOTHING FOUND HERE IS SCREENED: the run
 whether to run a top-up screen is the controller's decision and the two prefilters (country, topical) are not re-run here.
 
 WRITES  outputs/backward_unreached.csv  one row per included paper without a fetched list: the lookup, what it returned, the outcome and the reason
+        outputs/included_twin_reports.csv  an included paper whose lookup resolves to ANOTHER included paper (a preprint and its published version): two
+                                        papers, one study, which a count of papers would count twice. A computed finding only: `linked_reports` is
+                                        filled by code at reconciliation (09), after the population map (08), and is NOT set here
         outputs/backward_log.csv        the coverage counts, and one `unreached:<paper>:<outcome>` row per such paper (count = new references)
 The HTTP user agent is pem.fetch.AGENT (nexus-studies-search/1.0), with no contact details.
 """
@@ -25,7 +28,7 @@ from pathlib import Path
 import pandas as pd
 
 from import_guard import assert_pem_is_local
-from pem import fetch
+from pem import fetch, rereadmerge
 
 ROOT = Path(__file__).resolve().parents[1]
 OPENALEX = "https://api.openalex.org/works"
@@ -84,10 +87,7 @@ def look_up(key, pool_row, held, get=get_json):
         crossref = get(CROSSREF + urllib.parse.quote(doi, safe="/"))
     elif pmcid:
         lookup.append("openalex:pmcid")
-        found = get(f"{OPENALEX}?filter=ids.pmcid:{pmcid}")
-        work = found["results"][0] if found and found.get("results") else None
-        if work is not None and "referenced_works" not in work:      # the list endpoint may omit the list: ask the work itself
-            work = get(f"{OPENALEX}/{work['id'].rsplit('/', 1)[-1]}")
+        work = get(f"{OPENALEX}/pmcid:{pmcid}")      # the single-entity route: the filter (list) route answers 429 where this does not
     refs = list((work or {}).get("referenced_works") or [])
     deposited = len(((crossref or {}).get("message") or {}).get("reference") or [])
     new = [r for r in refs if r not in held]
@@ -111,7 +111,51 @@ def look_up(key, pool_row, held, get=get_json):
             "crossref_references": deposited, "new_references": len(new), "outcome": outcome, "reason": reason}
 
 
-def build(root=ROOT, get=get_json):
+TWIN_COLUMNS = ["paper", "twin", "found_by", "paper_report_type", "twin_report_type", "paper_n_total", "twin_n_total", "paper_population",
+                "twin_population", "paper_source", "twin_source", "paper_linked_reports", "twin_linked_reports", "population_map"]
+
+
+def twin_pairs(detail, included, papers, population_map=None):
+    """Rows of TWIN_COLUMNS: every looked-up included paper whose resolved PMID is another INCLUDED paper. `papers` is {paper: its paper row}
+    (n_total, report_type, population, linked_reports, source). `population_map` is {population label: population_id} or None when the map
+    (08_population_map.py) has not been built; the `population_map` column then says so, or whether the map already groups the pair."""
+    rows = []
+    for r in detail.to_dict("records"):
+        twin = f"pmid:{r['resolved_pmid']}" if r["resolved_pmid"] else ""
+        if not twin or twin == r["paper"] or twin not in set(included):
+            continue
+        one, two = papers.get(r["paper"], {}), papers.get(twin, {})
+        if population_map is None:
+            grouped = "not_built"
+        else:
+            ids = {population_map.get(x.get("population", "")) for x in (one, two)}
+            grouped = "one_population" if len(ids) == 1 and None not in ids else "different_populations"
+        rows.append({"paper": r["paper"], "twin": twin, "found_by": r["lookup"] + ":resolves_to_included_paper",
+                     "paper_report_type": one.get("report_type", ""), "twin_report_type": two.get("report_type", ""),
+                     "paper_n_total": one.get("n_total", ""), "twin_n_total": two.get("n_total", ""),
+                     "paper_population": one.get("population", ""), "twin_population": two.get("population", ""),
+                     "paper_source": one.get("source", ""), "twin_source": two.get("source", ""),
+                     "paper_linked_reports": one.get("linked_reports", ""), "twin_linked_reports": two.get("linked_reports", ""),
+                     "population_map": grouped})
+    return pd.DataFrame(rows, columns=TWIN_COLUMNS)
+
+
+def load_paper_rows(root):
+    """({paper: paper row of the merged study rows, both routes}, {population label: population_id} or None if 08 has not been run)."""
+    root = Path(root)
+    runner = importlib.import_module("15_reread_merge")
+    rows, _ = rereadmerge.merge_reread(root / runner.RETURNED, root / runner.REREAD)
+    rows = pd.concat([rows, rereadmerge.read_agreed(root / runner.AGREED)], ignore_index=True)
+    papers = {r["paper"]: r for r in rows[rows["row_type"] == "paper"].to_dict("records")}
+    path = root / "data" / "extraction" / "population_map.csv"
+    mapping = None
+    if path.exists():
+        table = _read(path)
+        mapping = dict(zip(table["label"], table["population_id"]))
+    return papers, mapping
+
+
+def build(root=ROOT, get=get_json, paper_rows=load_paper_rows):
     """Look up every included paper with no fetched list, write the detail file and the log rows. Returns (detail frame, counts).
     RuntimeError, nothing written, if a lookup yields references not already held (a top-up screen is the controller's decision)."""
     root = Path(root)
@@ -131,6 +175,10 @@ def build(root=ROOT, get=get_json):
               "included_unreached_not_found": int((detail["outcome"] == "not_found").sum()),
               "included_unreached_not_attempted_agreed_route": int((detail["outcome"] == "not_attempted_agreed_route").sum()),
               "included_new_references_from_unreached": int(detail["new_references"].sum())}
+    papers, mapping = paper_rows(root)
+    twins = twin_pairs(detail, included, papers, mapping)
+    counts["included_twin_report_pairs"] = len(twins)
+    twins.to_csv(root / "outputs" / "included_twin_reports.csv", index=False, encoding="utf-8", lineterminator="\n")
     detail.to_csv(root / "outputs" / "backward_unreached.csv", index=False, encoding="utf-8", lineterminator="\n")
     log = {stage: (n, None) for stage, n in counts.items()}
     log.update({f"unreached:{r['paper']}:{r['outcome']}": (r["new_references"], None) for r in rows})

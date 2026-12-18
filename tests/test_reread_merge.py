@@ -35,9 +35,9 @@ def _write(path, rows):
 
 
 def _world(tmp_path):
-    """Two returned files; pmid:1 (include, 2 rows) and pmid:2 (exclude, 1 row) are re-read; pmid:3 and pmid:4 are not."""
+    """Two returned files; pmid:1 (include, 3 rows: DDT, and lindane which the re-read LACKS) and pmid:2 (exclude, 1 row) are re-read; pmid:3 and pmid:4 are not."""
     returned = tmp_path / "returned"
-    _write(returned / "adj_full_01_rows.csv", [_paper("pmid:1", "include"), _assoc("pmid:1", "DDT"),
+    _write(returned / "adj_full_01_rows.csv", [_paper("pmid:1", "include"), _assoc("pmid:1", "DDT"), _assoc("pmid:1", "lindane", "9.9"),
                                                _paper("pmid:3", "include"), _assoc("pmid:3", "aldrin"), _assoc("pmid:3", "endrin")])
     _write(returned / "adj_full_02_rows.csv", [_paper("pmid:2", "exclude", "out_of_scope_outcome"), _paper("pmid:4", "exclude", "review")])
     reread = _write(tmp_path / "reread" / "reread_adj_rows.csv",
@@ -51,13 +51,16 @@ def _hashes(folder):
 
 
 def test_a_re_read_paper_contributes_only_its_re_read_rows(tmp_path):
-    # a fixture with 2 original rows and 3 re-read association rows (4 with the paper row) for pmid:1 yields exactly the 4
+    # pmid:1 has 3 original rows, one of them (lindane) with no counterpart in the re-read, and 4 re-read rows: the merge yields exactly the 4.
+    # A row-by-row merge (re-read wins where rows match, unmatched originals kept) would keep lindane and fail here.
     returned, reread = _world(tmp_path)
     rows, log = rereadmerge.merge_reread(returned, reread)
     one = rows[rows["paper"] == "pmid:1"]
     assert list(one["row_type"]) == ["paper", "association", "association", "association"]
     assert sorted(one.loc[one["row_type"] == "association", "pesticide_as_named"]) == ["DDT", "HCH", "dieldrin"]
     assert set(one["estimate"]) == {"", "2.0", "3.0", "4.0"}, "no first-reading value survives for a re-read paper"
+    assert "lindane" not in set(one["pesticide_as_named"]) and "9.9" not in set(one["estimate"]), "an original row the re-read lacks is dropped, not kept"
+    assert len(one) == 4
     assert set(one["source"]) == {"reread"}
     # the verdict of pmid:2 is the re-read's, not the first reading's
     assert rows.loc[(rows["paper"] == "pmid:2") & (rows["row_type"] == "paper"), "eligibility"].item() == "include"
@@ -92,7 +95,7 @@ def test_one_log_row_per_superseded_paper_with_counts_and_verdicts(tmp_path):
     assert list(log.columns) == rereadmerge.LOG_COLUMNS
     by = log.set_index("paper")
     assert sorted(by.index) == ["pmid:1", "pmid:2"]
-    assert (by.loc["pmid:1", "original_rows"], by.loc["pmid:1", "reread_rows"]) == (2, 4)
+    assert (by.loc["pmid:1", "original_rows"], by.loc["pmid:1", "reread_rows"]) == (3, 4)
     assert (by.loc["pmid:1", "original_eligibility"], by.loc["pmid:1", "reread_eligibility"], by.loc["pmid:1", "verdict_changed"]) == ("include", "include", "no")
     assert (by.loc["pmid:2", "original_rows"], by.loc["pmid:2", "reread_rows"]) == (1, 2)
     assert (by.loc["pmid:2", "original_eligibility"], by.loc["pmid:2", "reread_eligibility"], by.loc["pmid:2", "verdict_changed"]) == ("exclude", "include", "yes")
@@ -104,7 +107,7 @@ def test_the_counts_before_and_after(tmp_path):
     rows, _ = rereadmerge.merge_reread(returned, reread)
     before = rereadmerge.counts(rereadmerge.read_returned(returned))
     after = rereadmerge.counts(rows)
-    assert before == {"papers": 4, "rows": 7, "include": 2, "exclude": 2}
+    assert before == {"papers": 4, "rows": 8, "include": 2, "exclude": 2}
     assert after == {"papers": 4, "rows": 10, "include": 3, "exclude": 1}
 
 
