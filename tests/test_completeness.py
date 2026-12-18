@@ -1,0 +1,200 @@
+"""pem.completeness (does a stored text carry its tables?) and the repair runner (src/06b_fulltext_repair.py)."""
+import importlib
+
+import pandas as pd
+import pytest
+
+from pem.completeness import coverage, is_incomplete, numeric_tokens, table_numbers
+
+repair = importlib.import_module("06b_fulltext_repair")
+run_orig = repair.run
+
+TABLE = ("<table-wrap><label>Table 1</label><caption><p>Odds ratios, 9.99 and 8.88 in the caption</p></caption>"
+         "<table><thead><tr><th>Pesticide</th><th>OR (95% CI)</th></tr></thead><tbody>"
+         "<tr><td>Dieldrin</td><td>2.566 (1.683-3.912)</td></tr><tr><td>DDE</td><td>1.45 [0.98-2.10]</td></tr>"
+         "<tr><td>n</td><td>12</td></tr></tbody></table><table-wrap-foot><p>Footnote 7.77</p></table-wrap-foot></table-wrap>")
+
+
+def jats(tables=TABLE, body_text="Results text."):
+    return (f"<article><front><article-meta><title-group><article-title>A study</article-title></title-group>"
+            f"<abstract><p>Short.</p></abstract></article-meta></front><body><sec><title>Results</title><p>{body_text}</p>"
+            f"{tables}</sec></body></article>").encode()
+
+
+def test_tokens_are_runs_with_one_decimal_point_of_four_characters_or_more():
+    text = "p=0.001; (1.683-3.912); 45.5%; 1.5; 12; 1.2.3; 3.; v2.10"
+    assert numeric_tokens(text) == {"0.001", "1.683", "3.912", "45.5", "2.10"}
+
+
+def test_numbers_in_the_table_bodies_only():
+    assert table_numbers(jats()) == {"2.566", "1.683", "3.912", "1.45", "0.98", "2.10"}  # not the caption's or the footnote's
+
+
+def test_a_text_that_holds_the_table_numbers_scores_high():
+    stored = "Dieldrin OR 2.566 (1.683-3.912); DDE 1.45 [0.98-2.10]"
+    assert coverage(stored, jats()) == (6, 6)
+    assert not is_incomplete(stored, jats())
+
+
+def test_a_text_without_the_table_bodies_scores_zero_and_is_incomplete():
+    stored = "Results text. Table 1 shows odds ratios, 9.99 and 8.88 in the caption."
+    assert coverage(stored, jats()) == (0, 6)
+    assert is_incomplete(stored, jats())
+
+
+def test_tokens_in_a_caption_do_not_count():
+    xml = jats("<table-wrap><caption><p>Mean 12.34 and 56.78</p></caption><table><tr><td>3.45</td></tr></table></table-wrap>")
+    assert table_numbers(xml) == {"3.45"}
+
+
+def test_a_document_with_tables_but_no_numeric_tokens_is_inapplicable_not_incomplete():
+    xml = jats("<table-wrap><table><tr><td>Dieldrin</td><td>12</td><td>1.5</td></tr></table></table-wrap>")
+    assert coverage("anything", xml) == (0, 0)
+    assert not is_incomplete("anything", xml)
+    assert not is_incomplete("anything", jats(tables=""))  # no tables at all
+
+
+def test_coverage_returns_the_pair_not_a_ratio():
+    result = coverage("2.566 1.45", jats())
+    assert isinstance(result, tuple) and result == (2, 6)
+
+
+def test_the_threshold_is_exclusive_at_exactly_ten_percent():
+    cells = "".join(f"<tr><td>{i}.{i}5</td></tr>" for i in range(1, 11))  # ten tokens 1.15 ... 10.105
+    xml = jats(f"<table-wrap><table>{cells}</table></table-wrap>")
+    wanted = sorted(table_numbers(xml))
+    assert len(wanted) == 10
+    assert coverage(wanted[0], xml) == (1, 10) and not is_incomplete(wanted[0], xml)  # exactly 10%: not incomplete
+    assert coverage("", xml) == (0, 10) and is_incomplete("", xml)
+    assert not is_incomplete("", xml, threshold=0.0)  # strictly below 0% is impossible
+
+
+def test_a_namespaced_table_is_read():
+    xml = (b'<article xmlns:mml="http://www.w3.org/1998/Math/MathML"><body><table-wrap><table><tr><td>7.654</td></tr></table>'
+           b"</table-wrap></body></article>")
+    assert table_numbers(xml) == {"7.654"}
+
+
+# ---- the runner ---------------------------------------------------------------------------------------------------
+
+LOST = "Results text. Dieldrin OR was not in the text."
+ALL = "Dieldrin 2.566 (1.683-3.912); DDE 1.45 [0.98-2.10]"
+BODYLESS = b"<article><front/></article>"
+
+
+def make_repo(tmp_path, rows):
+    """rows: (key, status, source, pmcid, stored text or None)."""
+    for sub in ("data/fulltext", "data/search", "data_raw/fulltext/text"):
+        (tmp_path / sub).mkdir(parents=True)
+    status, pool = [], []
+    for key, state, source, pmcid, text in rows:
+        name = key.replace(":", "_")
+        path = f"data_raw/fulltext/text/{name}.txt"
+        if text is not None:
+            (tmp_path / path).write_text(text, encoding="utf-8")
+        status.append({"key": key, "fulltext_status": state, "source": source, "path": path if text is not None else ""})
+        pool.append({"key": key, "pmid": key.split(":")[1], "doi": "", "pmcid": pmcid})
+    pd.DataFrame(status).to_csv(tmp_path / "data/fulltext/status.csv", index=False)
+    pd.DataFrame(pool).to_csv(tmp_path / "data/search/records.csv", index=False)
+    return tmp_path
+
+
+class Ncbi:
+    def __init__(self, replies):
+        self.replies, self.urls = replies, []
+
+    def __call__(self, url):
+        self.urls.append(url)
+        reply = self.replies[url.rsplit("id=", 1)[1]]
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+
+def go(root, replies):
+    ncbi, naps = Ncbi(replies), []
+    rows, failed = repair.run(ncbi, root, sleep=naps.append, clock=lambda: 0.0)
+    return rows, failed, ncbi, naps
+
+
+def test_an_incomplete_text_is_replaced_and_the_original_is_kept(tmp_path):
+    root = make_repo(tmp_path, [("pmid:1", "full", "epmc_oa", "PMC11", LOST)])
+    rows, failed, _, _ = go(root, {"11": jats()})
+    assert failed == [] and [r["action"] for r in rows] == ["repaired"]
+    assert (rows[0]["tokens_present"], rows[0]["tokens_total"]) == (0, 6)
+    assert (root / "data_raw/fulltext/text_superseded/pmid_1.txt").read_text(encoding="utf-8") == LOST
+    new = (root / "data_raw/fulltext/text/pmid_1.txt").read_text(encoding="utf-8")
+    assert "2.566" in new and "1.683" in new and new.startswith("TITLE: A study")
+    report = pd.read_csv(root / "outputs/fulltext_completeness.csv", dtype=str, keep_default_na=False)
+    assert list(report.columns) == ["key", "pmcid", "source", "tokens_total", "tokens_present", "share", "action"]
+    assert report.at[0, "action"] == "repaired" and report.at[0, "share"] == "0.0000"
+
+
+def test_every_record_checked_is_in_the_report_and_only_the_incomplete_one_is_touched(tmp_path):
+    root = make_repo(tmp_path, [("pmid:1", "full", "epmc_oa", "PMC11", ALL), ("pmid:2", "full", "pmc", "PMC22", LOST),
+                                ("pmid:3", "full", "epmc_oa", "PMC33", LOST)])
+    no_numbers = jats("<table-wrap><table><tr><td>Dieldrin</td></tr></table></table-wrap>")
+    rows, _, _, _ = go(root, {"11": jats(), "22": jats(), "33": no_numbers})
+    assert [r["action"] for r in rows] == ["ok", "repaired", "inapplicable"]
+    assert [r["tokens_total"] for r in rows] == [6, 6, 0]
+    assert (root / "data_raw/fulltext/text/pmid_1.txt").read_text(encoding="utf-8") == ALL
+    assert (root / "data_raw/fulltext/text/pmid_3.txt").read_text(encoding="utf-8") == LOST
+    assert sorted(p.name for p in (root / "data_raw/fulltext/text_superseded").iterdir()) == ["pmid_2.txt"]
+
+
+def test_only_full_texts_from_europe_pmc_or_pmc_with_a_pmcid_are_checked(tmp_path):
+    root = make_repo(tmp_path, [("pmid:1", "full", "author_pdf", "PMC11", LOST), ("pmid:2", "abstract_only", "not_obtained", "PMC22", None),
+                                ("pmid:3", "full", "epmc_oa", "", LOST), ("pmid:4", "full", "openalex_oa", "PMC44", LOST),
+                                ("pmid:5", "full", "pmc", "PMC55", ALL)])
+    rows, _, ncbi, _ = go(root, {"55": jats()})
+    assert [r["key"] for r in rows] == ["pmid:5"] and len(ncbi.urls) == 1
+    assert ncbi.urls[0].startswith("https://eutils.ncbi.nlm.nih.gov/") and "id=55" in ncbi.urls[0]
+
+
+def test_a_failed_fetch_is_named_changes_nothing_and_does_not_stop_the_others(tmp_path):
+    root = make_repo(tmp_path, [("pmid:1", "full", "epmc_oa", "PMC11", LOST), ("pmid:2", "full", "epmc_oa", "PMC22", LOST),
+                                ("pmid:3", "full", "epmc_oa", "PMC33", LOST)])
+    rows, failed, _, _ = go(root, {"11": OSError("down"), "22": jats(), "33": BODYLESS})
+    assert failed == ["pmid:1", "pmid:3"]
+    assert [r["action"] for r in rows] == ["fetch_failed", "repaired", "fetch_failed"]
+    assert (root / "data_raw/fulltext/text/pmid_1.txt").read_text(encoding="utf-8") == LOST
+    assert (root / "data_raw/fulltext/text/pmid_3.txt").read_text(encoding="utf-8") == LOST
+    report = pd.read_csv(root / "outputs/fulltext_completeness.csv", dtype=str, keep_default_na=False)
+    assert list(report["action"]) == ["fetch_failed", "repaired", "fetch_failed"]
+
+
+def test_main_exits_non_zero_naming_the_records_when_a_fetch_failed(tmp_path, monkeypatch):
+    root = make_repo(tmp_path, [("pmid:1", "full", "epmc_oa", "PMC11", LOST)])
+    monkeypatch.setattr(repair, "ROOT", root)
+    monkeypatch.setattr(repair, "assert_pem_is_local", lambda: None)
+    monkeypatch.setattr(repair, "http_get", lambda url, raw=False: (_ for _ in ()).throw(OSError("down")))
+    monkeypatch.setattr(repair.time, "sleep", lambda s: None)
+    monkeypatch.setattr(repair, "run", lambda get: run_orig(get, root=root))
+    with pytest.raises(SystemExit) as stop:
+        repair.main([])
+    assert "pmid:1" in str(stop.value)
+
+
+
+def test_an_existing_superseded_text_is_never_overwritten(tmp_path):
+    root = make_repo(tmp_path, [("pmid:1", "full", "epmc_oa", "PMC11", LOST)])
+    (root / "data_raw/fulltext/text_superseded").mkdir(parents=True)
+    (root / "data_raw/fulltext/text_superseded/pmid_1.txt").write_text("the first original", encoding="utf-8")
+    rows, failed, _, _ = go(root, {"11": jats()})
+    assert failed == ["pmid:1"] and rows[0]["action"] == "fetch_failed"
+    assert (root / "data_raw/fulltext/text_superseded/pmid_1.txt").read_text(encoding="utf-8") == "the first original"
+    assert (root / "data_raw/fulltext/text/pmid_1.txt").read_text(encoding="utf-8") == LOST
+
+
+def test_a_second_run_finds_the_repaired_text_complete(tmp_path):
+    root = make_repo(tmp_path, [("pmid:1", "full", "epmc_oa", "PMC11", LOST)])
+    go(root, {"11": jats()})
+    rows, failed, _, _ = go(root, {"11": jats()})
+    assert failed == [] and rows[0]["action"] == "ok"
+
+
+def test_requests_are_spaced_by_at_least_a_second(tmp_path):
+    root = make_repo(tmp_path, [("pmid:1", "full", "epmc_oa", "PMC11", ALL), ("pmid:2", "full", "epmc_oa", "PMC22", ALL)])
+    ncbi, naps = Ncbi({"11": jats(), "22": jats()}), []
+    repair.run(ncbi, root, sleep=naps.append, clock=lambda: 0.0)
+    assert naps == [1.0]  # none before the first request, one second before the second
