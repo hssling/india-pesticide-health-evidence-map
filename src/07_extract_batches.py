@@ -541,6 +541,39 @@ def reconcile_passes(pass1, pass2):
     return pass1.iloc[keep].reset_index(drop=True), pd.DataFrame(lines, columns=DISAGREEMENT_COLUMNS)
 
 
+# The pointers of the stale-pack refusal are DECLARED here and the message is formatted from them: name -> (kind, value). A test resolves every
+# declared pointer (a module attribute, a file, a deviation row, an identifier of this module) and requires that the template uses each one
+# and that its prose, which is everything outside the `{fields}`, carries no path, file name, identifier, digit or backtick of its own. So a
+# pointer reaches the message only through this table; the one thing that can still slip into prose is a single bare word.
+REREAD_POINTERS = {
+    "status_file": ("file", "data/fulltext/status_backward.csv"),
+    "not_obtained_file": ("file", "data/extraction/not_obtained_backward.csv"),
+    "folder": ("planned_folder", "data_raw/extraction/reread_backward/"),
+    "registered_folder": ("registered_folder", "data_raw/extraction/reread/"),
+    "merge": ("attribute", "pem.rereadmerge.merge_reread"),
+    "runner": ("hardwired_file", "src/15_reread_merge.py"),
+    "coverage": ("hardwired_file", "src/14f_backward_coverage.py"),
+    "precedent": ("deviation", "DEV-11"),
+    "deviations": ("file", "docs/DEVIATIONS.md"),
+    "write": ("identifier", "write_batches"),
+}
+STALE_PACK_TEMPLATE = (
+    "{count} arm record(s) have a better status in {status_file} than when their packs were written: {records}. "
+    "Each was read from less than is now held (or never read, if listed in {not_obtained_file}), so each needs a FRESH PACK and a "
+    "RE-READ by both readers. Nothing was collected. "
+    "WHAT TO DO: leave the returned rows where they are (never edit or delete them: they are the audit record); put the fresh pack for "
+    "just these records in {folder} (not {registered_folder}, the registered round's); adjudicate that re-read on its own; {merge} then "
+    "supersedes the original rows at READ time, never in place. The precedent is {precedent} in {deviations}. "
+    "NOT YET WIRED FOR THE ARM: no command writes that pack ({write} refuses while returned rows exist), and {runner} and {coverage} "
+    "hard-code the registered folders.")
+
+
+def stale_pack_message(records):
+    """The refusal text for `records`, a list of (key, was, now), formatted from REREAD_POINTERS: no pointer is typed into the prose."""
+    shown = "; ".join(f"{k} was {was!r}, is now {state!r}" for k, was, state in records[:10]) + (" ..." if len(records) > 10 else "")
+    return STALE_PACK_TEMPLATE.format(count=len(records), records=shown, **{n: v for n, (_, v) in REREAD_POINTERS.items()})
+
+
 def assert_arm_packs_not_stale(root, manifest):
     """ValueError, naming the records and what to do, if the arm's CURRENT status_backward.csv is better than what the packs were
     written from: a record the manifest sent as abstract_only that is now `full`, or one listed in not_obtained_backward.csv (never
@@ -555,19 +588,7 @@ def assert_arm_packs_not_stale(root, manifest):
     better = sorted((k, was, now[k]) for k, was in given.items()
                     if k in now and STATUS_RANK.get(now[k], -1) > STATUS_RANK.get(was, -1))
     if better:
-        raise ValueError(
-            f"{len(better)} arm record(s) have a better status in status_backward.csv than when their packs were written: "
-            + "; ".join(f"{k} was {was!r}, is now {state!r}" for k, was, state in better[:10]) + (" ..." if len(better) > 10 else "")
-            + ". Each needs a FRESH PACK and a RE-READ by both readers (it was extracted from less than is now held; for a record "
-              "listed in not_obtained_backward.csv it was never read at all). Nothing was collected. WHAT TO DO: leave the returned rows "
-              "exactly where they are (never edit or delete them: they are the audit record). The route is the one the registered "
-              "round used for its re-read of four repaired texts (DEV-11 in docs/DEVIATIONS.md): a fresh pack for just these records "
-              "in a folder of its own, data_raw/extraction/reread_backward/ (NOT data_raw/extraction/reread/, which holds the "
-              "registered round's tree), adjudicated on its own, then superseded at READ time by pem.rereadmerge.merge_reread, never "
-              "in place. NOT YET WIRED FOR THE ARM: no command writes that fresh pack (`write_batches --arm` refuses to run while "
-              "returned rows exist, and `prompt_for` in src/07_extract_batches.py builds one pack's text but writes nothing), and "
-              "src/15_reread_merge.py hard-codes the registered round's folders while merge_reread raises for a re-read paper that "
-              "was never adjudicated in the folder it is given: wiring both is a task that must be done before an arm re-read can be used")
+        raise ValueError(stale_pack_message(better))
 
 
 def collect_passes(root=ROOT, arm=False):

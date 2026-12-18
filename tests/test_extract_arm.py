@@ -389,11 +389,13 @@ def test_collect_arm_refuses_a_sent_abstract_only_record_that_has_since_become_f
     assert "pmid:104" in message and "'abstract_only'" in message and "'full'" in message
     assert "pmid:102" not in message and "pmid:101" not in message                      # only the drifted record is named
     assert "FRESH PACK" in message and "RE-READ" in message and "Nothing was collected" in message
-    for step in ("WHAT TO DO", "leave the returned rows exactly where they are", "never edit or delete", "audit record",
-                 "data_raw/extraction/reread_backward/", "(NOT data_raw/extraction/reread/", "adjudicated on its own",
-                 "superseded at READ time by pem.rereadmerge.merge_reread, never in place", "DEV-11 in docs/DEVIATIONS.md",
-                 "NOT YET WIRED FOR THE ARM", "no command writes that fresh pack", "hard-codes the registered round's folders"):
+    for step in ("WHAT TO DO", "leave the returned rows where they are", "never edit or delete", "audit record", "adjudicate that re-read on its own",
+                 "at READ time, never in place", "NOT YET WIRED FOR THE ARM", "no command writes that pack", "hard-code the registered folders"):
         assert step in message, step                                                      # the way forward, and where it stops
+    for name, (_, value) in eb.REREAD_POINTERS.items():                                   # every declared pointer reached the message
+        assert value in message, name
+    assert message.index("WHAT TO DO") < message.index("NOT YET WIRED")                  # the actionable sequence first, the caveat after
+    assert len(message) < 1000
     assert not (root / "data/extraction/agreed_backward.csv").exists()
 
 
@@ -490,35 +492,68 @@ def _stale_message(tmp_path):
     return str(err.value)
 
 
-def _resolve(pointer):
-    """Import exactly the module a `pem.<module>[.<name>]` pointer names, and the name on it."""
-    parts = pointer.split(".")
-    target = importlib.import_module(f"pem.{parts[1]}")
-    return getattr(target, parts[2]) if len(parts) > 2 else target
+def _fields(template):
+    """(the placeholder names, the literal prose between them) of a format template."""
+    import string
+    parsed = list(string.Formatter().parse(template))
+    return {name for _, name, _, _ in parsed if name}, [text for text, *_ in parsed]
 
 
-def test_every_pointer_in_the_stale_pack_message_resolves_to_something_that_exists(tmp_path):
-    """The pointers are READ FROM THE MESSAGE the code raises, not from a list here, so a message that names a module, a function, a
-    file or a folder that is not there fails; a test that checked the world instead would pass whatever the message said."""
-    message = _stale_message(tmp_path)
-    modules = re.findall(r"\bpem\.[a-z_0-9]+(?:\.[A-Za-z_]\w*)?", message)
-    assert "pem.rereadmerge.merge_reread" in modules
-    for pointer in modules:
-        assert callable(_resolve(pointer)) or pointer.count(".") == 1, pointer
-    files = re.findall(r"\b(?:src|docs)/[\w./-]+?\.(?:py|md)\b", message)
-    assert {"docs/DEVIATIONS.md", "src/15_reread_merge.py", "src/07_extract_batches.py"} <= set(files)
-    for name in files:
-        assert (ROOT / name).is_file(), name
-    for name in re.findall(r"`([A-Za-z_]\w*)[^`]*`", message):                            # `write_batches --arm`, `prompt_for`
-        assert hasattr(eb, name), name
-    for dev in re.findall(r"\bDEV-\d+ in docs/DEVIATIONS\.md", message):                # the deviation it cites has a row, about a re-read
-        row = [line for line in (ROOT / "docs" / "DEVIATIONS.md").read_text(encoding="utf-8").splitlines()
-               if line.startswith(f"| {dev.split()[0]} |")]
-        assert len(row) == 1 and "re-read" in row[0].lower(), dev
+def _check_pointer(name, kind, value):
+    """Assert that a declared pointer names something that exists, of the kind it declares."""
+    if kind == "attribute":                                                            # module.path.name: a constant is as good as a function
+        module, attribute = value.rsplit(".", 1)
+        assert hasattr(importlib.import_module(module), attribute), (name, value)
+    elif kind in ("file", "hardwired_file"):
+        assert (ROOT / value).is_file(), (name, value)
+        if kind == "hardwired_file":                                                   # the message says this file wires the registered round
+            assert "merge_reread" in (ROOT / value).read_text(encoding="utf-8"), (name, value)
+    elif kind == "deviation":
+        rows = [line for line in (ROOT / "docs" / "DEVIATIONS.md").read_text(encoding="utf-8").splitlines() if line.startswith(f"| {value} |")]
+        assert len(rows) == 1 and "re-read" in rows[0].lower(), (name, value)
+    elif kind == "identifier":
+        assert hasattr(eb, value), (name, value)
+    elif kind in ("planned_folder", "registered_folder"):
+        runner = importlib.import_module("15_reread_merge")                            # the registered round's own re-read folder
+        registered = Path(runner.REREAD).parent.parent.as_posix() + "/"
+        assert (value == registered) == (kind == "registered_folder"), (name, value, registered)
+        assert value.startswith("data_raw/extraction/") and value.endswith("/"), (name, value)
+    else:
+        raise AssertionError(f"{name}: unknown pointer kind {kind!r}")
+
+
+def test_every_declared_pointer_of_the_stale_pack_message_exists_and_the_message_is_built_only_from_them():
+    """The message is FORMATTED from `REREAD_POINTERS`, so the test iterates the declared list instead of guessing at pointer forms in
+    prose. It also requires that the template uses every declared pointer and nothing undeclared, and that its prose (the literal text
+    outside the fields) names no path, file, module, identifier, deviation, digit or backtick of its own."""
+    for name, (kind, value) in eb.REREAD_POINTERS.items():
+        _check_pointer(name, kind, value)
+    fields, prose = _fields(eb.STALE_PACK_TEMPLATE)
+    assert fields == set(eb.REREAD_POINTERS) | {"count", "records"}, fields ^ (set(eb.REREAD_POINTERS) | {"count", "records"})
+    for text in prose:
+        for forbidden in ("/", "_", "`", "pem", "DEV", ".py", ".md", ".csv"):
+            assert forbidden not in text, (forbidden, text)
+        assert not re.search(r"\d", text), text
+
+
+def test_the_pointer_check_bites_a_pointer_to_nothing_and_a_pointer_typed_into_the_prose(monkeypatch):
+    """The test above is not hollow: each of these would have to fail it."""
+    for kind, value in (("attribute", "pem.rereadmerge.merge_reread_gone"), ("attribute", "pem.rereadmerge_gone.merge_reread"),
+                        ("file", "src/16_reread_gone.py"), ("file", "docs/PLAN_GONE.txt"), ("hardwired_file", "docs/DEVIATIONS.md"),
+                        ("deviation", "DEV-98"), ("identifier", "prompt_for_gone"), ("planned_folder", "data_raw/extraction/reread/"),
+                        ("registered_folder", "data_raw/extraction/nope_gone/")):
+        with pytest.raises((AssertionError, ImportError, ModuleNotFoundError)):
+            _check_pointer("ghost", kind, value)
+    _check_pointer("constant", "attribute", "pem.evidence.EXTRACT_COLUMNS")              # a constant, not a function, is a valid pointer
+    _fields_ok, prose = _fields(eb.STALE_PACK_TEMPLATE + " See src/16_reread_gone.py.")   # a pointer typed into the template's prose
+    assert any("/" in text for text in prose)
+    undeclared, _ = _fields(eb.STALE_PACK_TEMPLATE + " via {ghost}")                       # a field with no declared pointer
+    assert "ghost" not in eb.REREAD_POINTERS and "ghost" in undeclared
 
 
 def test_the_message_sends_an_arm_reread_to_a_folder_of_its_own_and_never_the_registered_one(tmp_path):
     message = _stale_message(tmp_path)
-    assert "data_raw/extraction/reread_backward/" in message
-    for hit in re.finditer(r"data_raw/extraction/reread/", message):
-        assert message[:hit.start()].endswith("(NOT "), "the registered round's reread/ may be named only to say not to use it"
+    folder, registered = eb.REREAD_POINTERS["folder"][1], eb.REREAD_POINTERS["registered_folder"][1]
+    assert folder in message and folder != registered and not folder.startswith(registered)
+    for hit in re.finditer(re.escape(registered), message):
+        assert message[:hit.start()].endswith("(not "), "the registered round's reread/ may be named only to say not to use it"
