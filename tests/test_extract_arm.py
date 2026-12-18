@@ -126,7 +126,8 @@ def test_a_not_obtained_text_record_is_never_sent_and_is_listed_with_its_reason(
     root = arm_repo(tmp_path)
     eb.write_batches(root, arm=True)
     listed = pd.read_csv(root / "data/extraction/not_obtained_backward.csv", dtype=str, keep_default_na=False)
-    assert listed["key"].tolist() == ["pmid:103", "pmid:105"] and set(listed["reason"]) == {"not_obtained_text"}
+    assert listed["key"].tolist() == ["pmid:103", "pmid:105"]
+    assert dict(zip(listed["key"], listed["reason"])) == {"pmid:103": "not_obtained_text", "pmid:105": eb.OWED_REASON}
     for number in (1, 2):
         assert not {"pmid:103", "pmid:105"} & set(pack_keys(packs(root, number)))
     assert "pmid:103" not in pd.read_csv(root / "data/extraction/manifest_backward.csv")["key"].tolist()
@@ -215,6 +216,29 @@ def test_an_owed_abstract_only_record_is_extracted_now_and_the_owed_flag_is_carr
     assert dict(zip(manifest["key"], manifest["owed_top_up"])) == {"pmid:101": "no", "pmid:102": "no", "pmid:104": "yes"}
     listed = pd.read_csv(root / "data/extraction/not_obtained_backward.csv", dtype=str, keep_default_na=False)
     assert dict(zip(listed["key"], listed["owed_top_up"])) == {"pmid:103": "no", "pmid:105": "yes"}   # owed is not a settled absence
+
+
+def test_an_owed_not_obtained_record_has_its_own_reason_so_grouping_by_reason_cannot_count_it_as_a_settled_absence(tmp_path):
+    root = arm_repo(tmp_path)
+    eb.write_batches(root, arm=True)
+    listed = pd.read_csv(root / "data/extraction/not_obtained_backward.csv", dtype=str, keep_default_na=False)
+    assert eb.OWED_REASON != "not_obtained_text" and eb.OWED_REASON.startswith("not_obtained_text")
+    settled = listed[listed["reason"] == "not_obtained_text"]                         # what a consumer counts as settled
+    assert settled["key"].tolist() == ["pmid:103"] and (settled["owed_top_up"] == "no").all()
+    assert listed[listed["reason"] == eb.OWED_REASON]["key"].tolist() == ["pmid:105"]
+    assert listed["reason"].value_counts().to_dict() == {"not_obtained_text": 1, eb.OWED_REASON: 1}
+
+
+def test_the_committed_not_obtained_table_splits_the_owed_records_from_the_settled_ones_on_a_clean_checkout():
+    """Reads only TRACKED files (not_obtained_backward.csv, status_backward.csv), so it runs in CI. A Europe PMC top-up that settles
+    the two owed records changes the table and these counts together."""
+    listed = pd.read_csv(ROOT / "data/extraction/not_obtained_backward.csv", dtype=str, keep_default_na=False)
+    status = pd.read_csv(ROOT / "data/fulltext/status_backward.csv", dtype=str, keep_default_na=False).set_index("key")
+    assert len(listed) == 87 and listed["key"].is_unique
+    owed_now = {k for k in listed["key"] if status.at[k, "source"].endswith("_unavailable")}
+    assert owed_now == set(listed.loc[listed["reason"] == eb.OWED_REASON, "key"]) == set(listed.loc[listed["owed_top_up"] == "yes", "key"])
+    assert listed["reason"].value_counts().to_dict() == {"not_obtained_text": 85, eb.OWED_REASON: 2}
+    assert set(listed["reason"]) <= {"not_obtained_text", eb.OWED_REASON}
 
 
 def test_the_registered_rounds_tables_keep_their_columns_unchanged(tmp_path):
@@ -337,13 +361,71 @@ def test_collect_arm_refuses_a_cut_off_row_a_missing_paper_and_a_wrong_header(tm
 def test_collect_arm_checks_fulltext_status_against_the_arms_manifest_not_the_status_table(tmp_path):
     root = arm_repo(tmp_path)
     eb.write_batches(root, arm=True)
-    set_status(root, "pmid:102", fulltext_status="full")                          # status_backward.csv changes after the packs were sent
+    set_status(root, "pmid:101", fulltext_status="abstract_only")                  # a WORSE status after the packs were sent is not drift
     arm_returned(root, 1, good_arm_rows())
     arm_returned(root, 2, good_arm_rows())
-    assert eb.collect_passes(root, arm=True)["agreed"] == 3                          # what was GIVEN is what counts
+    assert eb.collect_passes(root, arm=True)["agreed"] == 3                          # what was GIVEN (full) is what counts
     arm_returned(root, 2, [base.paper_row("pmid:102", "full") if r["paper"] == "pmid:102" else r for r in good_arm_rows()])
     with pytest.raises(ValueError, match="pass 2.*pmid:102.*abstract_only"):
         eb.collect_passes(root, arm=True)
+
+
+# ---- stale packs: a status that has improved since the packs were written ------------------------------------------------
+
+def _written_and_returned(tmp_path):
+    root = arm_repo(tmp_path)
+    eb.write_batches(root, arm=True)
+    arm_returned(root, 1, good_arm_rows())
+    arm_returned(root, 2, good_arm_rows())
+    return root
+
+
+def test_collect_arm_refuses_a_sent_abstract_only_record_that_has_since_become_full_and_says_what_to_do(tmp_path):
+    root = _written_and_returned(tmp_path)
+    set_status(root, "pmid:104", fulltext_status="full", source="epmc_oa")             # the top-up found the full text
+    with pytest.raises(ValueError) as err:
+        eb.collect_passes(root, arm=True)
+    message = str(err.value)
+    assert "pmid:104" in message and "'abstract_only'" in message and "'full'" in message
+    assert "pmid:102" not in message and "pmid:101" not in message                      # only the drifted record is named
+    assert "FRESH PACK" in message and "RE-READ" in message and "Nothing was collected" in message
+    assert not (root / "data/extraction/agreed_backward.csv").exists()
+
+
+def test_collect_arm_refuses_a_never_sent_record_that_has_since_become_extractable(tmp_path):
+    root = _written_and_returned(tmp_path)
+    set_status(root, "pmid:105", fulltext_status="abstract_only", source="epmc_oa")       # an owed not-obtained record, topped up
+    with pytest.raises(ValueError, match=r"pmid:105.*'not_obtained_text'.*'abstract_only'.*FRESH PACK.*RE-READ"):
+        eb.collect_passes(root, arm=True)
+    assert not (root / "data/extraction/agreed_backward.csv").exists()
+    set_status(root, "pmid:105", fulltext_status="full")
+    with pytest.raises(ValueError, match=r"pmid:105.*'full'"):
+        eb.collect_passes(root, arm=True)
+
+
+def test_collect_arm_does_not_call_a_settled_absence_or_an_unchanged_status_drift(tmp_path):
+    root = _written_and_returned(tmp_path)
+    set_status(root, "pmid:104", source="not_obtained")           # the top-up ran and found nothing: still abstract_only, no longer owed
+    set_status(root, "pmid:105", source="not_obtained")           # settled absence for the other owed record
+    set_status(root, "pmid:101", fulltext_status="not_obtained_text")   # worse than what was sent: not drift
+    assert eb.collect_passes(root, arm=True)["agreed"] == 3
+
+
+def test_collect_arm_cannot_check_for_stale_packs_without_the_status_table_and_does_not_guess(tmp_path):
+    root = _written_and_returned(tmp_path)
+    (root / "data/fulltext/status_backward.csv").unlink()
+    with pytest.raises(ValueError, match="status_backward.csv is missing"):
+        eb.collect_passes(root, arm=True)
+
+
+def test_the_registered_collect_does_not_consult_a_status_table(tmp_path):
+    root = base.good_repo(tmp_path)
+    eb.write_batches(root)
+    (root / "data/fulltext/status.csv").unlink()
+    good = [base.paper_row("pmid:1"), base.paper_row("pmid:2", "abstract_only"), base.paper_row("pmid:4")]
+    base.write_returned(root / "data_raw/extraction/returned/pass1", good)
+    base.write_returned(root / "data_raw/extraction/returned/pass2", good)
+    assert eb.collect_passes(root)["agreed"] == 3
 
 
 def test_collect_arm_reconciles_the_two_passes_as_the_registered_round_does(tmp_path):

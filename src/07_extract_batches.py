@@ -69,8 +69,13 @@ OWED TOP-UP. `pem.armgate.read_arm_status` refuses while any arm record is owed 
 protects a SETTLED-ABSENCE claim (a record counted as having no open copy); it does not forbid extracting from an abstract that is on disk.
 So the arm is read with `carry_forward=True` and the flag is carried, as that module requires: `owed_top_up` (yes/no) is a column of
 manifest_backward.csv and of not_obtained_backward.csv. An owed `abstract_only` record is extracted now, from its abstract; if the top-up
-later finds a full text, the record's pack is stale and it must be read again. An owed `not_obtained_text` record is listed as not obtained
-but is NOT a settled absence (owed_top_up = yes). Retrieval_failed is still a pipeline fault, raised.
+later finds a full text, the record's pack is stale: `collect --arm` compares manifest_backward.csv and not_obtained_backward.csv with the
+CURRENT status_backward.csv and refuses, naming the records, when a record's status has improved since its pack was written (an
+abstract_only record now full, or a not-obtained record now abstract_only or full): it needs a fresh pack and a re-read by both readers. A
+status that got worse changes nothing: the reader was shown what the manifest says, and that is what is checked.
+An owed `not_obtained_text` record is NOT a settled absence, so it is listed with its own `reason`, `not_obtained_text_owed_top_up`, apart
+from the settled `not_obtained_text`: a consumer that counts or groups by `reason` cannot fold it into the settled absences. `owed_top_up`
+(yes/no) stays beside it, for it also marks the owed records that were sent. Retrieval_failed is still a pipeline fault, raised.
 """
 import csv
 import math
@@ -93,6 +98,8 @@ KNOWN_STATUSES = SENT_STATUSES + ("not_obtained_text", "retrieval_failed")
 KEYS = ["paper", "pesticide_as_named", "outcome_group"]
 MANIFEST_COLUMNS = ["key", "file", "fulltext_status"]
 ARM_MANIFEST_COLUMNS = MANIFEST_COLUMNS + ["owed_top_up"]
+OWED_REASON = "not_obtained_text_owed_top_up"    # the arm's owed not-obtained records: not a settled absence, so not `not_obtained_text`
+STATUS_RANK = {"not_obtained_text": 0, "abstract_only": 1, "full": 2}   # what a reader can be given, worst to best
 COLLECTED = ("pass1", "pass2", "agreed", "disagreements", "rule_unrunnable")
 DISAGREEMENT_COLUMNS = ["key", "paper", "pesticide_as_named", "outcome_group", "row_type", "field", "pass1", "pass2"]
 USAGE = ("usage: PYTHONPATH=src python src/07_extract_batches.py [collect] [--arm]  (no `collect`: write the packs; `--arm`: the "
@@ -304,6 +311,7 @@ def write_batches(root=ROOT, arm=False):
     manifest.to_csv(paths["manifest"], index=False, encoding="utf-8", lineterminator="\n")
     missing = pd.DataFrame({"key": not_obtained, "reason": "not_obtained_text"}, columns=["key", "reason"])
     if arm:
+        missing["reason"] = [OWED_REASON if k in owed else "not_obtained_text" for k in not_obtained]
         missing["owed_top_up"] = [flag(k) for k in not_obtained]
     missing.to_csv(paths["not_obtained"], index=False, encoding="utf-8", lineterminator="\n")
     return manifest
@@ -533,6 +541,29 @@ def reconcile_passes(pass1, pass2):
     return pass1.iloc[keep].reset_index(drop=True), pd.DataFrame(lines, columns=DISAGREEMENT_COLUMNS)
 
 
+def assert_arm_packs_not_stale(root, manifest):
+    """ValueError, naming the records and what to do, if the arm's CURRENT status_backward.csv is better than what the packs were
+    written from: a record the manifest sent as abstract_only that is now `full`, or one listed in not_obtained_backward.csv (never
+    sent) that is now abstract_only or full. A worse status is not drift (the manifest is the record of what each reader was given)."""
+    paths = _paths(root, arm=True)
+    if not paths["status"].exists():
+        raise ValueError(f"{paths['status']} is missing: whether the arm's packs are stale cannot be checked, so nothing is collected")
+    now = dict(zip(*(read_arm_status(root, carry_forward=True)[c] for c in ("key", "fulltext_status"))))
+    given = dict(zip(manifest["key"], manifest["fulltext_status"]))
+    if paths["not_obtained"].exists():
+        given.update({k: "not_obtained_text" for k in _read(paths["not_obtained"])["key"]})
+    better = sorted((k, was, now[k]) for k, was in given.items()
+                    if k in now and STATUS_RANK.get(now[k], -1) > STATUS_RANK.get(was, -1))
+    if better:
+        raise ValueError(
+            f"{len(better)} arm record(s) have a better status in status_backward.csv than when their packs were written: "
+            + "; ".join(f"{k} was {was!r}, is now {state!r}" for k, was, state in better[:10]) + (" ..." if len(better) > 10 else "")
+            + ". Each needs a FRESH PACK and a RE-READ by both readers (it was extracted from less than is now held; for a record "
+              "listed in not_obtained_backward.csv it was never read at all). Nothing was collected. Do not edit or delete the "
+              "returned rows: they are the audit record (a re-read is its own pass, as the registered round's DEV-11 re-read was), "
+              "and `write_batches --arm` refuses to run while returned rows exist")
+
+
 def collect_passes(root=ROOT, arm=False):
     """Read both passes strictly against the manifest, reconcile, and write data/extraction/pass1.csv, pass2.csv, agreed.csv and
     disagreements.csv (and rule_unrunnable.csv). Nothing is written unless both passes are complete and well formed (ValueError
@@ -542,6 +573,8 @@ def collect_passes(root=ROOT, arm=False):
     if not paths["manifest"].exists():
         raise ValueError(f"the batch manifest {paths['manifest']} does not exist; write the batches first")
     manifest = _read(paths["manifest"])
+    if arm:
+        assert_arm_packs_not_stale(root, manifest)
     sent = dict(zip(manifest["key"], manifest["fulltext_status"]))
     frames = {}
     for number in PASSES:
@@ -581,7 +614,9 @@ def main(argv):
                   f"abstract), excluded before extraction: {paths['not_obtained'].relative_to(ROOT).as_posix()}")
             if arm:
                 print(f"{int((manifest['owed_top_up'] == 'yes').sum())} sent and {int((not_obtained['owed_top_up'] == 'yes').sum())} "
-                      "not obtained are owed a Europe PMC top-up (owed_top_up = yes): not settled absences")
+                      "not obtained are owed a Europe PMC top-up (owed_top_up = yes): not settled absences; of the "
+                      f"{len(not_obtained)} not obtained, {int((not_obtained['reason'] == 'not_obtained_text').sum())} are settled "
+                      f"(reason not_obtained_text) and {int((not_obtained['reason'] == OWED_REASON).sum())} are owed (reason {OWED_REASON})")
     except (ValueError, RuntimeError) as err:
         sys.exit(f"stopped, nothing was written: {err}")
 
