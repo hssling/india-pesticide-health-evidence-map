@@ -109,3 +109,26 @@ def test_the_figure_builders_write_a_png(tmp_path, maker, args):
 def test_fig2_with_no_records_is_an_error_not_an_empty_picture(tmp_path):
     with pytest.raises(ValueError, match="no main-layer"):
         make_fig2(RECORDS[RECORDS["layer"] == "biomarker"], tmp_path / "x.png")
+
+
+def test_fig1_boxes_refuse_a_flow_with_no_identification_lines():
+    with pytest.raises(ValueError, match="identified:"):
+        fig1_boxes(FLOW[~FLOW["line"].str.startswith("identified:")])
+
+
+def test_every_direction_has_its_own_mark_so_none_relies_on_colour_alone():
+    from pem.figures import DIRECTION_STYLE
+    from pem.linkage import _ALLOWED
+    assert set(DIRECTION_STYLE) == _ALLOWED["direction"] | {"records_differ"}
+    distinct = {k: DIRECTION_STYLE[k][:2] + (k == "not_reported",) for k in ("positive", "inverse", "null", "mixed", "not_reported")}
+    assert len(set(distinct.values())) == 5                           # five directions, five different fill-and-hatch marks
+    assert DIRECTION_STYLE["records_differ"][:2] == DIRECTION_STYLE["mixed"][:2]   # "differs" is drawn as mixed, named so in the legend
+    assert DIRECTION_STYLE["positive"][1] is None and DIRECTION_STYLE["mixed"][1]
+
+
+def test_the_cell_of_a_differing_study_is_drawn_with_the_hatched_mark():
+    from pem.figures import DIRECTION_STYLE
+    two = records_frame([rec("S1", "k4", "molecule", "ddt", direction="positive"),
+                         rec("S1", "k4", "molecule", "ddt", direction="null", name="p,p'-DDE")])
+    direction = fig2_data(two)["rows"][0]["cells"]["haem_cancer"][0]["direction"]
+    assert DIRECTION_STYLE[direction][1] and DIRECTION_STYLE[direction][0] != DIRECTION_STYLE["positive"][0]
