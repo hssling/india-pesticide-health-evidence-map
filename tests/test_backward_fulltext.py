@@ -324,3 +324,31 @@ def test_a_pmcid_outside_the_open_access_subset_is_a_plain_absence_not_an_owed_t
     table = read_arm_status(root).set_index("key")
     assert table.at["pmid:5", "source"] == "epmc_unavailable" and table.at["pmid:6", "source"] == "not_obtained"
     assert counts["epmc_unavailable"] == 1
+
+
+# ---- fix round 1, I-3: NCBI efetch wraps the article in <pmc-articleset> --------------------------------------------------------
+# A structural copy of a real efetch reply for PMC2927996 (HTTP 200, root `pmc-articleset`, `.//article/body` present, `root.find('body')`
+# None; saved 19 December 2026): the DOCTYPE and nesting are the real ones, the text is a stub (third-party text is not committed).
+EFETCH_WRAPPED = ('<?xml version="1.0"  ?><!DOCTYPE pmc-articleset PUBLIC "-//NLM//DTD ARTICLE SET 2.0//EN" '
+                  '"https://dtd.nlm.nih.gov/ncbi/pmc/articleset/nlm-articleset-2.0.dtd"><pmc-articleset>'
+                  '<article article-type="research-article" xml:lang="en" dtd-version="1.4"><front><article-meta/></front>'
+                  '<body><sec><title>Results</title><p>stub</p></sec></body></article></pmc-articleset>')
+
+
+def test_an_efetch_reply_wrapped_in_pmc_articleset_is_a_jats_body_and_a_bodyless_one_is_not():
+    assert fulltext.has_jats_body(EFETCH_WRAPPED)
+    restricted = EFETCH_WRAPPED.replace("<body><sec><title>Results</title><p>stub</p></sec></body>", "")
+    assert not fulltext.has_jats_body(restricted)  # a publisher-restricted reply has the front matter and no body
+    assert not fulltext.has_jats_body("<pmc-articleset><body/></pmc-articleset>")  # a body that is not inside an article
+
+
+def test_a_pmc_5xx_is_judged_by_a_control_that_accepts_the_wrapped_reply():
+    def get(url):
+        if "eutils" in url and "id=2927996" in url:
+            return EFETCH_WRAPPED  # the control answers
+        raise urllib.error.HTTPError(url, 500, "err", None, None)  # the record's own request
+
+    watcher = fulltext.Watcher(get)
+    with pytest.raises(urllib.error.HTTPError):
+        watcher(fulltext.PMC_XML.format("1234"))
+    assert watcher.failures == [] and [r[0] for r in watcher.record_level] == ["pmc"]  # a record-level fault, not a failed control

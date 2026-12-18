@@ -156,15 +156,21 @@ CONTROL_PMCIDS = ("PMC2927996", "PMC6618179")  # old, stable, open-access record
 CONTROL_TTL = 120  # seconds one control result is reused
 
 
+def _tag(element):
+    return element.tag.rsplit("}", 1)[-1] if isinstance(element.tag, str) else ""
+
+
 def has_jats_body(text):
-    """True if `text` parses as XML and holds a `<body>` ELEMENT. Not a search for the characters "<body": an HTML error page
+    """True if `text` parses as XML and holds a JATS `<article>` ELEMENT with a `<body>` child: Europe PMC returns the `article`
+    as the root, NCBI efetch (db=pmc) wraps it in `<pmc-articleset>`. Not a search for the characters "<body": an HTML error page
     contains them (Europe PMC's 500 page, about 19.6 kB, does), and a 200 page that happens to be well-formed XHTML has an `html`
-    root, not a JATS `article`."""
+    root and no `article` with a body. (The deposited `pem.fulltext.fetch` keeps the substring check; the arm path does not rely on
+    it for any decision about a service.)"""
     try:
         root = ET.fromstring(text)
     except (ET.ParseError, ValueError, TypeError):
         return False
-    return root.tag.rsplit("}", 1)[-1] == "article" and any(el.tag.rsplit("}", 1)[-1] == "body" for el in root.iter())
+    return any(_tag(el) == "article" and any(_tag(child) == "body" for child in el) for el in root.iter())
 
 
 class EpmcSkipped(urllib.error.URLError):
