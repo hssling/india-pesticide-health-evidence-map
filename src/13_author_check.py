@@ -393,8 +393,12 @@ def score(root, returned, out=None) -> pd.DataFrame:
     badly = sorted(verdicts.loc[~said.isin(YES_NO), "item"], key=int)
     if badly:
         raise ValueError(f"{VERDICT} must be yes or no for every excluded paper: items {badly}")
-    wrong = drawn.loc[verdicts.loc[said.eq("no"), "item"], ["record_id", "paper", "reason"]].reset_index()
-    reasons = drawn.loc[verdicts["item"], "reason"].to_numpy()
+    # one row per drawn exclusion: its item, paper, reason and whether the author says it was wrongly excluded (the reason mix is read from here)
+    judged = pd.DataFrame({"item": verdicts["item"].to_numpy(), "wrong": said.eq("no").to_numpy()})
+    judged = judged.assign(paper=drawn.loc[judged["item"], "paper"].to_numpy(), reason=drawn.loc[judged["item"], "reason"].to_numpy(),
+                           record_id=drawn.loc[judged["item"], "record_id"].to_numpy())
+    wrong = judged[judged["wrong"]]
+    by_reason = judged.groupby("reason")["wrong"].agg(n_checked="size", n_disagree="sum")
     table = by_field.reset_index().rename(columns={"field": "name"}).assign(scope="field")
     table["redo"] = table["name"].isin(redo)
     rows = [{"scope": "overall", "name": "eleven compared fields (not outcome)", "n_checked": len(key_records), "n_disagree": n_compared,
@@ -403,8 +407,8 @@ def score(root, returned, out=None) -> pd.DataFrame:
              "n_checked": len(key_records), "n_disagree": int(verdict["n_disagree"]), "rate": verdict["rate"],
              "rate_applicable": verdict["rate_applicable"], "redo": "outcome" in redo},
             {"scope": "exclusions", "name": VERDICT, "n_checked": len(verdicts), "n_disagree": len(wrong), "redo": False}]
-    rows += [{"scope": "exclusion_reason", "name": reason, "n_checked": int((reasons == reason).sum()),
-              "n_disagree": int((wrong["reason"] == reason).sum()), "redo": False} for reason in sorted(set(reasons))]
+    rows += [{"scope": "exclusion_reason", "name": reason, "n_checked": int(r["n_checked"]), "n_disagree": int(r["n_disagree"]), "redo": False}
+             for reason, r in by_reason.iterrows()]
     result = pd.concat([pd.DataFrame(rows[:2]), table, pd.DataFrame(rows[2:])], ignore_index=True)[RESULT_COLUMNS]
     result["redo"] = result["redo"].astype(bool)
     bad = bad_all.rename(columns={"record_id": "item"}).assign(record_id=lambda f: drawn.loc[f["item"], "record_id"].to_numpy(),

@@ -506,23 +506,29 @@ def test_wrong_exclusions_are_named_with_their_reason_but_carry_no_rate_and_no_r
     root = make_root(tmp_path)
     ac.draw(root)
     key = _key(root).set_index("item")
+    ex = key[key["check_set"] == "full_text_exclusion"]
+    first_of = ex.groupby("reason").head(1)                    # one paper from each of two different reasons are judged wrongly excluded
+    two = list(first_of.index[:2])
+    assert len(two) == 2 and key.loc[two[0], "reason"] != key.loc[two[1], "reason"]
 
     def edit(sample, key_):
-        for i in list(_rows_of(sample, "full_text_exclusion"))[:2]:
+        for i in sample.index[sample["item"].isin(two)]:
             sample.at[i, "exclusion_correct"] = "No"
     result = ac.score(root, answered(root, tmp_path, edit))
-    ex = result[result["scope"] == "exclusions"].iloc[0]
-    assert (ex["n_checked"], ex["n_disagree"]) == (20, 2) and pd.isna(ex["rate"])
-    assert not ex["redo"]
+    exclusions = result[result["scope"] == "exclusions"].iloc[0]
+    assert (exclusions["n_checked"], exclusions["n_disagree"]) == (20, 2) and pd.isna(exclusions["rate"])
+    assert not exclusions["redo"]
     assert float(result.loc[result["scope"] == "overall", "rate"].iloc[0]) == 0.0
     assert not result["redo"].any()
-    wrong = pd.read_csv(root / "outputs/author_check_wrong_exclusions.csv")
-    sample = _sheet(root / WORKBOOK)
-    two = sample.loc[sample["check_set"] == "full_text_exclusion", ["item", "paper"]].iloc[:2]
-    assert sorted(wrong["paper"]) == sorted(two["paper"]) and list(wrong.columns) == ["item", "paper", "reason"]
-    assert wrong["reason"].tolist() == [key.at[str(i), "reason"] for i in wrong["item"]]
+    wrong = pd.read_csv(root / "outputs/author_check_wrong_exclusions.csv", dtype=str)
+    assert list(wrong.columns) == ["item", "paper", "reason"]
+    assert dict(zip(wrong["item"], wrong["paper"])) == {i: key.at[i, "paper"] for i in two}
+    assert dict(zip(wrong["item"], wrong["reason"])) == {i: key.at[i, "reason"] for i in two}
+    # the reason mix is the ATTRIBUTION, reason by reason: how many drawn papers carry each reason and which reason the two wrong ones carry
     mix = result[result["scope"] == "exclusion_reason"].set_index("name")
-    assert mix["n_checked"].sum() == 20 and mix["n_disagree"].sum() == 2 and set(mix.index) <= set(REASONS) - set(ac.NOT_AUDITABLE)
+    assert mix["n_checked"].to_dict() == ex.groupby("reason").size().to_dict()
+    assert mix["n_disagree"].to_dict() == {r: int(r in {key.at[i, "reason"] for i in two}) for r in ex["reason"].unique()}
+    assert set(mix.index) <= set(REASONS) - set(ac.NOT_AUDITABLE)
 
 
 def test_an_unanswered_record_is_refused_not_scored_as_twelve_errors(tmp_path):
