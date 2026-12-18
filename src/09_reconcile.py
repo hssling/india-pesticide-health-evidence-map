@@ -22,7 +22,8 @@ WHAT IS CHECKED, NOT ASSUMED. Task 8 withholds every row of a paper that has any
 agreed rows are paper-level in effect. That is a property of another script's output, so it is checked here: every manifest paper must
 be in the agreed rows or the adjudicated rows; no paper with a line in disagreements.csv may be in the agreed rows; every such paper
 must have adjudicated rows; and a paper in both sets must be one the eligibility rule routes by its own code (`ROUTING_CODES`: the
-adjudicator reads those too, and its rows win), never any other. rule_unrunnable.csv must say the same as disagreements.csv about
+adjudicator reads those too), never any other. For every paper with adjudicated rows ALL its agreed rows are dropped and the adjudicated
+rows are taken wholesale (paper-level replacement, not row-level precedence): an agreed row the adjudicator left out stays out. rule_unrunnable.csv must say the same as disagreements.csv about
 where each paper went. Every disagreement on a real extraction column must have a log row with a decision; the informational
 `rule_verdict` and `rule:<part>` lines are not log rows and are dropped from the log kept here.
 
@@ -38,8 +39,10 @@ THE UNIT OF A RECORD is one extracted row: record_id is `paper | pesticide as pr
 same id the verifier is given, so the verification, the author check and this table share one key. Reports are linked into studies on
 the RECONCILED labels (`population_id`). Across the reports of one study a (level, pesticide, outcome group) is one record, taken from
 the best-ranked report that has it (the primary first), so a molecule named only in a non-primary report still counts for the study.
-Rows of ONE paper that resolve to the same molecule (p,p'-DDE and p,p'-DDT) are all kept: they are different reported estimates and
-dropping one would lose a finding silently; the number of records that share a key is reported.
+Rows of ONE paper that resolve to the same molecule (p,p'-DDE and p,p'-DDT) are all kept (DEV-7): they are different reported estimates and
+dropping one would lose a finding silently. Such records carry the same `key_group` (study, level, resolved molecule or class, outcome
+group) and a `key_group_size` above 1, so a reader can collapse them and an analysis cannot double-count by accident; any count of
+RECORDS must be called records, never studies. The number of records in a shared key group is reported.
 
 `level`, `active` and `cls` are written by `pem.names.resolve`, whatever the reader wrote. A name it cannot place is written
 `level = unresolved`, `active = unresolved`, never guessed, never a blank (a blank is indistinguishable from "not applicable" and is
@@ -79,7 +82,7 @@ VALID_OUTCOME_GROUPS = tuple(OUTCOME_GROUPS) + tuple(BIOMARKER_GROUPS)
 EXTRA_COLUMNS = ["record_id", "paper", "primary_paper", "pesticide_as_named", "outcome_text", "comparison", "effect_measure",
                  "estimate", "ci_low", "ci_high", "direction_rule", "notes", "population", "population_id", "state", "period",
                  "n_participants", "exposure_route", "exposure_method", "fulltext_status", "language", "report_type", "year",
-                 "linked_reports", "bm_comparison", "bm_lab_blinded", "bm_n_adequate", "bm_smoking_age"]
+                 "linked_reports", "bm_comparison", "bm_lab_blinded", "bm_n_adequate", "bm_smoking_age", "key_group", "key_group_size"]
 RECORD_FILE_COLUMNS = RECORD_COLUMNS + EXTRA_COLUMNS
 STATUS_COLUMNS = ["paper", "status", "reason", "decided_by", "matched_phrase", "study_id", "rule_unrunnable", "retraction_signal"]
 EXCLUSION_COLUMNS = ["paper", "stage", "reason", "matched_phrase"]
@@ -390,12 +393,14 @@ def _records(assoc, linked, problems):
                      "n_participants": paper["n_total"], "exposure_route": paper["exposure_route"], "exposure_method": paper["exposure_method"],
                      "fulltext_status": paper["fulltext_status"], "language": paper["language"], "report_type": paper["report_type"],
                      "year": paper["year"], "linked_reports": paper["linked_reports"], "bm_comparison": paper["bm_comparison"],
-                     "bm_lab_blinded": paper["bm_lab_blinded"], "bm_n_adequate": paper["bm_n_adequate"], "bm_smoking_age": paper["bm_smoking_age"]})
-    records = pd.DataFrame(rows, columns=RECORD_FILE_COLUMNS)
+                     "bm_lab_blinded": paper["bm_lab_blinded"], "bm_n_adequate": paper["bm_n_adequate"], "bm_smoking_age": paper["bm_smoking_age"],
+                     "key_group": " | ".join((r["study_id"], r["level"], r["_key"][2], r["outcome_group"]))})
+    records = pd.DataFrame(rows, columns=[c for c in RECORD_FILE_COLUMNS if c != "key_group_size"])
+    records["key_group_size"] = records.groupby("key_group")["record_id"].transform("size").astype(str) if len(records) else []
+    records = records[RECORD_FILE_COLUMNS]
     if not records["record_id"].is_unique:
         problems.append("record_id is not unique: " + str(sorted(records.loc[records["record_id"].duplicated(), "record_id"])))
-    shared = records.groupby(["study_id", "paper", "level", "active", "cls", "outcome_group"]).size()
-    return records.reset_index(drop=True), int(shared[shared > 1].sum())
+    return records.reset_index(drop=True), int((records["key_group_size"].astype(int) > 1).sum())
 
 
 def reconcile_studies(papers, population_map, *, adjudicated=(), corrections=None, settlements=None, retracted=None) -> pd.DataFrame:

@@ -489,6 +489,57 @@ def test_a_duplicate_text_paper_is_not_demanded_of_the_adjudicator_when_others_a
     rec.build(root)                      # the adjudicated folder exists, and holds nothing for pmid:9, which nobody needs to read again
 
 
+def test_an_adjudicated_paper_replaces_all_its_agreed_rows_and_an_agreed_row_the_adjudicator_dropped_stays_dropped(tmp_path):
+    routed = dict(exposure="chronic pesticide poisoning in sprayers")
+    agreed = [paper_row("pmid:1", **routed), assoc_row("pmid:1", "DDT"), assoc_row("pmid:1", "endosulfan", "parkinson"),
+              assoc_row("pmid:1", "malathion", "haem_cancer")]
+    adjudicated = [paper_row("pmid:1", **routed), assoc_row("pmid:1", "DDT")]            # the adjudicator kept one row of three
+    root = make_root(tmp_path, agreed=agreed, adjudicated=adjudicated)
+    rec.build(root)
+    records = pd.read_csv(root / "data" / "extraction" / "records.csv", dtype=str, keep_default_na=False)
+    assert list(records["active"]) == ["ddt"]                                              # the adjudicated count, not the union
+
+
+def test_rows_that_share_a_study_a_resolved_molecule_and_an_outcome_group_are_marked_so_they_cannot_be_double_counted():
+    rows = [paper_row("P001"), assoc_row("P001", "p,p'-DDE", estimate="1.5"), assoc_row("P001", "p,p'-DDT", estimate="2.5"),
+            assoc_row("P001", "endosulfan"), assoc_row("P001", "DDT", "parkinson")]
+    records = one_study(rows).set_index("pesticide_as_named")
+    assert records.loc["p,p'-DDE", "key_group"] == records.loc["p,p'-DDT", "key_group"]
+    assert list(records.loc[["p,p'-DDE", "p,p'-DDT"], "key_group_size"]) == ["2", "2"]
+    assert records.loc["endosulfan", "key_group_size"] == "1" and records.loc["DDT", "key_group_size"] == "1"   # another outcome group
+    assert records["key_group"].nunique() == 3
+    # collapsing on the marker leaves one row per key group
+    assert len(records.drop_duplicates("key_group")) == 3
+
+
+def test_what_the_extra_records_change_and_what_they_do_not():
+    """DEV-7, checked: two rows that resolve to ddt in one paper change the counts of RECORDS and nothing counted as studies."""
+    twin = [paper_row("P001"), assoc_row("P001", "p,p'-DDE", estimate="1.5"), assoc_row("P001", "p,p'-DDT", estimate="2.5"),
+            paper_row("P002", exposure_route="residential"), assoc_row("P002", "chlorpyrifos", "parkinson", outcome_text="PD"),
+            assoc_row("P002", "chlorpyrifos", "genotoxicity", outcome_text="micronuclei")]
+    one = [r for r in twin if r.get("pesticide_as_named") != "p,p'-DDE"]
+    with_twin, collapsed = one_study(twin), one_study(one)
+    assert len(with_twin) == len(collapsed) + 1
+    targets = pd.DataFrame({"active": ["ddt", "chlorpyrifos", "malathion"], "tier": ["3", "3", "3"],
+                            "cls": ["organochlorine", "organophosphate", "organophosphate"]})
+    from pem import linkage
+    for name in ("register_to_studies", "ecological_coverage"):
+        pd.testing.assert_frame_equal(getattr(linkage, name)(with_twin, targets), getattr(linkage, name)(collapsed, targets))
+    pd.testing.assert_frame_equal(linkage.status_shares(with_twin), linkage.status_shares(collapsed))
+    assert linkage.headline(with_twin, targets) == linkage.headline(collapsed, targets)           # the primary measure and its three sensitivity analyses
+    assert linkage.no_study_share(with_twin, targets, "3") == linkage.no_study_share(collapsed, targets, "3")
+    assert linkage.layer_overlap(with_twin) == linkage.layer_overlap(collapsed)
+    assert with_twin["study_id"].nunique() == collapsed["study_id"].nunique()
+    census = pd.DataFrame([("ddt", "rice", "registered_with_mrl", "field_crop")], columns=["pesticide_key", "crop_key", "category", "stratum"])
+    stub = lambda active: {"tier": "3", "basis": "x", "iarc_group": "", "epa_descriptor": "", "clp_carc": "", "clp_stot_re_ns": "",  # noqa: E731
+                           "who_class": "", "ache_inhibitor": False}
+    a = linkage.studies_to_register(with_twin, census, hazard=stub).set_index("active")
+    b = linkage.studies_to_register(collapsed, census, hazard=stub).set_index("active")
+    assert a.loc["ddt", "n_studies"] == b.loc["ddt", "n_studies"] == 1
+    assert (a.loc["ddt", "n_records"], b.loc["ddt", "n_records"]) == (2, 1)                       # what changes: records, and the direction tallies
+    assert a.loc["ddt", "directions"] == "positive 2" and b.loc["ddt", "directions"] == "positive 1"
+
+
 def test_the_unrunnable_list_must_agree_with_where_the_paper_went(tmp_path):
     bad = {"paper": "pmid:1", "pass1_error": "ValueError: x", "pass2_error": "ValueError: x", "eligibility1": "exclude", "reason1": "not_india",
            "eligibility2": "exclude", "reason2": "not_india", "routed": "yes"}
