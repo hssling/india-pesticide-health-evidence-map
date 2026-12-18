@@ -113,7 +113,8 @@ def _full(tmp_path):
                          (2, [["R0001", "exclude", "review"], ["R0002", "exclude", "review"]])):
         _csv(scratch / "data_raw" / "screening" / "decisions" / f"pass{number}" / "B01.csv", rows, ["id", "decision", "reason"])
     # unique 5 (W1..W6 minus W7 = W1,W2,W3,W4,W5,W6 -> 6), country 5, new 3, screen 2, dedup 2, kept 1
-    expected = {"unique_references": 6, "after_country_filter": 5, "new_not_in_pool": 3, "to_screen": 2,
+    expected = {"unique_references": 6, "after_country_filter": 5, "new_not_in_pool": 3, "new_not_in_pool_india_linked": 2,
+                "new_not_in_pool_no_affiliation": 1, "new_not_in_pool_no_metadata": 0, "to_screen": 2,
                 "after_key_dedup": 2, "kept": 1, "kept_by_both": 0, "kept_by_pass1_only": 1, "kept_by_pass2_only": 0}
     return root, scratch, expected
 
@@ -192,3 +193,12 @@ def test_build_refuses_an_arm_record_that_is_in_the_registered_pool_and_writes_n
         arm.build(scratch, root, expected=expected)
     assert not (root / "data" / "search" / "records_backward.csv").exists()
     assert not (root / "outputs" / "backward_log.csv").exists()
+
+
+def test_the_india_signal_rows_describe_the_new_references_and_a_wrong_figure_stops_the_build(tmp_path):
+    root, scratch, expected = _full(tmp_path)
+    # 2 + 1 + 0 = 3 = new_not_in_pool, not the 5 that passed the country filter (two of those were already in the pool)
+    assert sum(expected[k] for k in ("new_not_in_pool_india_linked", "new_not_in_pool_no_affiliation",
+                                     "new_not_in_pool_no_metadata")) == expected["new_not_in_pool"]
+    with pytest.raises(RuntimeError, match=r"new_not_in_pool_no_affiliation.*\b1\b.*\b2\b"):
+        arm.build(scratch, root, expected={**expected, "new_not_in_pool_no_affiliation": 2})

@@ -43,7 +43,11 @@ IDENTITY = ["key", "pmid", "doi", "title", "year", "sources"]  # what a rebuild 
 LOG_COLUMNS = ["stage", "count", "dev14_figure"]
 DECISIONS = ("include", "exclude")
 # The funnel as DEV-14 records it (docs/DEVIATIONS.md, "The funnel, in numbers"), in order.
-DEV14 = {"unique_references": 13107, "after_country_filter": 2361, "new_not_in_pool": 2057, "to_screen": 1684,
+DEV14 = {"unique_references": 13107, "after_country_filter": 2361, "new_not_in_pool": 2057,
+         # the India signal of the 2,057 NEW references (not of the 2,361 that passed the country filter: 304 of those were already
+         # in the registered pool); DEV-14 item (c)
+         "new_not_in_pool_india_linked": 1363, "new_not_in_pool_no_affiliation": 661, "new_not_in_pool_no_metadata": 33,
+         "to_screen": 1684,
          "after_key_dedup": 1652, "kept": 178, "kept_by_both": 111, "kept_by_pass1_only": 20, "kept_by_pass2_only": 47}
 
 
@@ -143,6 +147,9 @@ def _funnel(scratch, root, kept):
     records = _read(Path(scratch) / "data" / "search" / "records.csv")
     split = pass_split(scratch)
     return {"unique_references": len(refs), "after_country_filter": len(domestic), "new_not_in_pool": len(new),
+            "new_not_in_pool_india_linked": int((new["india_signal"] == "india").sum()),
+            "new_not_in_pool_no_affiliation": int((new["india_signal"] == "no_affiliation").sum()),
+            "new_not_in_pool_no_metadata": int((new["india_signal"] == "no_metadata").sum()),
             "to_screen": int((candidates["topical"] != "drop_not_topical").sum()), "after_key_dedup": len(records),
             "kept": len(kept), "kept_by_both": split["both"], "kept_by_pass1_only": split["pass1_only"],
             "kept_by_pass2_only": split["pass2_only"]}
@@ -215,6 +222,11 @@ def build(scratch, root=ROOT, expected=None):
                         "dev14_figure": [expected[s] for s in expected]})
     update_log(root, {s: (computed[s], expected[s]) for s in expected})
     update_log(root, {k: (v, None) for k, v in identifier_split(table).items()})
+    path = root / "outputs" / "backward_log.csv"  # the funnel stages first, in DEV-14's order; later steps' rows keep their order after
+    rows = _read(path)
+    first = rows[rows["stage"].isin(expected)].set_index("stage").loc[list(expected)].reset_index()
+    pd.concat([first, rows[~rows["stage"].isin(expected)]], ignore_index=True)[LOG_COLUMNS].to_csv(
+        path, index=False, encoding="utf-8", lineterminator="\n")
     return table, log
 
 

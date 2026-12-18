@@ -2,6 +2,9 @@ stage,count,dev14_figure
 unique_references,13107,13107
 after_country_filter,2361,2361
 new_not_in_pool,2057,2057
+new_not_in_pool_india_linked,1363,1363
+new_not_in_pool_no_affiliation,661,661
+new_not_in_pool_no_metadata,33,33
 to_screen,1684,1684
 after_key_dedup,1652,1652
 kept,178,178
