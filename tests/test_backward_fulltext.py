@@ -505,6 +505,7 @@ class _Main:
 def test_arm_alone_with_a_healthy_control_asks_europe_pmc_and_fetches_no_listing(monkeypatch, tmp_path):
     m = _Main(monkeypatch, tmp_path, healthy=True)
     fulltext.main(["--arm"])
+    assert len(m.calls) == 1 and callable(m.calls[0].pop("control_sink"))  # every later control is persisted through the sink
     assert m.calls == [{"arm": True, "epmc_available": True, "in_oa_subset": None}] and m.listing_asked == []
 
 
@@ -557,3 +558,87 @@ def test_the_exit_status_is_1_for_a_failed_look_and_2_when_a_top_up_is_owed(monk
     assert stop.value.code == 2
     _Main(monkeypatch, tmp_path, healthy=True)
     fulltext.main(["--arm"])  # settled: returns normally, exit status 0
+
+
+# ---- fix round 2 -------------------------------------------------------------------------------------------------------------------
+
+def _first_control_passes_then(second):
+    """Every record's full-text request answers 500; the first control answers JATS; the next control does `second()`."""
+    state = {"controls": 0}
+
+    def get(url):
+        if "europepmc" in url and url.endswith("/fullTextXML"):
+            if "PMC2927996" in url or "PMC6618179" in url:
+                state["controls"] += 1
+                return JATS if state["controls"] == 1 else second(url)
+            raise urllib.error.HTTPError(url, 500, "err", None, None)
+        not_found(url)
+    return get
+
+
+def _interrupt(url):
+    raise KeyboardInterrupt
+
+
+def test_n1_a_run_interrupted_before_the_end_control_leaves_the_record_owed_not_settled(tmp_path):
+    """The reviewer's scenario: a record-level 5xx is believed (control passed), then the run is interrupted during the end control. The
+    row on disk must be the safe state, owed, and the gate and the log must see it."""
+    from pem import armgate
+    log = importlib.import_module("14e_backward_fulltext_log")
+    root = make_arm(tmp_path, [("pmid:1", "1", "", "One", "2001", "PMC11", "An abstract.")])
+    with pytest.raises(KeyboardInterrupt):
+        fulltext.run(_first_control_passes_then(_interrupt), lambda u: b"", root, arm=True)
+    row = read_arm_status(root).iloc[0]
+    assert (row["fulltext_status"], row["source"]) == ("abstract_only", "epmc_unavailable")  # owed, not epmc_5xx_record_level
+    with pytest.raises(armgate.ArmRetrievalOwed, match="pmid:1"):
+        armgate.read_arm_status(root)
+    assert log.counts(root)["fulltext_owed_top_up"][0] == 1
+
+
+def test_n1_the_row_is_promoted_to_a_settled_absence_only_after_the_end_control_passes(tmp_path):
+    root = make_arm(tmp_path, [("pmid:1", "1", "", "One", "2001", "PMC11", "An abstract.")])
+    fulltext.run(_first_control_passes_then(lambda url: JATS), lambda u: b"", root, arm=True)
+    assert read_arm_status(root).iloc[0]["source"] == "epmc_5xx_record_level"
+
+
+def _pmc_5xx_world():
+    """No Europe PMC (never asked), PubMed Central answers 500 for the record and 200 JATS for its controls."""
+    def get(url):
+        if "eutils" in url:
+            if "id=2927996" in url or "id=6618179" in url:
+                return JATS
+            raise urllib.error.HTTPError(url, 500, "err", None, None)
+        not_found(url)
+    return get
+
+
+def test_n2_a_pmc_5xx_while_europe_pmc_was_skipped_is_owed(tmp_path):
+    from pem import armgate
+    root = make_arm(tmp_path, [("pmid:5", "5", "", "Five", "2001", "PMC2366574", "An abstract.")])
+    inside = fulltext.oa_subset(lambda url: LISTING)
+    counts = fulltext.run(_pmc_5xx_world(), lambda u: b"", root, arm=True, epmc_available=False, in_oa_subset=inside)
+    row = read_arm_status(root).iloc[0]
+    assert (row["fulltext_status"], row["source"]) == ("abstract_only", "epmc_unavailable") and counts["epmc_unavailable"] == 1
+    with pytest.raises(armgate.ArmRetrievalOwed):
+        armgate.read_arm_status(root)
+
+
+def test_n2_a_pmcid_outside_the_open_access_subset_keeps_its_settled_pmc_absence(tmp_path):
+    root = make_arm(tmp_path, [("pmid:6", "6", "", "Six", "2002", "PMC2070023", "An abstract.")])
+    inside = fulltext.oa_subset(lambda url: LISTING)
+    fulltext.run(_pmc_5xx_world(), lambda u: b"", root, arm=True, epmc_available=False, in_oa_subset=inside)
+    assert read_arm_status(root).iloc[0]["source"] == "pmc_5xx_record_level"  # Europe PMC was never a route for it
+
+
+def test_n3_every_control_verdict_is_persisted_with_timestamp_status_bytes_and_the_stage_that_asked(tmp_path):
+    root = make_arm(tmp_path, [("pmid:1", "1", "", "One", "2001", "PMC11", "An abstract.")])
+    path = root / "data/fulltext/epmc_control_backward.csv"
+    fulltext._record_control({"timestamp": "t0", "service": "epmc", "pmcid": "PMC2927996", "http_status": 200, "bytes": 5, "healthy": True,
+                              "forced": False, "stage": "start"}, path)
+    down = lambda url: (_ for _ in ()).throw(urllib.error.HTTPError(url, 500, "down", None, __import__("io").BytesIO(b"x" * 19600)))  # noqa: E731
+    fulltext.run(_first_control_passes_then(down), lambda u: b"", root, arm=True,
+                 control_sink=lambda v: fulltext._record_control(v, path))
+    table = pd.read_csv(path, dtype=str, keep_default_na=False)
+    assert list(table["stage"]) == ["start", "record_5xx", "end"]
+    assert list(table["http_status"]) == ["200", "200", "500"] and list(table["bytes"])[2] == "19600"
+    assert list(table["healthy"]) == ["True", "True", "False"] and all(table["timestamp"])

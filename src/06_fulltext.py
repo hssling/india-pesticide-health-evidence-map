@@ -177,15 +177,21 @@ class EpmcSkipped(urllib.error.URLError):
     """Europe PMC's full-text endpoint was not asked, because the control request at the start of the run failed."""
 
 
-def epmc_control(get=http_get, now=time.time):
-    """One control request per run. Returns {"timestamp", "pmcid", "http_status", "bytes", "healthy"} for the first control record
-    that serves a JATS article with a body, else for the last one tried (status 0 for a timeout or connection error)."""
+def _control_urls(service):
+    return [EPMC_XML.format(c) for c in CONTROL_PMCIDS] if service == "epmc" else [PMC_XML.format(c.removeprefix("PMC"))
+                                                                                   for c in CONTROL_PMCIDS]
+
+
+def control_verdict(get, service, now=time.time):
+    """One control round for `service` ('epmc' or 'pmc'): {"timestamp", "service", "pmcid", "http_status", "bytes", "healthy"} for the
+    first control record that serves a JATS article with a body, else for the last one tried (status 0 for a timeout or a
+    connection error). This is the evidence that a service was, or was not, answering at that moment."""
     verdict = {}
-    for pmcid in CONTROL_PMCIDS:
-        verdict = {"timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(now())), "pmcid": pmcid, "http_status": 200,
-                   "bytes": 0, "healthy": False}
+    for url, pmcid in zip(_control_urls(service), CONTROL_PMCIDS):
+        verdict = {"timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(now())), "service": service, "pmcid": pmcid,
+                   "http_status": 200, "bytes": 0, "healthy": False}
         try:
-            body = get(EPMC_XML.format(pmcid))
+            body = get(url)
             verdict["bytes"], verdict["healthy"] = len(body.encode("utf-8")), has_jats_body(body)
         except urllib.error.HTTPError as error:
             verdict["http_status"] = error.code
@@ -198,6 +204,11 @@ def epmc_control(get=http_get, now=time.time):
         if verdict["healthy"]:
             break
     return verdict
+
+
+def epmc_control(get=http_get, now=time.time):
+    """The control at the start of an arm run: `control_verdict` for Europe PMC."""
+    return control_verdict(get, "epmc", now)
 
 
 OA_FTP = "https://ftp.ebi.ac.uk/pub/databases/pmc/oa/"  # the open-access subset's bulk mirror; its LISTING only is read here
@@ -227,8 +238,8 @@ class Watcher:
     `failures` (transport failures, including a 200 whose body does not parse, and a 5xx while the service's control fails)
     and `record_level` (a 5xx while the service's control request succeeds: the fault is the record's, not the service's)."""
 
-    def __init__(self, get, clock=time.monotonic, ttl=CONTROL_TTL):
-        self.get, self.clock, self.ttl, self.controls = get, clock, ttl, {}
+    def __init__(self, get, clock=time.monotonic, ttl=CONTROL_TTL, sink=None):
+        self.get, self.clock, self.ttl, self.controls, self.sink = get, clock, ttl, {}, sink  # sink(verdict) sees EVERY control
         self.failures, self.record_level = [], []
 
     def start_record(self):
@@ -242,20 +253,15 @@ class Watcher:
         cached = self.controls.get(service)
         if cached is not None and not cached[1] and self.clock() - cached[0] < self.ttl:
             return False
-        return self.control(service)
+        return self.control(service, "record_5xx")
 
-    def control(self, service):
-        """One fresh control request: True if the service served a known-good record (a JATS article with a body)."""
-        urls = [EPMC_XML.format(c) for c in CONTROL_PMCIDS] if service == "epmc" else [PMC_XML.format(c.removeprefix("PMC"))
-                                                                                       for c in CONTROL_PMCIDS]
-        ok = False
-        for url in urls:
-            try:
-                ok = has_jats_body(self.get(url))
-            except Exception:  # noqa: BLE001 - a control that errors in any way says the service is not healthy
-                ok = False
-            if ok:
-                break
+    def control(self, service, stage="record_5xx"):
+        """One fresh control round: True if the service served a known-good record (a JATS article with a body). The verdict, with
+        the `stage` that asked for it, goes to `sink` if there is one: every control is evidence."""
+        verdict = control_verdict(self.get, service)
+        ok = verdict["healthy"]
+        if self.sink is not None:
+            self.sink({**verdict, "stage": stage})
         self.controls[service] = (self.clock(), ok)
         return ok
 
@@ -290,7 +296,7 @@ def require_pdf_reader():
 TITLE_COLUMNS = ["key", "pmid", "pmcid", "doi", "via"]
 
 
-def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False, epmc_available=True, in_oa_subset=None):
+def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False, epmc_available=True, in_oa_subset=None, control_sink=None):
     """Fetch what is not yet on disk. Returns {"already_on_disk", "fetched", "abstract_only", "not_obtained_text",
     "retrieval_failed"}: `already_on_disk` records were skipped, `fetched` got a text in this run, and the rest are the
     records still without one (retrieval_failed: a transport failure stopped the look, so the answer is not "no open copy").
@@ -339,8 +345,11 @@ def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False, epmc_availab
             pd.DataFrame([{"key": k, **resolved[k]} for k in resolved], columns=TITLE_COLUMNS, dtype=str).to_csv(
                 title_path, index=False, encoding="utf-8", lineterminator="\n")
 
-    watcher = Watcher(get, clock)
-    record_level_keys = []  # (key, service) of every record written as a record-level 5xx, to be re-judged by the end-of-run control
+    watcher = Watcher(get, clock, sink=control_sink)
+    # (key, service, settled source) of every record whose 5xx was believed to be its own. Such a row is written OWED
+    # (`<service>_unavailable`) and promoted to its settled absence only after the end-of-run control passes, so that a run which dies
+    # first (an interrupt, a crash, the service going down) leaves the safe state on disk, not an absence.
+    record_level_keys = []
     try:
         for record in records:
             target = text_dir / f"{_file_name(record['key'])}.txt"
@@ -394,12 +403,16 @@ def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False, epmc_availab
                 LOG.warning("%s: no text after %d transport failure(s), e.g. %s; recorded as retrieval_failed", record["key"],
                             len(failures), failures[0] if failures else repr(error_seen))
                 source = "fetch_failed"
-            if source == "not_obtained" and text is None and watcher.record_level:
-                source = f"{watcher.record_level[0][0]}_5xx_record_level"  # an absence, told apart from a plain no-open-copy
+            settled_source = None
             if source == "not_obtained" and text is None and skipped and (
-                    in_oa_subset is None or in_oa_subset(record["pmcid"])):
-                source = "epmc_unavailable"  # the Europe PMC leg did not run; PubMed Central and OpenAlex gave nothing
+                    in_oa_subset is None or in_oa_subset(searched["pmcid"])):
+                # the Europe PMC leg did not run and nothing else served the record, even if another service answered 5xx for it:
+                # the record might have had a full text, so it is owed
+                source = "epmc_unavailable"
                 counts["epmc_unavailable"] += 1
+            elif source == "not_obtained" and text is None and watcher.record_level:
+                settled_source = f"{watcher.record_level[0][0]}_5xx_record_level"  # an absence, once the end control passes
+                source = f"{watcher.record_level[0][0]}_unavailable"  # ...and owed until then
             if source == "fetch_failed":
                 status = "retrieval_failed"
             else:
@@ -414,20 +427,23 @@ def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False, epmc_availab
                 counts[status] += 1
             rows[record["key"]] = {"key": record["key"], "fulltext_status": status, "source": source,
                                    "path": relative if status == "full" else ""}
-            if source.endswith("_5xx_record_level"):
-                record_level_keys.append((record["key"], source.split("_", 1)[0]))
+            if settled_source is not None:
+                record_level_keys.append((record["key"], settled_source.split("_", 1)[0], settled_source))
             write()
         # THE END-OF-RUN CONTROL. A record-level 5xx was believed because a control passed when it happened; if the service is down
-        # now, it may have been down then, and the record was never answered. Every such record becomes `<service>_unavailable`
-        # (an owed top-up), not an absence, unless a fresh control passes.
-        for service in sorted({service for _, service in record_level_keys}):
-            if not watcher.control(service):
-                for key, record_service in record_level_keys:
-                    if record_service == service:
-                        rows[key]["source"] = f"{service}_unavailable"
+        # now, it may have been down then, and the record was never answered. Such a record stays `<service>_unavailable` (an owed
+        # top-up); only if a fresh control passes is it promoted to its settled absence `<service>_5xx_record_level`.
+        for service in sorted({service for _, service, _ in record_level_keys}):
+            healthy = watcher.control(service, "end")
+            for key, record_service, settled in record_level_keys:
+                if record_service == service:
+                    if healthy:
+                        rows[key]["source"] = settled
+                    else:
                         counts[f"{service}_unavailable"] = counts.get(f"{service}_unavailable", 0) + 1
-                LOG.warning("%s control failed at the end of the run: its record-level 5xx answers are written as %s_unavailable, "
-                            "not as absences; a top-up run is owed", service, service)
+            if not healthy:
+                LOG.warning("%s control failed at the end of the run: its record-level 5xx answers stay %s_unavailable, not "
+                            "absences; a top-up run is owed", service, service)
         write()
     finally:
         write()
@@ -458,7 +474,7 @@ def main(argv):
     extra = {}
     if argv:
         forced = "--epmc-down" in argv  # an operator's declaration that the endpoint is down, kept next to the evidence
-        verdict = {**epmc_control(), "forced": forced}
+        verdict = {**epmc_control(), "forced": forced, "stage": "start"}
         print(f"Europe PMC control: {verdict}")
         _record_control(verdict, ROOT / "data" / "fulltext" / "epmc_control_backward.csv")
         if not verdict["healthy"] and not forced:
@@ -467,7 +483,9 @@ def main(argv):
                      "`--arm --epmc-down` to retrieve from PubMed Central and OpenAlex only; records that need Europe PMC are then "
                      "written `epmc_unavailable` and a top-up run is owed.")
         epmc_available = not forced
-        extra = {"arm": True, "epmc_available": epmc_available, "in_oa_subset": None if epmc_available else oa_subset()}
+        control_path = ROOT / "data" / "fulltext" / "epmc_control_backward.csv"
+        extra = {"arm": True, "epmc_available": epmc_available, "in_oa_subset": None if epmc_available else oa_subset(),
+                 "control_sink": lambda v: _record_control(v, control_path)}  # every later control is appended too
     counts = run(http_get, lambda url: http_get(url, raw=True), **extra)
     owed = sum(n for name, n in counts.items() if name.endswith("_unavailable"))
     if argv:
