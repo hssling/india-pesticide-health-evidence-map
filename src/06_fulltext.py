@@ -84,7 +84,7 @@ def status_of(record):
 
 
 def load_kept(root):
-    """The kept records (ta_kept.csv order): key, pmid, doi, pmcid from the pool and the abstract from the git-ignored jsonl.
+    """The kept records (ta_kept.csv order): key, pmid, doi, pmcid, title, year from the pool and the abstract from the git-ignored jsonl.
     A kept key missing from the pool raises RuntimeError."""
     kept = pd.read_csv(root / "data" / "screening" / "ta_kept.csv", dtype=str, keep_default_na=False)
     pool = pd.read_csv(root / "data" / "search" / "records.csv", dtype=str, keep_default_na=False).set_index("key")
@@ -96,8 +96,10 @@ def load_kept(root):
         for row in (json.loads(x) for x in handle if x.strip()):
             if row["key"] in wanted:
                 abstracts[row["key"]] = row.get("abstract") or ""
+    # title and year are carried so that `pem.backward.refuse_if_unretrievable` judges the record it is handed: without them every
+    # record with no PMID and no DOI would look wholly empty
     return [{"key": k, "pmid": pool.at[k, "pmid"], "doi": pool.at[k, "doi"], "pmcid": pool.at[k, "pmcid"],
-             "abstract": abstracts.get(k, "")} for k in kept["key"]]
+             "title": pool.at[k, "title"], "year": pool.at[k, "year"], "abstract": abstracts.get(k, "")} for k in kept["key"]]
 
 
 MIN_AUTHOR_PDF_CHARS = 1000  # fetch applies the same floor to open-access PDFs; a scan or a title page falls below it

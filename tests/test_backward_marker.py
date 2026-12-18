@@ -80,3 +80,53 @@ def test_the_full_text_runner_refuses_the_empty_record_by_name_without_asking_an
     assert calls == [] and counts["not_obtained_text"] == 1 and counts["retrieval_failed"] == 0
     row = pd.read_csv(root / "data/fulltext/status.csv", dtype=str, keep_default_na=False).iloc[0]
     assert (row["key"], row["fulltext_status"], row["source"]) == ("title::", "not_obtained_text", "refused_no_metadata")
+
+
+# ---- the refusal must fire on the one record it was written for and on nothing else ---------------------------------------
+
+def _repo_with_a_title_only_record(tmp_path, pmcid=""):
+    """One kept record with a title and a year but no PMID and no DOI (the 15 title-only arm records and the registered pool's two
+    `title:` records look like this)."""
+    for sub in ("data/screening", "data/search", "data_raw/search", "data_raw/fulltext/author"):
+        (tmp_path / sub).mkdir(parents=True)
+    key = "title:associationofpesticideuse:2024"
+    pd.DataFrame({"key": [key], "batch_id": ["R0001"], "route": "full_text"}).to_csv(tmp_path / "data/screening/ta_kept.csv", index=False)
+    pd.DataFrame([{"key": key, "pmid": "", "doi": "", "pmcid": pmcid, "title": "Association of pesticide use", "year": "2024",
+                   "journal": "", "language": "", "pub_types": "", "sources": "backward"}]).to_csv(
+        tmp_path / "data/search/records.csv", index=False)
+    (tmp_path / "data_raw/search/records.jsonl").write_text(json.dumps({"key": key, "abstract": "An abstract."}) + "\n",
+                                                            encoding="utf-8")
+    return tmp_path, key
+
+
+def test_a_title_only_record_with_a_pmcid_is_not_refused_and_reaches_retrieval(tmp_path):
+    root, key = _repo_with_a_title_only_record(tmp_path, pmcid="PMC11")
+    calls = []
+    body = "Mortality was 42 percent in the exposed group. " * 12
+    jats = f"<article><body><sec><title>Results</title><p>{body}</p></sec></body></article>"
+
+    def get(url):
+        calls.append(url)
+        return jats
+
+    counts = fulltext.run(get, lambda u: b"", root)
+    row = pd.read_csv(root / "data/fulltext/status.csv", dtype=str, keep_default_na=False).iloc[0]
+    assert calls and counts["fetched"] == 1
+    assert (row["fulltext_status"], row["source"]) == ("full", "epmc_oa")
+
+
+def test_a_title_only_record_still_has_its_author_pdf_consulted_first(tmp_path):
+    fitz = pytest.importorskip("fitz")
+    root, key = _repo_with_a_title_only_record(tmp_path)
+    document = fitz.open()
+    page = document.new_page()
+    for line in range(60):
+        page.insert_text((20, 20 + line * 12), "Mortality was 42 percent in the exposed group of this hand-supplied paper.", fontsize=8)
+    (root / "data_raw/fulltext/author" / f"{fulltext._file_name(key)}.pdf").write_bytes(document.tobytes())
+
+    def get(url):
+        raise AssertionError("the author's file is read first; no service is needed")
+
+    fulltext.run(get, lambda u: b"", root)
+    row = pd.read_csv(root / "data/fulltext/status.csv", dtype=str, keep_default_na=False).iloc[0]
+    assert (row["fulltext_status"], row["source"]) == ("full", "author_pdf")
