@@ -295,3 +295,32 @@ def test_a_later_run_with_europe_pmc_back_retries_the_record_the_first_run_could
     fulltext.run(lambda u: JATS if "europepmc" in u else not_found(u), lambda u: b"", root, arm=True)
     row = read_arm_status(root).iloc[0]
     assert (row["fulltext_status"], row["source"]) == ("full", "epmc_oa")
+
+
+LISTING = ('<a href="PMC13900_PMC17829.xml.gz">x</a><a href="PMC2360001_PMC2368765.xml.gz">y</a>'
+           '<a href="PMC7680004_PMC7690000.xml.gz">z</a><a href="oa_comm/">oa_comm/</a>')
+
+
+def test_the_oa_subset_is_read_from_the_listing_alone_and_never_downloads_a_range_file():
+    asked = []
+
+    def get(url):
+        asked.append(url)
+        return LISTING
+
+    inside = fulltext.oa_subset(get)
+    assert asked == [fulltext.OA_FTP]  # one request, the directory listing
+    assert inside("PMC2366574") and inside("PMC7682268") and inside("PMC13900")
+    assert not inside("PMC2070023") and not inside("PMC1009649")
+    with pytest.raises(RuntimeError, match="no PMC range files"):
+        fulltext.oa_subset(lambda url: "<html></html>")
+
+
+def test_a_pmcid_outside_the_open_access_subset_is_a_plain_absence_not_an_owed_top_up(tmp_path):
+    root = make_arm(tmp_path, [("pmid:5", "5", "", "Five", "2001", "PMC2366574", "An abstract."),
+                               ("pmid:6", "6", "", "Six", "2002", "PMC2070023", "An abstract.")])
+    inside = fulltext.oa_subset(lambda url: LISTING)
+    counts = fulltext.run(lambda u: not_found(u), lambda u: b"", root, arm=True, epmc_available=False, in_oa_subset=inside)
+    table = read_arm_status(root).set_index("key")
+    assert table.at["pmid:5", "source"] == "epmc_unavailable" and table.at["pmid:6", "source"] == "not_obtained"
+    assert counts["epmc_unavailable"] == 1

@@ -60,6 +60,7 @@ shows none).
 """
 import json
 import logging
+import re
 import sys
 import time
 import urllib.error
@@ -193,6 +194,19 @@ def epmc_control(get=http_get, now=time.time):
     return verdict
 
 
+OA_FTP = "https://ftp.ebi.ac.uk/pub/databases/pmc/oa/"  # the open-access subset's bulk mirror; its LISTING only is read here
+
+
+def oa_subset(get=http_get):
+    """A function pmcid -> bool: whether the PMCID falls inside one of the PMC{first}_PMC{last}.xml.gz range files the mirror lists,
+    i.e. is in the open-access subset Europe PMC's full-text endpoint serves. Only the directory listing is fetched, never a range
+    file (80-160 MB each; the controller's cap on bulk downloads is three files and no arm record needed fewer than six)."""
+    ranges = [(int(a), int(b)) for a, b in re.findall(r"PMC(\d+)_PMC(\d+)\.xml\.gz", get(OA_FTP))]
+    if not ranges:
+        raise RuntimeError(f"{OA_FTP} listed no PMC range files; cannot tell which PMCIDs are in the open-access subset")
+    return lambda pmcid: any(a <= int(str(pmcid).removeprefix("PMC")) <= b for a, b in ranges)
+
+
 def _service_of(url):
     """'epmc' or 'pmc' for the two full-text URLs the 5xx rule covers, else None."""
     if url.startswith(EPMC_XML.split("{}")[0]) and url.endswith("/fullTextXML"):
@@ -263,7 +277,7 @@ def require_pdf_reader():
 TITLE_COLUMNS = ["key", "pmid", "pmcid", "doi", "via"]
 
 
-def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False, epmc_available=True):
+def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False, epmc_available=True, in_oa_subset=None):
     """Fetch what is not yet on disk. Returns {"already_on_disk", "fetched", "abstract_only", "not_obtained_text",
     "retrieval_failed"}: `already_on_disk` records were skipped, `fetched` got a text in this run, and the rest are the
     records still without one (retrieval_failed: a transport failure stopped the look, so the answer is not "no open copy").
@@ -279,7 +293,9 @@ def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False, epmc_availab
     `epmc_available=False` (arm runs only; `main` sets it when the control request fails at the start of the run) means Europe PMC's
     full-text endpoint is not asked at all. A record that then has no text from PubMed Central or OpenAlex is written with source
     `epmc_unavailable`, never `not_obtained`: the Europe PMC leg did not run, so the record has not been found to lack an open
-    copy there. Such a record is retried by any later run (it has no text on disk), which is the top-up once the service is back."""
+    copy there. Such a record is retried by any later run (it has no text on disk), which is the top-up once the service is back.
+    `in_oa_subset(pmcid) -> bool`, if given, narrows that: a record whose PMCID is in no open-access range file was never a
+    Europe PMC full-text record, so it keeps source `not_obtained` (a plain absence) and owes no top-up."""
     require_pdf_reader()
     root = Path(root)
     records = load_kept(root, arm=arm)
@@ -366,7 +382,8 @@ def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False, epmc_availab
                 source = "fetch_failed"
             if source == "not_obtained" and text is None and watcher.record_level:
                 source = f"{watcher.record_level[0][0]}_5xx_record_level"  # an absence, told apart from a plain no-open-copy
-            if source == "not_obtained" and text is None and skipped:
+            if source == "not_obtained" and text is None and skipped and (
+                    in_oa_subset is None or in_oa_subset(record["pmcid"])):
                 source = "epmc_unavailable"  # the Europe PMC leg did not run; PubMed Central and OpenAlex gave nothing
                 counts["epmc_unavailable"] += 1
             if source == "fetch_failed":
@@ -391,16 +408,19 @@ def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False, epmc_availab
 
 def main(argv):
     assert_pem_is_local()
-    if argv not in ([], ["--arm"]):
-        sys.exit("usage: python src/06_fulltext.py [--arm]  (safe to re-run: texts already on disk are skipped; --arm retrieves the "
-                 "backward-citation arm into data/fulltext/status_backward.csv and leaves status.csv alone)")
+    if argv not in ([], ["--arm"], ["--arm", "--epmc-down"]):
+        sys.exit("usage: python src/06_fulltext.py [--arm [--epmc-down]]  (safe to re-run: texts already on disk are skipped; --arm "
+                 "retrieves the backward-citation arm into data/fulltext/status_backward.csv and leaves status.csv alone; "
+                 "--epmc-down runs the arm without asking Europe PMC's full-text endpoint, whatever the control says, and the "
+                 "declaration is recorded in epmc_control_backward.csv)")
     extra = {}
     if argv:
         verdict = epmc_control()
-        print(f"Europe PMC control: {verdict}")
         path = ROOT / "data" / "fulltext" / "epmc_control_backward.csv"
+        verdict["forced"] = "--epmc-down" in argv  # an operator's declaration that the endpoint is down, kept next to the evidence
+        print(f"Europe PMC control: {verdict}")
         pd.DataFrame([verdict]).to_csv(path, index=False, encoding="utf-8", lineterminator="\n")
-        extra = {"arm": True, "epmc_available": verdict["healthy"]}
+        extra = {"arm": True, "epmc_available": verdict["healthy"] and not verdict["forced"], "in_oa_subset": oa_subset()}
     counts = run(http_get, lambda url: http_get(url, raw=True), **extra)
     if argv:
         print(f"{counts['epmc_unavailable']:5d}  without text with the Europe PMC leg not run (epmc_unavailable): a top-up run is owed")
