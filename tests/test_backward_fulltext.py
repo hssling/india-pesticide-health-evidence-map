@@ -481,3 +481,79 @@ def test_the_log_carries_the_owed_count_forward(tmp_path):
     root = make_arm(tmp_path, [("pmid:1", "1", "", "One", "2001", "", "a"), ("pmid:2", "2", "", "Two", "2002", "", "")])
     _status(root, [["pmid:1", "abstract_only", "epmc_unavailable", ""], ["pmid:2", "not_obtained_text", "not_obtained", ""]])
     assert log.counts(root)["fulltext_owed_top_up"][0] == 1
+
+
+# ---- fix round 1, I-5: the --arm / --epmc-down wiring of main -------------------------------------------------------------------
+
+class _Main:
+    """main() with the network replaced: records what `run` was called with and what the control said."""
+
+    def __init__(self, monkeypatch, tmp_path, healthy, counts=None):
+        self.calls, self.listing_asked = [], []
+        (tmp_path / "data/fulltext").mkdir(parents=True, exist_ok=True)
+        monkeypatch.setattr(fulltext, "ROOT", tmp_path)
+        monkeypatch.setattr(fulltext, "assert_pem_is_local", lambda: None)
+        monkeypatch.setattr(fulltext, "epmc_control", lambda: {"timestamp": "t", "pmcid": "PMC2927996", "http_status": 200 if healthy else 500,
+                                                               "bytes": 9, "healthy": healthy})
+        monkeypatch.setattr(fulltext, "oa_subset", lambda: self.listing_asked.append(1) or (lambda pmcid: True))
+        base = {"already_on_disk": 0, "fetched": 0, "abstract_only": 0, "not_obtained_text": 0, "retrieval_failed": 0,
+                "title_resolved": 0, "epmc_unavailable": 0}
+        monkeypatch.setattr(fulltext, "run", lambda get, get_bytes, **kw: self.calls.append(kw) or {**base, **(counts or {})})
+        self.path = tmp_path / "data/fulltext/epmc_control_backward.csv"
+
+
+def test_arm_alone_with_a_healthy_control_asks_europe_pmc_and_fetches_no_listing(monkeypatch, tmp_path):
+    m = _Main(monkeypatch, tmp_path, healthy=True)
+    fulltext.main(["--arm"])
+    assert m.calls == [{"arm": True, "epmc_available": True, "in_oa_subset": None}] and m.listing_asked == []
+
+
+def test_arm_alone_with_a_failing_control_stops_and_says_so_and_runs_nothing(monkeypatch, tmp_path):
+    m = _Main(monkeypatch, tmp_path, healthy=False)
+    with pytest.raises(SystemExit) as stop:
+        fulltext.main(["--arm"])
+    assert "STOPPED" in str(stop.value) and "--epmc-down" in str(stop.value) and m.calls == []
+    assert pd.read_csv(m.path).iloc[-1]["healthy"] == False  # noqa: E712 - the failing verdict is on file even though nothing ran
+
+
+def test_epmc_down_declares_the_endpoint_down_whatever_the_control_says_and_records_it(monkeypatch, tmp_path):
+    for healthy in (True, False):
+        m = _Main(monkeypatch, tmp_path, healthy=healthy)
+        fulltext.main(["--arm", "--epmc-down"])
+        assert m.calls[0]["arm"] is True and m.calls[0]["epmc_available"] is False and callable(m.calls[0]["in_oa_subset"])
+        assert m.listing_asked == [1]
+        assert str(pd.read_csv(m.path).iloc[-1]["forced"]) == "True"
+
+
+def test_the_control_file_is_appended_to_not_overwritten(monkeypatch, tmp_path):
+    m = _Main(monkeypatch, tmp_path, healthy=True)
+    fulltext.main(["--arm"])
+    fulltext.main(["--arm", "--epmc-down"])
+    assert len(pd.read_csv(m.path)) == 2
+
+
+def test_no_flag_runs_the_registered_pool_with_no_arm_arguments_and_no_control(monkeypatch, tmp_path):
+    m = _Main(monkeypatch, tmp_path, healthy=False)
+    fulltext.main([])
+    assert m.calls == [{}] and not m.path.exists()
+
+
+@pytest.mark.parametrize("argv", [["--epmc-down"], ["--arm", "--other"], ["x"]])
+def test_other_arguments_are_refused(monkeypatch, tmp_path, argv):
+    m = _Main(monkeypatch, tmp_path, healthy=True)
+    with pytest.raises(SystemExit):
+        fulltext.main(argv)
+    assert m.calls == []
+
+
+def test_the_exit_status_is_1_for_a_failed_look_and_2_when_a_top_up_is_owed(monkeypatch, tmp_path):
+    _Main(monkeypatch, tmp_path, healthy=True, counts={"retrieval_failed": 1, "epmc_unavailable": 3})
+    with pytest.raises(SystemExit) as stop:
+        fulltext.main(["--arm"])
+    assert stop.value.code == 1
+    _Main(monkeypatch, tmp_path, healthy=True, counts={"epmc_unavailable": 3})
+    with pytest.raises(SystemExit) as stop:
+        fulltext.main(["--arm"])
+    assert stop.value.code == 2
+    _Main(monkeypatch, tmp_path, healthy=True)
+    fulltext.main(["--arm"])  # settled: returns normally, exit status 0

@@ -434,33 +434,55 @@ def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False, epmc_availab
     return counts
 
 
+USAGE = ("usage: python src/06_fulltext.py [--arm [--epmc-down]]  (safe to re-run: texts already on disk are skipped; --arm retrieves "
+         "the backward-citation arm into data/fulltext/status_backward.csv and leaves status.csv alone, and STOPS if the Europe PMC "
+         "control request made at the start fails; --epmc-down declares Europe PMC's full-text endpoint down and runs the arm on "
+         "PubMed Central and OpenAlex only, whatever the control says; the control verdict and the declaration are appended to "
+         "data/fulltext/epmc_control_backward.csv)")
+
+
+def _record_control(verdict, path):
+    """Append the verdict to the control file (it is evidence: the outage's record is not overwritten by the top-up's)."""
+    table = pd.DataFrame([verdict])
+    if path.exists():
+        table = pd.concat([pd.read_csv(path, dtype=str, keep_default_na=False), table.astype(str)], ignore_index=True)
+    table.to_csv(path, index=False, encoding="utf-8", lineterminator="\n")
+
+
 def main(argv):
+    """Exit status: 0 settled; 1 a record is retrieval_failed; 2 (arm only) every look succeeded but a record is owed a top-up
+    because a service leg did not run (`*_unavailable`); 1 also when `--arm` is given and the start control fails (nothing is run)."""
     assert_pem_is_local()
     if argv not in ([], ["--arm"], ["--arm", "--epmc-down"]):
-        sys.exit("usage: python src/06_fulltext.py [--arm [--epmc-down]]  (safe to re-run: texts already on disk are skipped; --arm "
-                 "retrieves the backward-citation arm into data/fulltext/status_backward.csv and leaves status.csv alone; "
-                 "--epmc-down runs the arm without asking Europe PMC's full-text endpoint, whatever the control says, and the "
-                 "declaration is recorded in epmc_control_backward.csv)")
+        sys.exit(USAGE)
     extra = {}
     if argv:
-        verdict = epmc_control()
-        path = ROOT / "data" / "fulltext" / "epmc_control_backward.csv"
-        verdict["forced"] = "--epmc-down" in argv  # an operator's declaration that the endpoint is down, kept next to the evidence
+        forced = "--epmc-down" in argv  # an operator's declaration that the endpoint is down, kept next to the evidence
+        verdict = {**epmc_control(), "forced": forced}
         print(f"Europe PMC control: {verdict}")
-        pd.DataFrame([verdict]).to_csv(path, index=False, encoding="utf-8", lineterminator="\n")
-        extra = {"arm": True, "epmc_available": verdict["healthy"] and not verdict["forced"], "in_oa_subset": oa_subset()}
+        _record_control(verdict, ROOT / "data" / "fulltext" / "epmc_control_backward.csv")
+        if not verdict["healthy"] and not forced:
+            sys.exit("STOPPED: the Europe PMC full-text control request failed, so the service is not known to be up and nothing "
+                     "was run or written (apart from the control verdict). Run again when it answers, or declare it down with "
+                     "`--arm --epmc-down` to retrieve from PubMed Central and OpenAlex only; records that need Europe PMC are then "
+                     "written `epmc_unavailable` and a top-up run is owed.")
+        epmc_available = not forced
+        extra = {"arm": True, "epmc_available": epmc_available, "in_oa_subset": None if epmc_available else oa_subset()}
     counts = run(http_get, lambda url: http_get(url, raw=True), **extra)
+    owed = sum(n for name, n in counts.items() if name.endswith("_unavailable"))
     if argv:
-        print(f"{counts['epmc_unavailable']:5d}  without text with the Europe PMC leg not run (epmc_unavailable): a top-up run is owed")
+        print(f"{owed:5d}  without text with a service leg not run (*_unavailable): a top-up run is owed")
         print(f"{counts['title_resolved']:5d}  identifiers found by an exact title search (data/fulltext/title_resolution_backward.csv)")
     print(f"{counts['already_on_disk']:5d}  already on disk (skipped)")
     print(f"{counts['fetched']:5d}  fetched in this run")
     print(f"{counts['abstract_only']:5d}  still without text, abstract held (abstract_only)")
     print(f"{counts['not_obtained_text']:5d}  still without text or abstract, or the file is not the paper (not_obtained_text)")
     if counts["retrieval_failed"]:
-        print(f"{counts['retrieval_failed']:5d}  RETRIEVAL FAILED (a service errored; NOT 'no open copy'): data/fulltext/status.csv "
+        print(f"{counts['retrieval_failed']:5d}  RETRIEVAL FAILED (a service errored; NOT 'no open copy'): the status file "
               "is not final. Run again.")
         sys.exit(1)
+    if owed:
+        sys.exit(2)
 
 
 if __name__ == "__main__":
