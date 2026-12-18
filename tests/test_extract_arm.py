@@ -389,6 +389,10 @@ def test_collect_arm_refuses_a_sent_abstract_only_record_that_has_since_become_f
     assert "pmid:104" in message and "'abstract_only'" in message and "'full'" in message
     assert "pmid:102" not in message and "pmid:101" not in message                      # only the drifted record is named
     assert "FRESH PACK" in message and "RE-READ" in message and "Nothing was collected" in message
+    for step in ("WHAT TO DO", "leave the returned rows exactly where they are", "never edit or delete", "audit record",
+                 "data_raw/extraction/reread/", "adjudicate that re-read on its own", "pem.rereadmerge", "at READ time, never in place",
+                 "DEV-11 in docs/DEVIATIONS.md"):                                        # the way forward, not only the prohibition
+        assert step in message, step
     assert not (root / "data/extraction/agreed_backward.csv").exists()
 
 
@@ -475,3 +479,11 @@ def test_the_real_arm_packs_are_91_per_pass_identical_and_disjoint_from_the_regi
         assert not set(pack_keys(REAL_ARM / "pass1")) & set(pack_keys(registered))
     not_obtained = pd.read_csv(ROOT / "data/extraction/not_obtained_backward.csv", dtype=str, keep_default_na=False)
     assert len(not_obtained) == 87 and not set(not_obtained["key"]) & set(manifest["key"])
+
+
+def test_the_things_the_stale_pack_message_points_to_exist():
+    """A pointer to a module, a folder's owner or a document that is not there is no better than no pointer."""
+    importlib.import_module("pem.rereadmerge")
+    deviations = (ROOT / "docs" / "DEVIATIONS.md").read_text(encoding="utf-8")
+    row = [line for line in deviations.splitlines() if line.startswith("| DEV-11 |")]
+    assert len(row) == 1 and "re-read" in row[0].lower()                                    # the precedent the message names

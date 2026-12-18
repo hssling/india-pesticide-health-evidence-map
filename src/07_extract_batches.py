@@ -559,9 +559,11 @@ def assert_arm_packs_not_stale(root, manifest):
             f"{len(better)} arm record(s) have a better status in status_backward.csv than when their packs were written: "
             + "; ".join(f"{k} was {was!r}, is now {state!r}" for k, was, state in better[:10]) + (" ..." if len(better) > 10 else "")
             + ". Each needs a FRESH PACK and a RE-READ by both readers (it was extracted from less than is now held; for a record "
-              "listed in not_obtained_backward.csv it was never read at all). Nothing was collected. Do not edit or delete the "
-              "returned rows: they are the audit record (a re-read is its own pass, as the registered round's DEV-11 re-read was), "
-              "and `write_batches --arm` refuses to run while returned rows exist")
+              "listed in not_obtained_backward.csv it was never read at all). Nothing was collected. WHAT TO DO: leave the returned rows "
+              "exactly where they are (never edit or delete them: they are the audit record, and `write_batches --arm` refuses to run "
+              "while they exist); put the fresh pack for just these records in data_raw/extraction/reread/; adjudicate that re-read on "
+              "its own; `pem.rereadmerge` then supersedes the original rows at READ time, never in place. The registered round's "
+              "re-read of four repaired texts is the precedent (DEV-11 in docs/DEVIATIONS.md)")
 
 
 def collect_passes(root=ROOT, arm=False):
