@@ -165,3 +165,18 @@ def test_headline_record_puts_the_abstract_only_share_beside_the_headline_with_i
     # of the 3 tier 3 targets, ddt and chlorpyrifos (S1, full text) and mancozeb (S2, abstract only) have a study; mancozeb's rests on an abstract
     assert (w["n_with_study_only_via_abstract_only"], w["n_with_study_only_via_abstract_only_of"]) == (1, 3)
     assert "lower bound" in w["abstract_only_note"]
+
+
+def test_table1_refuses_an_outcome_group_outside_the_protocol_groups():
+    bad = records_frame([rec("S1", "k4", "molecule", "ddt", group="psychiatric")])
+    with pytest.raises(ValueError, match="outside"):
+        table1(bad, POOL)
+
+
+def test_table4_refuses_an_unknown_marker_family_and_abstract_only_counts_refuse_study_mismatch():
+    bad = RECORDS.copy()
+    bad.loc[bad["outcome_group"] == "genotoxicity", "outcome_group"] = "other_marker"
+    with pytest.raises(ValueError):
+        table4(bad)
+    with pytest.raises(ValueError, match="different studies"):
+        abstract_only_counts(RECORDS[RECORDS["study_id"] != "S2"], PAPER_STATUS, FULLTEXT, TARGETS)

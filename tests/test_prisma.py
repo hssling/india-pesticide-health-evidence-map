@@ -127,3 +127,62 @@ def test_the_records_and_the_status_table_must_name_the_same_studies():
 def test_a_retrieval_failed_record_is_counted_and_never_hidden():
     ft = FULLTEXT.assign(fulltext_status=["full", "abstract_only", "full", "abstract_only", "retrieval_failed", "full"])
     assert int(_line(_flow(fulltext=ft), "retrieval_failed")["n"]) == 1
+
+
+def test_the_searches_cannot_have_retrieved_fewer_records_than_the_pool_holds():
+    small = SEARCH_LOG.assign(retrieved=["1", "1"])
+    with pytest.raises(ValueError, match="more records than the searches"):
+        _flow(search_log=small, handsearch_log=HANDSEARCH_LOG.assign(n_items=["0", "0"]))
+
+
+@pytest.mark.parametrize("which", ["ta_routes", "paper_status", "retractions"])
+def test_every_file_is_checked_for_records_that_are_not_in_the_pool(which):
+    base = {"ta_routes": ROUTES, "paper_status": PAPER_STATUS, "retractions": RETRACTIONS}[which]
+    key = "paper" if which == "paper_status" else "key"
+    stray = base.iloc[[0]].copy()
+    stray[key] = "zz"
+    with pytest.raises(ValueError, match="not in the pool"):
+        _flow(**{which: pd.concat([base, stray], ignore_index=True)})
+
+
+def test_the_pool_cannot_list_a_key_twice_nor_the_routes_miss_a_record():
+    with pytest.raises(ValueError, match="twice"):
+        _flow(pool=pd.concat([POOL, POOL.iloc[[0]]], ignore_index=True))
+    with pytest.raises(ValueError, match="no title-and-abstract route"):
+        _flow(ta_routes=ROUTES.iloc[:-1])
+
+
+def test_unknown_statuses_are_refused():
+    with pytest.raises(ValueError, match="unknown full-text statuses"):
+        _flow(fulltext=FULLTEXT.assign(fulltext_status=["full", "abstract_only", "full", "abstract_only", "gone", "full"]))
+    with pytest.raises(ValueError, match="unknown paper statuses"):
+        _flow(paper_status=PAPER_STATUS.assign(status=["included", "included", "excluded", "withdrawn", "excluded"]))
+
+
+def test_an_adjudication_that_is_neither_a_duplicate_nor_poisoning_is_refused_and_a_duplicate_is_not_poisoning():
+    odd = ROUTES.copy()
+    odd.loc[odd["key"] == "k1", ["adjudication_decision", "reason1", "reason2"]] = ["exclude", "animal_or_in_vitro", "animal_or_in_vitro"]
+    with pytest.raises(ValueError, match="neither a duplicate nor a poisoning"):
+        _flow(ta_routes=odd)
+    dup = odd.copy()
+    dup.loc[dup["key"] == "k1", "route_note"] = "duplicate_text_without_a_kept_record"
+    t = _flow(ta_routes=dup)
+    assert int(_line(t, "poisoning_ta_adjudicated")["n"]) == 2            # the duplicate adjudication is not a poisoning record
+
+
+def test_an_included_paper_without_a_study_id_is_refused():
+    with pytest.raises(ValueError, match="no study_id"):
+        _flow(paper_status=PAPER_STATUS.assign(study_id=["S1", "", "", "", ""]))
+
+
+@pytest.mark.parametrize("line", ["excluded_title_abstract", "full_text_sought", "full_text_open", "abstract_only", "not_obtained_text",
+                                  "sent_to_readers", "included_papers", "retracted", "excluded_full_text", "excluded:no_comparison",
+                                  "poisoning_included", "poisoning_other", "poisoning_ta_kept", "included_studies_both_layers",
+                                  "included_studies_main_layer"])
+def test_the_arithmetic_check_fails_when_any_line_it_uses_is_off_by_one(line):
+    from pem.prisma import _check_arithmetic
+    t = _flow()
+    _check_arithmetic(t)                                                    # the genuine flow passes
+    t.loc[t["line"] == line, "n"] += 1
+    with pytest.raises(ValueError, match="does not add up"):
+        _check_arithmetic(t)
