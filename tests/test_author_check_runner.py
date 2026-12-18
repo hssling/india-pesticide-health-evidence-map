@@ -1,36 +1,44 @@
 """Phase 2, Task 13: the single author-check workbook (src/13_author_check.py) and the rules of pem.check it relies on."""
+import datetime
 import importlib
 import random
 from pathlib import Path
 
 import pandas as pd
 import pytest
+from openpyxl import load_workbook
 
 from pem.check import (AUTHOR_CHECK_FIELDS, AUTHOR_FIELD_COLUMNS, MIN_APPLICABLE, NOT_APPLICABLE, author_key, draw_excluded,
                        draw_sample, error_rate, error_rate_by_field, fields_to_redo)
+from pem.names import known_actives, known_classes
 
 ac = importlib.import_module("13_author_check")
+ACTIVES, CLASSES = sorted(known_actives()), sorted(known_classes())
+REASONS = ["not_india", "review", "no_comparison", "out_of_scope_outcome", "duplicate_text", "not_obtained_text", "acute_poisoning",
+           "poisoning_sequelae"]
 
 
-# ---- a scratch repository: 160 association records in two layers, 45 full-text exclusions ------------------------------
+# ---- a scratch repository: 160 association records in two layers, 48 full-text exclusions ------------------------------
 
 def _records() -> pd.DataFrame:
     rows = []
     for layer, n in (("main", 120), ("biomarker", 40)):
+        group = "haem_cancer" if layer == "main" else "genotoxicity"
         for i in range(n):
             level = "class" if i % 5 == 0 else "molecule"
-            rows.append({"record_id": f"P{layer[:2]}{i:03d} | pesticide {i} | cancer", "paper": f"P{layer[:2]}{i:03d}", "layer": layer,
+            rows.append({"record_id": f"P{layer[:2]}{i:03d} | pesticide {i} | {group}", "paper": f"P{layer[:2]}{i:03d}", "layer": layer,
                          "pesticide_as_named": f"pesticide {i}", "level": level,
-                         "active": "" if level == "class" else f"molecule{i}", "cls": f"class{i % 4}",
-                         "outcome_text": f"outcome {i}", "outcome_group": "cancer" if layer == "main" else "genotoxicity",
-                         "design_group": "case_control", "comparison": "exposed vs unexposed", "effect_measure": "OR",
+                         "active": "" if level == "class" else ACTIVES[i], "cls": CLASSES[i % len(CLASSES)],
+                         "outcome_text": f"outcome {i}", "outcome_group": group,
+                         "design_group": "case_control", "comparison": "yes", "effect_measure": "OR",
                          "estimate": f"{1 + i / 10:.1f}", "ci_low": "" if i % 7 == 0 else "0.9", "ci_high": "" if i % 7 == 0 else "3.1",
-                         "direction": "positive", "rob_tier": "moderate"})
+                         "direction": "positive", "rob_tier": "checklist" if layer == "biomarker" else ("not_assessable" if i % 3 == 0 else "2"),
+                         "fulltext_status": "abstract_only" if i % 3 == 0 else "full"})
     return pd.DataFrame(rows)
 
 
 def _exclusions() -> pd.DataFrame:
-    return pd.DataFrame({"paper": [f"X{i:03d}" for i in range(45)], "stage": "full_text", "reason": "not_india",
+    return pd.DataFrame({"paper": [f"X{i:03d}" for i in range(48)], "stage": "full_text", "reason": [REASONS[i % 8] for i in range(48)],
                          "matched_phrase": "Brazil"})
 
 
@@ -43,6 +51,9 @@ def make_root(tmp_path, records=None, exclusions=None) -> Path:
     return root
 
 
+WORKBOOK = "outputs/author_check_workbook.xlsx"
+
+
 def _sheet(path, name="sample") -> pd.DataFrame:
     return pd.read_excel(path, sheet_name=name, dtype=str, keep_default_na=False)
 
@@ -51,13 +62,19 @@ def _key(root) -> pd.DataFrame:
     return pd.read_csv(root / "outputs/author_check_key.csv", dtype=str, keep_default_na=False)
 
 
+def _auditable() -> pd.DataFrame:
+    ex = _exclusions()
+    return ex[~ex["reason"].isin(ac.NOT_AUDITABLE)].assign(record_id=lambda f: f["paper"])
+
+
 def answered(root, tmp_path, edit=None, name="returned.xlsx") -> Path:
-    """The workbook as the author would return it: every answer equal to the key, then `edit(sample, key)` applied."""
-    sample, key = _sheet(root / "outputs/author_check_workbook.xlsx"), _key(root).set_index("record_id")
+    """The workbook as the author would return it: every answer equal to the key, then `edit(sample, key)` applied (the key is
+    indexed by item)."""
+    sample, key = _sheet(root / WORKBOOK), _key(root).set_index("item")
     for i, row in sample.iterrows():
         if row["check_set"] == "association_record":
             for f in AUTHOR_CHECK_FIELDS:
-                sample.at[i, f] = key.at[row["record_id"], f]
+                sample.at[i, f] = key.at[row["item"], f]
         else:
             sample.at[i, "exclusion_correct"] = "yes"
     if edit:
@@ -65,8 +82,18 @@ def answered(root, tmp_path, edit=None, name="returned.xlsx") -> Path:
     path = tmp_path / name
     with pd.ExcelWriter(path) as w:
         sample.to_excel(w, sheet_name="sample", index=False)
-        _sheet(root / "outputs/author_check_workbook.xlsx", "draw").to_excel(w, sheet_name="draw", index=False)
     return path
+
+
+def tamper(path, item, column, value):
+    """Put a non-text value into one cell of a returned workbook, as Excel would."""
+    book = load_workbook(path)
+    sheet = book["sample"]
+    header = {c.value: c.column for c in sheet[1]}
+    for r in range(2, sheet.max_row + 1):
+        if str(sheet.cell(r, header["item"]).value) == str(item):
+            sheet.cell(r, header[column]).value = value
+    book.save(path)
 
 
 def _rows_of(sample, check_set):
@@ -78,129 +105,265 @@ def _rows_of(sample, check_set):
 def test_the_workbook_holds_60_records_and_20_exclusions_at_seed_27(tmp_path):
     root = make_root(tmp_path)
     counts = ac.draw(root)
-    assert counts == {"records": 60, "exclusions": 20}
+    assert counts == {"records": 60, "exclusions": 20, "not_auditable": 24}
     assert (ac.SEED, ac.N_RECORDS, ac.N_EXCLUDED, ac.MIN_APPLICABLE) == (27, 60, 20, 20)
-    sample = _sheet(root / "outputs/author_check_workbook.xlsx")
+    sample = _sheet(root / WORKBOOK)
     assert sample["check_set"].value_counts().to_dict() == {"association_record": 60, "full_text_exclusion": 20}
-    draw = _sheet(root / "outputs/author_check_workbook.xlsx", "draw").set_index("item")["value"]
+    draw = _sheet(root / WORKBOOK, "draw").set_index("item")["value"]
     # `write_sample` does not draw: its audit sheet repeats the sizes it was handed, so it must agree with the rows
     assert draw.to_dict() == {"seed": "27", "n_association_records_asked": "60", "n_association_records_drawn": "60",
                               "n_full_text_exclusions_asked": "20", "n_full_text_exclusions_drawn": "20",
                               "date_drawn": draw["date_drawn"]}
 
 
-def test_the_drawn_ids_are_written_into_the_workbook_at_draw_time(tmp_path):
+def test_the_drawn_items_are_in_the_workbook_at_draw_time_and_the_key_maps_them_to_the_seed_27_draw(tmp_path):
     root = make_root(tmp_path)
     ac.draw(root)
-    sample, key = _sheet(root / "outputs/author_check_workbook.xlsx"), _key(root)
-    records = sample[sample["check_set"] == "association_record"]
-    assert set(records["record_id"]) == set(key.loc[key["check_set"] == "association_record", "record_id"])
-    # the ids are the ones pem.check draws at seed 27, in the order-independent way
-    assert set(records["record_id"]) == set(draw_sample(_records(), 60, 27)["record_id"])
-    assert len(records) == 60 and records["record_id"].is_unique
+    sample, key = _sheet(root / WORKBOOK), _key(root)
+    wb = sample[sample["check_set"] == "association_record"]
+    kr = key[key["check_set"] == "association_record"]
+    assert set(zip(wb["item"], wb["paper"])) == set(zip(kr["item"], kr["paper"])) and len(wb) == 60 and wb["item"].is_unique
+    assert set(kr["record_id"]) == set(draw_sample(_records(), 60, 27)["record_id"])
+    assert sorted(sample["item"], key=int) == [str(i) for i in range(1, 81)]            # numbered through both sets
 
 
-def test_the_excluded_papers_are_drawn_by_their_paper_key_and_that_key_is_the_id_in_workbook_and_key(tmp_path):
+def test_item_numbers_are_in_a_shuffle_so_that_position_does_not_reveal_the_layer(tmp_path):
     root = make_root(tmp_path)
     ac.draw(root)
-    sample, key = _sheet(root / "outputs/author_check_workbook.xlsx"), _key(root)
-    wanted = draw_excluded(_exclusions().assign(record_id=lambda f: f["paper"]), 20, 27)["record_id"]
-    ex = sample[sample["check_set"] == "full_text_exclusion"]
-    assert set(ex["record_id"]) == set(wanted) and len(ex) == 20
-    assert set(key.loc[key["check_set"] == "full_text_exclusion", "record_id"]) == set(wanted)
-    assert set(ex["reason"]) == {"not_india"}          # the author sees the rule that fired
+    key = _key(root)
+    recs = key[key["check_set"] == "association_record"].assign(n=lambda f: f["item"].astype(int)).sort_values("n")
+    assert recs["record_id"].tolist() != sorted(recs["record_id"])                   # not in record-id order (which is grouped by layer)
+    assert set(recs["layer"].iloc[:15]) == {"main", "biomarker"}                      # and both layers occur among the first 15 items
+    again = tmp_path / "again"
+    root2 = make_root(again)
+    ac.draw(root2)
+    assert _key(root2)["record_id"].tolist() == key["record_id"].tolist()            # the same seed gives the same numbering
+
+
+def test_the_excluded_papers_come_from_the_auditable_reasons_by_their_paper_key(tmp_path):
+    root = make_root(tmp_path)
+    ac.draw(root)
+    sample, key = _sheet(root / WORKBOOK), _key(root)
+    wanted = draw_excluded(_auditable(), 20, 27)
+    ex, kx = sample[sample["check_set"] == "full_text_exclusion"], key[key["check_set"] == "full_text_exclusion"]
+    assert set(ex["paper"]) == set(wanted["record_id"]) == set(kx["record_id"]) == set(kx["paper"]) and len(ex) == 20
+    assert not set(ex["reason"]) & set(ac.NOT_AUDITABLE) and set(kx["reason"]) == set(ex["reason"])
+    assert "matched_phrase" not in sample.columns and "Brazil" not in sample.to_csv()      # the rule is shown, the phrase is not
 
 
 def test_every_stratum_keeps_its_floor_of_10_even_in_the_small_layer(tmp_path):
     root = make_root(tmp_path)
     ac.draw(root)
-    sample = _sheet(root / "outputs/author_check_workbook.xlsx")
-    assert sample.loc[sample["check_set"] == "association_record", "layer"].value_counts().to_dict() == {"main": 45, "biomarker": 15}
+    key = _key(root)
+    assert key.loc[key["check_set"] == "association_record", "layer"].value_counts().to_dict() == {"main": 45, "biomarker": 15}
 
 
-def test_the_workbook_is_blind_to_the_key_and_has_one_blank_answer_column_per_field(tmp_path):
+def test_the_workbook_shows_the_author_no_extracted_value_but_the_outcome_text_and_hides_the_record_id(tmp_path):
     root = make_root(tmp_path)
     ac.draw(root)
-    sample = _sheet(root / "outputs/author_check_workbook.xlsx")
-    assert all(f in sample.columns for f in AUTHOR_CHECK_FIELDS)
-    for f in AUTHOR_CHECK_FIELDS:
+    sample, key = _sheet(root / WORKBOOK), _key(root).set_index("item")
+    assert "record_id" not in sample.columns and "layer" not in sample.columns
+    assert not any(" | " in v for v in sample.to_numpy().ravel()), "the internal record id (paper | pesticide | outcome group) is in the sheet"
+    for f in [*AUTHOR_CHECK_FIELDS, "exclusion_correct"]:
         assert (sample[f] == "").all(), f"{f} carries a value the author did not write"
-    assert (sample["exclusion_correct"] == "").all()
-    assert "instructions" in pd.ExcelFile(root / "outputs/author_check_workbook.xlsx").sheet_names
+    recs = sample[sample["check_set"] == "association_record"]
+    assert (recs["outcome_as_extracted"].to_numpy() == key.loc[recs["item"], "outcome_as_extracted"].to_numpy()).all()
+    assert recs["outcome_as_extracted"].str.startswith("outcome ").all() and (recs["paper"] != "").all() and (recs["pesticide_as_named"] != "").all()
+    assert set(recs["text_read"]) <= {"full", "abstract_only"}
+    assert (sample.loc[sample["check_set"] == "full_text_exclusion", "outcome_as_extracted"] == "").all()
 
 
-def test_the_key_is_the_post_verification_value_with_n_a_where_a_field_cannot_apply(tmp_path):
+def test_the_key_is_the_post_verification_value_with_n_a_where_a_field_cannot_apply_and_yes_for_the_outcome_verdict(tmp_path):
     root = make_root(tmp_path)
     ac.draw(root)
     key = _key(root)
     recs = key[key["check_set"] == "association_record"].set_index("record_id")
     source = _records().set_index("record_id")
-    assert list(recs.columns[1:]) == list(AUTHOR_CHECK_FIELDS)
+    assert list(key.columns) == ac.KEY_COLUMNS
     for rid, row in recs.iterrows():
-        if source.at[rid, "level"] == "class":
-            assert row["molecule"] == NOT_APPLICABLE
-        else:
-            assert row["molecule"] == source.at[rid, "active"]
-        assert row["effect_estimate"] == source.at[rid, "estimate"]
-        assert row["design"] == source.at[rid, "design_group"]
+        assert row["molecule"] == (NOT_APPLICABLE if source.at[rid, "level"] == "class" else source.at[rid, "active"])
+        assert row["effect_estimate"] == source.at[rid, "estimate"] and row["design"] == source.at[rid, "design_group"]
+        assert row["outcome"] == "yes" and row["outcome_as_extracted"] == source.at[rid, "outcome_text"]
+        assert row["rob_tier"] == source.at[rid, "rob_tier"]
 
 
 def test_a_second_draw_does_not_overwrite_the_workbook_the_author_may_already_hold(tmp_path):
     root = make_root(tmp_path)
     ac.draw(root)
-    before = (root / "outputs/author_check_workbook.xlsx").read_bytes()
+    before = (root / WORKBOOK).read_bytes()
     with pytest.raises(RuntimeError, match="already exists"):
         ac.draw(root)
-    assert (root / "outputs/author_check_workbook.xlsx").read_bytes() == before
+    assert (root / WORKBOOK).read_bytes() == before
 
 
 def test_a_key_left_behind_also_stops_a_second_draw(tmp_path):
     root = make_root(tmp_path)
     ac.draw(root)
-    (root / "outputs/author_check_workbook.xlsx").unlink()
+    (root / WORKBOOK).unlink()
     before = (root / "outputs/author_check_key.csv").read_bytes()
     with pytest.raises(RuntimeError, match="already exists"):
         ac.draw(root)
-    assert (root / "outputs/author_check_key.csv").read_bytes() == before and not (root / "outputs/author_check_workbook.xlsx").exists()
-
-
-def test_a_workbook_that_is_not_what_was_drawn_is_removed_and_no_key_is_written(tmp_path, monkeypatch):
-    """The failure `write_sample` allows: it writes whatever frames it is handed, so a whole pool gives a workbook of every record."""
-    root = make_root(tmp_path)
-    real = ac.write_sample
-
-    def hand_it_more(included, excluded, path, **kw):
-        extra = included.assign(record_id=[f"extra {i}" for i in range(len(included))])
-        real(pd.concat([included, extra], ignore_index=True), excluded, path, **kw)
-    monkeypatch.setattr(ac, "write_sample", hand_it_more)
-    with pytest.raises(RuntimeError, match="does not hold the drawn ids"):
-        ac.draw(root)
-    assert not (root / "outputs/author_check_workbook.xlsx").exists() and not (root / "outputs/author_check_key.csv").exists()
+    assert (root / "outputs/author_check_key.csv").read_bytes() == before and not (root / WORKBOOK).exists()
 
 
 def test_an_exclusion_that_is_not_a_full_text_one_is_refused_not_quietly_audited(tmp_path):
-    bad = _exclusions().assign(stage="title_abstract")
-    root = make_root(tmp_path, exclusions=bad)
+    root = make_root(tmp_path, exclusions=_exclusions().assign(stage="title_abstract"))
     with pytest.raises(ValueError, match="full_text"):
         ac.draw(root)
-    assert not (root / "outputs/author_check_workbook.xlsx").exists()
+    assert not (root / WORKBOOK).exists()
 
 
-def test_an_unresolved_record_or_an_empty_pool_stops_the_draw_and_writes_nothing(tmp_path):
-    rec = _records()
-    rec.loc[3, "level"] = "unresolved"
-    root = make_root(tmp_path, records=rec)
-    with pytest.raises(ValueError, match="unresolved"):
+def _refused(tmp_path, match, **pools):
+    root = make_root(tmp_path, **pools)
+    with pytest.raises(ValueError, match=match):
         ac.draw(root)
-    root2 = make_root(tmp_path / "b", exclusions=_exclusions().iloc[:0])
-    with pytest.raises(ValueError, match="no full-text exclusions"):
-        ac.draw(root2)
-    assert not (root / "outputs").exists() and not (root2 / "outputs").exists()
+    assert not (root / "outputs").exists(), "something was written although the draw was refused"
+
+
+def test_pools_that_cannot_be_audited_stop_the_draw_and_write_nothing(tmp_path):
+    rec = _records()
+    _refused(tmp_path / "a", "unresolved", records=rec.assign(level=["unresolved"] + ["molecule"] * (len(rec) - 1)))
+    _refused(tmp_path / "b", "unresolved", records=rec.assign(active=["unresolved"] + list(rec["active"][1:])))
+    _refused(tmp_path / "c", "no association records", records=rec.iloc[:0])                  # a header only
+    _refused(tmp_path / "d", "no full-text exclusions", exclusions=_exclusions().iloc[:0])
+    _refused(tmp_path / "e", "no auditable exclusions", exclusions=_exclusions().assign(reason="duplicate_text"))
+    _refused(tmp_path / "f", "lacks the columns.*stage", exclusions=_exclusions().drop(columns="stage"))
+    _refused(tmp_path / "g", "lacks the columns.*paper", exclusions=_exclusions().drop(columns="paper"))
+    _refused(tmp_path / "h", "lacks the columns.*reason", exclusions=_exclusions().drop(columns="reason"))
+    _refused(tmp_path / "i", "no paper key", exclusions=_exclusions().assign(paper=["  "] + [f"X{i}" for i in range(1, 48)]))
+
+
+def test_a_key_value_the_author_could_not_choose_from_the_lists_stops_the_draw(tmp_path):
+    rec = _records()
+    _refused(tmp_path, "effect_measure", records=rec.assign(effect_measure="OR (adjusted)"))
+
+
+def test_the_pool_is_filtered_to_auditable_reasons_and_says_how_many_it_left_out(tmp_path):
+    root = make_root(tmp_path)
+    records, pool, left_out = ac.load_pools(root)
+    assert left_out == 24 and len(pool) == 24 and not set(pool["reason"]) & set(ac.NOT_AUDITABLE)
+    assert set(ac.NOT_AUDITABLE) == {"duplicate_text", "not_obtained_text", "acute_poisoning", "poisoning_sequelae"}
 
 
 def test_with_fewer_than_the_sample_size_the_author_checks_all_of_them(tmp_path):
-    root = make_root(tmp_path, records=_records().iloc[:30], exclusions=_exclusions().iloc[:7])
-    assert ac.draw(root) == {"records": 30, "exclusions": 7}
+    root = make_root(tmp_path, records=_records().iloc[:30], exclusions=_exclusions().iloc[:8])
+    assert ac.draw(root) == {"records": 30, "exclusions": 4, "not_auditable": 4}
+
+
+# ---- the workbook is checked after it is written ---------------------------------------------------------------------------
+
+def _break_write(monkeypatch, fault):
+    real = ac.write_sample
+
+    def broken(included, excluded, path, **kw):
+        fault(real, included, excluded, path, kw)
+    monkeypatch.setattr(ac, "write_sample", broken)
+
+
+def _more_records(real, included, excluded, path, kw):
+    real(pd.concat([included, included.assign(item=[1000 + i for i in range(len(included))], paper="Pextra")], ignore_index=True), excluded, path, **kw)
+
+
+def _fewer_records(real, included, excluded, path, kw):
+    real(included.iloc[1:], excluded, path, **kw)
+
+
+def _more_exclusions(real, included, excluded, path, kw):
+    real(included, pd.concat([excluded, excluded.assign(item=[2000 + i for i in range(len(excluded))], paper="Xextra")], ignore_index=True), path, **kw)
+
+
+def _a_third_kind_of_row(real, included, excluded, path, kw):
+    real(included, excluded, path, **kw)
+    book = load_workbook(path)
+    sheet = book["sample"]
+    header = {c.value: c.column for c in sheet[1]}
+    sheet.append([None] * len(header))
+    sheet.cell(sheet.max_row, header["item"], 3000)
+    sheet.cell(sheet.max_row, header["check_set"], "something_else")
+    book.save(path)
+
+
+def _audit_sheet_lies(real, included, excluded, path, kw):
+    real(included, excluded, path, **{**kw, "seed": 28})
+
+
+def _audit_sheet_counts_lie(real, included, excluded, path, kw):
+    real(included, excluded, path, **kw)
+    book = load_workbook(path)
+    book["draw"]["B4"] = 59
+    book.save(path)
+
+
+@pytest.mark.parametrize("fault", [_more_records, _fewer_records, _more_exclusions, _a_third_kind_of_row, _audit_sheet_lies,
+                                   _audit_sheet_counts_lie],
+                         ids=lambda f: f.__name__.strip("_"))
+def test_a_workbook_that_is_not_what_was_drawn_is_removed_and_no_key_is_written(tmp_path, monkeypatch, fault):
+    root = make_root(tmp_path)
+    _break_write(monkeypatch, fault)
+    with pytest.raises(RuntimeError, match="workbook"):
+        ac.draw(root)
+    assert not (root / WORKBOOK).exists() and not (root / "outputs/author_check_key.csv").exists()
+
+
+def test_a_failure_while_writing_leaves_no_partial_workbook_to_block_the_next_run(tmp_path, monkeypatch):
+    root = make_root(tmp_path)
+
+    def dies_half_way(real, included, excluded, path, kw):
+        Path(path).write_bytes(b"half a workbook")
+        raise OSError("disk full")
+    with monkeypatch.context() as m:
+        _break_write(m, dies_half_way)
+        with pytest.raises(OSError):
+            ac.draw(root)
+    assert not (root / WORKBOOK).exists()
+    assert ac.draw(root)["records"] == 60                  # and the next run is not refused as 'already drawn'
+
+
+# ---- what the author is given: vocabulary, dropdowns, text cells --------------------------------------------------------------
+
+def test_the_lists_sheet_holds_every_closed_vocabulary_and_the_dropdowns_point_at_it(tmp_path):
+    root = make_root(tmp_path)
+    ac.draw(root)
+    lists = _sheet(root / WORKBOOK, "lists")
+    for field, allowed in ac.CLOSED_LISTS.items():
+        assert [v for v in lists[field] if v] == list(allowed)
+    assert {"ddt", "lindane", "n/a"} <= set(lists["molecule"]) and {"organophosphate", "n/a"} <= set(lists["class"])
+    assert lists["rob_tier"].tolist()[:5] == ["1", "2", "3", "not_assessable", "checklist"]
+    assert "none" in set(lists["effect_measure"]) and set(lists["direction"]) >= {"positive", "null", "inverse", "mixed", "not_reported"}
+    sheet = load_workbook(root / WORKBOOK)["sample"]
+    header = {c.value: c.column for c in sheet[1]}
+    first_record = next(r for r in range(2, sheet.max_row + 1) if sheet.cell(r, header["check_set"]).value == "association_record")
+    first_exclusion = next(r for r in range(2, sheet.max_row + 1) if sheet.cell(r, header["check_set"]).value == "full_text_exclusion")
+    for number, field in enumerate(ac.CLOSED_LISTS, start=1):
+        formula = f"=lists!${chr(64 + number)}$2:${chr(64 + number)}${len(ac.CLOSED_LISTS[field]) + 1}"
+        style = "warning" if field == "molecule" else "stop"
+        found = [v for v in sheet.data_validations.dataValidation if v.formula1 == formula]
+        assert len(found) == 1, f"no dropdown for {field}"
+        assert found[0].errorStyle == style
+        assert sheet.cell(first_record, header[field]).coordinate in found[0].sqref, f"the {field} dropdown is not on the answer cells"
+        assert sheet.cell(first_exclusion, header[field]).coordinate not in found[0].sqref
+    verdict = [v for v in sheet.data_validations.dataValidation if v.formula1 == '"yes,no"']
+    assert any(sheet.cell(first_exclusion, header["exclusion_correct"]).coordinate in v.sqref for v in verdict)
+
+
+def test_every_answer_cell_is_formatted_as_text(tmp_path):
+    root = make_root(tmp_path)
+    ac.draw(root)
+    sheet = load_workbook(root / WORKBOOK)["sample"]
+    header = {c.value: c.column for c in sheet[1]}
+    for name in [*AUTHOR_CHECK_FIELDS, "exclusion_correct"]:
+        assert {sheet.cell(r, header[name]).number_format for r in range(2, sheet.max_row + 1)} == {"@"}, name
+
+
+def test_the_instructions_state_the_conventions_the_key_follows(tmp_path):
+    root = make_root(tmp_path)
+    ac.draw(root)
+    book = load_workbook(root / WORKBOOK)
+    assert book.sheetnames[0] == "instructions"
+    text = " ".join(r[0].value for r in book["instructions"].iter_rows() if r[0].value)
+    for phrase in ("ddt", "checklist", "not_assessable", "write none", "ONLY field whose extracted value is shown", "yes if that text",
+                   "not text", "OHAT tier", "n/a", "duplicate text", "title and abstract", "hide the record id", "gives most of this answer away"):
+        assert phrase in text, phrase
 
 
 # ---- the score -----------------------------------------------------------------------------------------------------------
@@ -211,9 +374,10 @@ def test_an_author_who_agrees_with_every_cell_scores_zero_and_no_redo(tmp_path):
     result = ac.score(root, answered(root, tmp_path))
     overall = result[result["scope"] == "overall"].iloc[0]
     assert overall["n_disagree"] == 0 and float(overall["rate"]) == 0.0 and not overall["redo"]
-    assert not result.loc[result["scope"] == "field", "redo"].any()
+    assert not result["redo"].any()
     assert (root / "outputs/author_check_result.csv").exists()
     assert result.loc[result["scope"] == "exclusions", "n_disagree"].iloc[0] == 0
+    assert len(pd.read_csv(root / "outputs/author_check_wrong_exclusions.csv")) == 0
 
 
 def test_a_field_with_errors_above_5_percent_is_redone_and_only_that_field(tmp_path):
@@ -230,18 +394,46 @@ def test_a_field_with_errors_above_5_percent_is_redone_and_only_that_field(tmp_p
     d = fields.loc["direction"]
     assert (d["n_checked"], d["n_disagree"], d["n_applicable"]) == (60, 8, 60)
     assert {"n_checked", "n_blank_both", "n_na_both", "n_applicable", "rate", "rate_applicable"} <= set(result.columns)
-    assert len(pd.read_csv(root / "outputs/author_check_disagreements.csv")) == 8
+    found = pd.read_csv(root / "outputs/author_check_disagreements.csv")
+    assert len(found) == 8 and list(found.columns) == ["item", "record_id", "paper", "field", "key", "answer"]
+    assert found["record_id"].str.contains(" | ", regex=False).all() and set(found["field"]) == {"direction"}
+
+
+def test_the_outcome_is_a_verdict_and_a_no_is_a_disagreement_on_that_field(tmp_path):
+    root = make_root(tmp_path)
+    ac.draw(root)
+
+    def edit(sample, key):
+        for i in list(_rows_of(sample, "association_record"))[:9]:
+            sample.at[i, "outcome"] = "No"
+    result = ac.score(root, answered(root, tmp_path, edit))
+    fields = result[result["scope"] == "field"].set_index("name")
+    assert fields.loc["outcome", "n_disagree"] == 9 and fields.loc[fields["redo"]].index.tolist() == ["outcome"]
+
+
+def test_an_overall_rate_above_5_percent_is_flagged_on_the_overall_row_and_every_field_with_errors_is_redone(tmp_path):
+    root = make_root(tmp_path)
+    ac.draw(root)
+
+    def edit(sample, key):
+        for i in list(_rows_of(sample, "association_record"))[:4]:      # 4 records wrong in all 12 fields: 48 of 720 cells = 6.7%
+            for f in AUTHOR_CHECK_FIELDS:
+                sample.at[i, f] = "something else"
+    result = ac.score(root, answered(root, tmp_path, edit))
+    overall = result[result["scope"] == "overall"].iloc[0]
+    assert overall["n_disagree"] == 48 and overall["rate"] == pytest.approx(48 / 720) and overall["redo"]
+    assert result.loc[(result["scope"] == "field") & result["redo"], "name"].tolist() == list(AUTHOR_CHECK_FIELDS)
 
 
 def test_a_field_that_applies_to_fewer_than_20_sampled_records_is_reported_but_does_not_trigger_a_redo(tmp_path):
     rec = _records()
     rec["level"] = ["molecule" if i % 10 == 0 else "class" for i in range(len(rec))]
-    rec["active"] = ["" if lv == "class" else f"molecule{i}" for i, lv in enumerate(rec["level"])]
+    rec["active"] = ["" if lv == "class" else ACTIVES[i % len(ACTIVES)] for i, lv in enumerate(rec["level"])]
     root = make_root(tmp_path, records=rec)
     ac.draw(root)
 
     def edit(sample, key):
-        i = [j for j in _rows_of(sample, "association_record") if key.at[sample.at[j, "record_id"], "molecule"] != NOT_APPLICABLE][0]
+        i = [j for j in _rows_of(sample, "association_record") if key.at[sample.at[j, "item"], "molecule"] != NOT_APPLICABLE][0]
         sample.at[i, "molecule"] = "wrong molecule"
     result = ac.score(root, answered(root, tmp_path, edit))
     mol = result[(result["scope"] == "field") & (result["name"] == "molecule")].iloc[0]
@@ -270,54 +462,27 @@ def test_a_class_only_record_answered_n_a_is_not_an_error_on_molecule(tmp_path):
     assert mol["n_disagree"] == 0 and mol["n_na_both"] > 0 and mol["n_applicable"] == 60 - mol["n_na_both"]
 
 
-def test_a_wrong_exclusion_is_reported_but_does_not_enter_the_field_rates_or_the_redo(tmp_path):
+def test_wrong_exclusions_are_named_with_their_reason_but_carry_no_rate_and_no_redo(tmp_path):
     root = make_root(tmp_path)
     ac.draw(root)
+    key = _key(root).set_index("item")
 
-    def edit(sample, key):
+    def edit(sample, key_):
         for i in list(_rows_of(sample, "full_text_exclusion"))[:2]:
             sample.at[i, "exclusion_correct"] = "No"
     result = ac.score(root, answered(root, tmp_path, edit))
     ex = result[result["scope"] == "exclusions"].iloc[0]
-    assert (ex["n_checked"], ex["n_disagree"]) == (20, 2) and float(ex["rate"]) == 0.1
+    assert (ex["n_checked"], ex["n_disagree"]) == (20, 2) and pd.isna(ex["rate"])
+    assert not ex["redo"]
     assert float(result.loc[result["scope"] == "overall", "rate"].iloc[0]) == 0.0
-    assert not result.loc[result["scope"] != "exclusions", "redo"].any()
-
-
-def test_an_overall_rate_above_5_percent_is_flagged_on_the_overall_row_and_every_field_with_errors_is_redone(tmp_path):
-    root = make_root(tmp_path)
-    ac.draw(root)
-
-    def edit(sample, key):
-        for i in list(_rows_of(sample, "association_record"))[:4]:      # 4 records wrong in all 12 fields: 48 of 720 cells = 6.7%
-            for f in AUTHOR_CHECK_FIELDS:
-                sample.at[i, f] = "something else"
-    result = ac.score(root, answered(root, tmp_path, edit))
-    overall = result[result["scope"] == "overall"].iloc[0]
-    assert overall["n_disagree"] == 48 and overall["rate"] == pytest.approx(48 / 720) and overall["redo"]
-    assert result.loc[(result["scope"] == "field") & result["redo"], "name"].tolist() == list(AUTHOR_CHECK_FIELDS)
-
-
-def test_the_excluded_papers_in_the_returned_workbook_must_be_the_ones_drawn(tmp_path):
-    root = make_root(tmp_path)
-    ac.draw(root)
-
-    def swap(sample, key):
-        sample.at[_rows_of(sample, "full_text_exclusion")[0], "record_id"] = "X999"
-
-    def twice(sample, key):
-        rows = _rows_of(sample, "full_text_exclusion")
-        sample.at[rows[1], "record_id"] = sample.at[rows[0], "record_id"]
-    for edit in (swap, twice):
-        with pytest.raises(ValueError, match="not the ones drawn"):
-            ac.score(root, answered(root, tmp_path, edit))
-
-
-def test_a_returned_workbook_that_does_not_exist_is_refused_with_a_message(tmp_path):
-    root = make_root(tmp_path)
-    ac.draw(root)
-    with pytest.raises(ValueError, match="is missing"):
-        ac.score(root, tmp_path / "nothing.xlsx")
+    assert not result["redo"].any()
+    wrong = pd.read_csv(root / "outputs/author_check_wrong_exclusions.csv")
+    sample = _sheet(root / WORKBOOK)
+    two = sample.loc[sample["check_set"] == "full_text_exclusion", ["item", "paper"]].iloc[:2]
+    assert sorted(wrong["paper"]) == sorted(two["paper"]) and list(wrong.columns) == ["item", "paper", "reason"]
+    assert wrong["reason"].tolist() == [key.at[str(i), "reason"] for i in wrong["item"]]
+    mix = result[result["scope"] == "exclusion_reason"].set_index("name")
+    assert mix["n_checked"].sum() == 20 and mix["n_disagree"].sum() == 2 and set(mix.index) <= set(REASONS) - set(ac.NOT_AUDITABLE)
 
 
 def test_an_unanswered_record_is_refused_not_scored_as_twelve_errors(tmp_path):
@@ -331,6 +496,18 @@ def test_an_unanswered_record_is_refused_not_scored_as_twelve_errors(tmp_path):
     with pytest.raises(ValueError, match="no answer"):
         ac.score(root, answered(root, tmp_path, edit))
     assert not (root / "outputs/author_check_result.csv").exists()
+
+
+def test_a_record_of_only_spaces_is_unanswered_too(tmp_path):
+    root = make_root(tmp_path)
+    ac.draw(root)
+
+    def edit(sample, key):
+        i = _rows_of(sample, "association_record")[4]
+        for f in AUTHOR_CHECK_FIELDS:
+            sample.at[i, f] = "  "
+    with pytest.raises(ValueError, match="no answer"):
+        ac.score(root, answered(root, tmp_path, edit))
 
 
 def test_an_unanswered_exclusion_or_one_answered_with_something_else_is_refused(tmp_path):
@@ -347,18 +524,76 @@ def test_an_unanswered_exclusion_or_one_answered_with_something_else_is_refused(
             ac.score(root, answered(root, tmp_path, edit))
 
 
-def test_a_returned_workbook_with_a_record_that_was_not_drawn_or_one_missing_is_refused(tmp_path):
+def test_the_excluded_papers_in_the_returned_workbook_must_be_the_ones_drawn(tmp_path):
     root = make_root(tmp_path)
     ac.draw(root)
 
     def swap(sample, key):
-        sample.at[_rows_of(sample, "association_record")[0], "record_id"] = "not drawn | x | cancer"
+        sample.at[_rows_of(sample, "full_text_exclusion")[0], "item"] = "90"
+
+    def twice(sample, key):
+        rows = _rows_of(sample, "full_text_exclusion")
+        sample.at[rows[1], "item"] = sample.at[rows[0], "item"]
+    for edit in (swap, twice):
+        with pytest.raises(ValueError, match="not the ones drawn|not drawn|changed"):
+            ac.score(root, answered(root, tmp_path, edit))
+
+
+def test_a_returned_workbook_with_an_item_not_drawn_a_changed_paper_or_a_missing_record_is_refused(tmp_path):
+    root = make_root(tmp_path)
+    ac.draw(root)
+
+    def swap(sample, key):
+        sample.at[_rows_of(sample, "association_record")[0], "item"] = "999"
+
+    def relabel(sample, key):
+        sample.at[_rows_of(sample, "association_record")[0], "paper"] = "another paper"
 
     def drop(sample, key):
         sample.drop(index=_rows_of(sample, "association_record")[0], inplace=True)
-    for edit in (swap, drop):
-        with pytest.raises(ValueError, match="not in the key|no answer"):
+    for edit, match in ((swap, "not drawn"), (relabel, "changed"), (drop, "no answer")):
+        with pytest.raises(ValueError, match=match):
             ac.score(root, answered(root, tmp_path, edit))
+
+
+def test_a_returned_workbook_with_an_unknown_check_set_or_a_missing_column_is_refused(tmp_path):
+    root = make_root(tmp_path)
+    ac.draw(root)
+
+    def odd(sample, key):
+        sample.at[_rows_of(sample, "association_record")[0], "check_set"] = "association"
+
+    def lost(sample, key):
+        sample.drop(columns=["direction"], inplace=True)
+    with pytest.raises(ValueError, match="check_set values"):
+        ac.score(root, answered(root, tmp_path, odd))
+    with pytest.raises(ValueError, match="lacks columns.*direction"):
+        ac.score(root, answered(root, tmp_path, lost))
+    with pytest.raises(ValueError, match="no `sample` sheet"):
+        other = tmp_path / "other.xlsx"
+        pd.DataFrame({"a": [1]}).to_excel(other, sheet_name="elsewhere", index=False)
+        ac.score(root, other)
+
+
+def test_a_returned_workbook_that_does_not_exist_is_refused_with_a_message(tmp_path):
+    root = make_root(tmp_path)
+    ac.draw(root)
+    with pytest.raises(ValueError, match="is missing"):
+        ac.score(root, tmp_path / "nothing.xlsx")
+
+
+@pytest.mark.parametrize("value", [datetime.datetime(2026, 10, 20), 1.8, 2, True], ids=["date", "float", "int", "bool"])
+def test_an_answer_cell_that_is_not_text_is_refused_and_named_not_scored(tmp_path, value):
+    """Excel turns a typed date or number into a non-text cell; read through pandas it would come back as '2026-10-20 00:00:00' or '2'
+    and be scored as a disagreement with nothing flagged."""
+    root = make_root(tmp_path)
+    ac.draw(root)
+    path = answered(root, tmp_path)
+    item = _sheet(path).loc[lambda f: f["check_set"] == "association_record", "item"].iloc[3]
+    tamper(path, item, "comparison", value)
+    with pytest.raises(ValueError, match=r"not text.*\(comparison\)|\(comparison\).*not text"):
+        ac.score(root, path)
+    assert not (root / "outputs/author_check_result.csv").exists()
 
 
 def test_a_blank_optional_field_answered_blank_is_an_agreement_and_a_blank_required_field_is_not(tmp_path):
@@ -375,6 +610,19 @@ def test_a_blank_optional_field_answered_blank_is_an_agreement_and_a_blank_requi
         sample.at[_rows_of(sample, "association_record")[0], "outcome_group"] = ""
     r2 = ac.score(root, answered(root, tmp_path, edit, "r2.xlsx"))
     assert r2[(r2["scope"] == "field") & (r2["name"] == "outcome_group")]["n_disagree"].iloc[0] == 1
+
+
+def test_the_command_line_summary_names_the_wrong_exclusions(tmp_path, capsys, monkeypatch):
+    root = make_root(tmp_path)
+    ac.draw(root)
+
+    def edit(sample, key):
+        sample.at[_rows_of(sample, "full_text_exclusion")[0], "exclusion_correct"] = "no"
+    path = answered(root, tmp_path, edit)
+    monkeypatch.setattr(ac, "ROOT", root)
+    ac.main(["score", str(path)])
+    out = capsys.readouterr().out
+    assert "1 of 20 excluded papers judged wrongly excluded" in out and "author_check_wrong_exclusions.csv" in out
 
 
 # ---- the rules of pem.check the workbook relies on (the brief's tests, as corrected by the rulings) ---------------------------

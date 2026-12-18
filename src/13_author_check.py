@@ -11,29 +11,42 @@ INPUTS (09_reconcile.py's tables, after verification and adjudication):
 THE DRAW (plan, "Verification and the author check"): seed 27, 60 association records stratified by layer (`pem.check.draw_sample`) and 20
 papers excluded at full text (`pem.check.draw_excluded`); fewer than that in a pool gives all of them. Both draws are made HERE and the
 frames are handed to `pem.check.write_sample`, which does not draw: it writes the frames it is given and repeats `n` and `n_excluded` on its
-`draw` sheet, so handing it a whole pool would write a workbook of every record whose own audit sheet claims 60. The drawn ids are written
-into the workbook at draw time, so the sample is a deposited fact and never depends on re-running `random.sample` on another Python
+`draw` sheet, so handing it a whole pool would write a workbook of every record whose own audit sheet claims 60. The workbook is read back
+and must hold exactly the drawn items; the sample is a deposited fact and never depends on re-running `random.sample` on another Python
 version. A draw is never repeated: an existing workbook or key stops the run.
 
-An excluded paper has no `record_id` in exclusions.csv; its id is its `paper` key, in the workbook and in the key. Only full-text exclusions
-are audited (plan: title-and-abstract exclusions are NOT audited; that is the study's largest standing weakness and is disclosed). The pool is
-therefore refused, not filtered, if it holds any other stage: a quiet widening of the sample would be a different audit.
+An excluded paper has no `record_id` in exclusions.csv; its id is its `paper` key. Only full-text exclusions are audited (plan:
+title-and-abstract exclusions are NOT audited; that is the study's largest standing weakness and is disclosed); the pool is refused, not
+filtered, if it holds any other stage. WITHIN the full-text exclusions the draw is made from the reasons a reader of the paper can audit: not
+`duplicate_text`, `not_obtained_text` (the text is not the paper) or the poisoning codes (the plan: the author "is not asked to settle poisoning
+records"). DEV-11.
 
-WRITES (outputs/): author_check_workbook.xlsx (sheets `instructions`, `sample`, `draw`) and author_check_key.csv.
-  `sample` is what the author fills in. It shows each record's id, paper, pesticide as printed and layer, and NOTHING the extraction found:
-  one blank answer column per checked field (named as the field) for a record, and `exclusion_correct` (yes or no) for an excluded paper,
-  beside the rule that fired. The key (record_id, check_set, the twelve fields) is the value after verification, with `n/a` where a field
-  cannot apply (`pem.check.author_key`); it holds no values for the excluded papers, only their ids.
+WHAT THE AUTHOR SEES (DEV-11). The `sample` sheet is a set of ITEMS, numbered 1 to 80 in a seeded shuffle, so that position carries no information, each with its
+paper and the pesticide as printed (the locator), never the internal record id (`paper | pesticide | outcome group`, which would hand over the
+`outcome_group` answer). It shows nothing the extraction found except two code-made facts and one text: `text_read` (full or abstract_only,
+which decides `rob_tier` by rule) and, for an association record, `outcome_as_extracted`, which is shown because `outcome` is free text that no
+independent reader reproduces, so that field is scored as a verdict (yes / no: does this describe the paper's outcome) and its key is `yes`.
+It is the ONLY field whose extracted value is shown, and the verdict has an acquiescence risk; both are stated in the instructions. For an excluded
+paper the sheet shows the reason code (the question is whether that rule applied) and not the phrase that matched. The other eleven fields are
+blank answer columns formatted as text, with dropdowns where the field is a closed list (the `lists` sheet), and instructions that state the
+conventions the key follows (`molecule` is the registry parent, `rob_tier` is `checklist` or `not_assessable` by rule).
 
-SCORE reads the author's returned workbook and writes outputs/author_check_result.csv (scope overall / field / exclusions) and
-outputs/author_check_disagreements.csv (every cell on which the author and the key differ: record_id, field, key, answer). Per field it gives
-the three denominators (records checked, blank in both, `n/a` in both, so the records where the field applies) and the rate over the records
-where it applies; `redo` is `pem.check.fields_to_redo`: a field whose rate is strictly above 5% with at least 20 applicable records, or, if
-none qualifies and the overall rate is above 5%, every field with a disagreement. The exclusions row counts the papers the author says should
-not have been excluded; it is reported and never enters a field rate or the redo (a wrong exclusion is a screening finding, not an
-extraction error). Nothing is written unless the whole workbook can be scored: a record with no answer in any field is REFUSED (it would
-score as twelve errors), as is an exclusion not answered yes or no, an id that was not drawn, or a drawn id that is missing.
+WRITES (outputs/): author_check_workbook.xlsx (sheets `instructions`, `sample`, `lists`, `draw`) and author_check_key.csv: item, record_id,
+check_set, paper, reason, layer, the extracted outcome text and the twelve fields after verification (`pem.check.author_key`: `n/a` where a field
+cannot apply; `outcome` is `yes`). The real record id is in the key and nowhere else.
+
+SCORE reads the returned workbook and writes outputs/author_check_result.csv (scope overall / field / exclusions / exclusion_reason),
+outputs/author_check_disagreements.csv (every cell on which the author and the key differ: item, record_id, paper, field, key, answer) and
+outputs/author_check_wrong_exclusions.csv (the papers the author says should not have been excluded, with the reason code: the plan corrects
+each one and looks for the same code across all exclusions). Per field it gives the three denominators (records checked, blank in both, `n/a`
+in both, so the records where the field applies) and the rate over the records where it applies; `redo` is `pem.check.fields_to_redo`: a field
+whose rate is strictly above 5% with at least 20 applicable records, or, if none qualifies and the overall rate is above 5%, every field with a
+disagreement. The exclusions row COUNTS the papers judged wrongly excluded: it carries no rate (the plan says it is not one), enters no field
+rate and no redo. Nothing is written unless the whole workbook can be scored. REFUSED: an answer cell that is not text (Excel turns a typed
+date or number into one; it would be scored as a disagreement with nothing flagged), a record with no answer in any field (it would score as
+twelve errors), an exclusion not answered yes or no, an item that was not drawn or whose paper is not the drawn one, a drawn item missing.
 """
+import random
 import sys
 from pathlib import Path
 
@@ -42,26 +55,68 @@ import pandas as pd
 from import_guard import assert_pem_is_local
 from pem.check import (AUTHOR_CHECK_FIELDS, MIN_APPLICABLE, author_key, draw_excluded, draw_sample, error_rate,
                        error_rate_by_field, fields_to_redo, needs_redo, write_sample)
+from pem.evidence import BIOMARKER_GROUPS, DESIGNS, OUTCOME_GROUPS, POISONING_CODES
+from pem.names import known_actives, known_classes
 
 ROOT = Path(__file__).resolve().parents[1]
 SEED, N_RECORDS, N_EXCLUDED = 27, 60, 20          # the registered values (plan, "Verification and the author check")
 RECORD = "association_record"
 EXCLUSION = "full_text_exclusion"
 VERDICT = "exclusion_correct"
-SAMPLE_COLUMNS = ["record_id", "paper", "pesticide_as_named", "layer", "reason", "matched_phrase", *AUTHOR_CHECK_FIELDS, VERDICT]
+OUTCOME_SHOWN = "outcome_as_extracted"
+# full-text exclusions the author cannot audit from the paper: the text is not the paper, or the plan says the author does not settle them
+NOT_AUDITABLE = ("duplicate_text", "not_obtained_text", *POISONING_CODES)
+SAMPLE_COLUMNS = ["item", "paper", "pesticide_as_named", "text_read", OUTCOME_SHOWN, "reason", *AUTHOR_CHECK_FIELDS, VERDICT]
+ANSWER_COLUMNS = [*AUTHOR_CHECK_FIELDS, VERDICT]
+KEY_COLUMNS = ["item", "record_id", "check_set", "paper", "reason", "layer", OUTCOME_SHOWN, *AUTHOR_CHECK_FIELDS]
 RESULT_COLUMNS = ["scope", "name", "n_checked", "n_blank_both", "n_na_both", "n_applicable", "n_disagree", "rate", "rate_applicable", "redo"]
+YES_NO = ("yes", "no")
+# docs/prompts/extract.md: the values a reader may write; the closed lists the author chooses from. `molecule` is the registry parent
+# (pem.names.known_actives) and is a warning, not a stop, because a reader may know an active the registry does not
+CLOSED_LISTS = {
+    "molecule": ("n/a", *sorted(known_actives())),
+    "class": ("n/a", *sorted(known_classes())),
+    "outcome": YES_NO,
+    "outcome_group": (*OUTCOME_GROUPS, *BIOMARKER_GROUPS),
+    "design": DESIGNS,
+    "comparison": ("yes", "no", "unclear"),
+    "effect_measure": ("OR", "RR", "HR", "IRR", "PR", "SMR", "mean_difference", "correlation", "beta", "prevalence_difference", "none"),
+    "direction": ("positive", "null", "inverse", "mixed", "not_reported"),
+    "rob_tier": ("1", "2", "3", "not_assessable", "checklist"),
+}
+WARN_ONLY = ("molecule",)
 USAGE = "usage: PYTHONPATH=src python src/13_author_check.py  |  PYTHONPATH=src python src/13_author_check.py score RETURNED.xlsx"
 INSTRUCTIONS = [
-    "Author check. One hold: do not change the ids in column A, and do not add, delete or re-sort rows.",
-    "check_set = association_record: read the paper and write, in each of the twelve answer columns, what the paper says for that record "
-    "(the record is the pesticide as printed in the paper, for the outcome group named in the id).",
-    "Write n/a (exactly) in `molecule` where the record names only a class or does not name a pesticide, and in `class` where it names "
-    "neither. Anywhere else a blank is an error.",
-    "effect_estimate, ci_low and ci_high may be left blank when the paper gives none; a blank there is an answer.",
-    "design is the design GROUP (for example case_control, cohort, cross_sectional, ecological), not the free-text design.",
-    "check_set = full_text_exclusion: read the paper and write yes in exclusion_correct if the exclusion (the rule shown) was right, "
-    "no if the paper should have been included. Do not fill the twelve fields for these rows.",
+    "AUTHOR CHECK. One hold. Each row of the `sample` sheet is an item numbered 1 to 80. Do not change the item, paper or pesticide columns, "
+    "and do not delete or add rows.",
+    "TYPE EXACTLY. Every answer cell is formatted as text. Choose from the dropdown where there is one (the choices are on the `lists` sheet). "
+    "Do not paste a date or let Excel convert what you type to a number or a date: a cell that is not text is refused when the workbook is scored.",
+    "ASSOCIATION RECORDS (check_set = association_record). Read the paper and write what it says for that pesticide and that outcome. The item "
+    "is one pesticide (as printed in the paper, column pesticide_as_named) for one outcome.",
+    "outcome: the ONLY field whose extracted value is shown (outcome_as_extracted), because free text cannot be reproduced word for word. Write "
+    "yes if that text describes the paper's outcome for this item, no if it does not. A shown value can invite a yes; read the paper first.",
+    "molecule: write the registry PARENT active, in lower case, as it is on the `lists` sheet: a metabolite or isomer is written as its parent "
+    "(p,p'-DDE and p,p'-DDT are both ddt); lindane is its own. Write n/a where the item names only a class or no pesticide. The printed name "
+    "is shown, which gives most of this answer away: the real question is whether the name was mapped to the right parent.",
+    "class: the chemical class of the pesticide, from the list; n/a where the item names no pesticide (a bare 'pesticides' or 'agrochemicals').",
+    "outcome_group: choose from the list. The item numbers hide the record id so that this is a real check.",
+    "design: the study's design GROUP (cohort, case_control, cross_sectional, ecological), not the paper's own words. comparison: yes if the "
+    "study has an unexposed group, an exposure gradient or controls; no if it has none; unclear only if the abstract is silent.",
+    "effect_measure: as printed; write none if the paper prints no estimate for this item. effect_estimate, ci_low, ci_high: the numbers as "
+    "printed, never recomputed; leave blank if the paper gives none (a blank there is an answer). Everywhere else a blank is an error.",
+    "direction: the paper's finding. Where the paper prints a confidence interval it decides (positive or inverse if the interval excludes no "
+    "difference, null if it includes it), even against the authors' wording; where it prints none, the authors' stated significance decides. "
+    "mixed or not_reported as the rules in the extraction form say.",
+    "rob_tier (risk of bias): checklist for every record whose outcome is genotoxicity or cholinesterase (a biomarker record is not tiered). "
+    "not_assessable for an item whose text_read is abstract_only. Otherwise the OHAT tier of the three key items (confounding, exposure "
+    "assessment, outcome assessment): 1 if all three are low risk (definitely or probably low); 3 if any one is definitely high or at least two "
+    "are high (probably or definitely); 2 for everything else.",
     "A record with no answer in any of its twelve fields is treated as not done and the workbook is refused.",
+    "EXCLUDED PAPERS (check_set = full_text_exclusion). Read the paper and write yes in exclusion_correct if the exclusion for the reason shown "
+    "was right, no if the paper should have been included. Do not fill the twelve fields for these rows. Papers excluded as duplicate text, "
+    "text not obtained, or for poisoning are not in this sample. The reason is shown, not the words that matched.",
+    "What is a check and what is not: nothing here audits papers excluded at title and abstract; that is the study's largest standing weakness "
+    "and is disclosed.",
 ]
 
 
@@ -75,14 +130,15 @@ def _read(path) -> pd.DataFrame:
 def _paths(root, out=None) -> dict:
     out = Path(out) if out is not None else Path(root) / "outputs"
     return {"workbook": out / "author_check_workbook.xlsx", "key": out / "author_check_key.csv",
-            "result": out / "author_check_result.csv", "disagreements": out / "author_check_disagreements.csv"}
+            "result": out / "author_check_result.csv", "disagreements": out / "author_check_disagreements.csv",
+            "wrong": out / "author_check_wrong_exclusions.csv"}
 
 
 # ---- the draw ----------------------------------------------------------------------------------------------------------
 
-def load_pools(root) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """(association records, full-text exclusions with `record_id` set from `paper`). ValueError, nothing drawn, for a pool that cannot
-    be audited as it stands."""
+def load_pools(root) -> tuple[pd.DataFrame, pd.DataFrame, int]:
+    """(association records, auditable full-text exclusions with `record_id` set from `paper`, how many full-text exclusions are not
+    auditable). ValueError, nothing drawn, for a pool that cannot be audited as it stands."""
     records, exclusions = _read(Path(root) / "data/extraction/records.csv"), _read(Path(root) / "data/extraction/exclusions.csv")
     if records.empty:
         raise ValueError("data/extraction/records.csv has no association records: nothing to check")
@@ -95,75 +151,139 @@ def load_pools(root) -> tuple[pd.DataFrame, pd.DataFrame]:
                          "pesticide that was never placed")
     if exclusions.empty:
         raise ValueError("data/extraction/exclusions.csv has no full-text exclusions: the wrong-exclusion check has nothing to draw from")
-    if "stage" not in exclusions.columns or "paper" not in exclusions.columns:
-        raise ValueError("exclusions.csv lacks the column 'stage' or 'paper'")
+    absent = [c for c in ("stage", "paper", "reason") if c not in exclusions.columns]
+    if absent:
+        raise ValueError(f"exclusions.csv lacks the columns {absent}")
     other = sorted(set(exclusions["stage"]) - {"full_text"})
     if other:
         raise ValueError(f"exclusions.csv holds stages other than full_text ({other}); only full-text exclusions are audited, and the "
                          "sample is not widened to the others")
     if exclusions["paper"].str.strip().eq("").any():
         raise ValueError("exclusions.csv has an exclusion with no paper key")
-    return records, exclusions.assign(record_id=exclusions["paper"])
+    auditable = exclusions[~exclusions["reason"].isin(NOT_AUDITABLE)]
+    if auditable.empty:
+        raise ValueError(f"every full-text exclusion has a reason the author cannot audit ({', '.join(NOT_AUDITABLE)}): no auditable exclusions")
+    return records, auditable.assign(record_id=auditable["paper"]), len(exclusions) - len(auditable)
 
 
 def sample_frames(records: pd.DataFrame, exclusions: pd.DataFrame):
-    """(included, excluded): the drawn rows as `SAMPLE_COLUMNS` (answers blank, the key's values nowhere), and the drawn records as the
-    `pem.check` frames the key is made from."""
-    drawn = draw_sample(records, N_RECORDS, SEED)
-    dropped = draw_excluded(exclusions, N_EXCLUDED, SEED)
+    """(included, excluded, drawn records, drawn exclusions): the first two are the rows of the author's `sample` sheet as `SAMPLE_COLUMNS`
+    (items numbered through both, answers blank, the record id nowhere), the last two the `pem.check` draws the key is made from."""
+    # draw_* return the rows sorted by record id, which is grouped by layer; the items are numbered in a seeded shuffle so that the position
+    # of an item tells the author nothing (the key, written at draw time, is the deposited map from item to record)
+    drawn, dropped = draw_sample(records, N_RECORDS, SEED), draw_excluded(exclusions, N_EXCLUDED, SEED)
+    drawn, dropped = (f.iloc[random.Random(SEED).sample(range(len(f)), len(f))].reset_index(drop=True) for f in (drawn, dropped))
     blank = {c: "" for c in SAMPLE_COLUMNS}
-    included = pd.DataFrame([{**blank, "record_id": r.record_id, "paper": r.paper, "pesticide_as_named": r.pesticide_as_named,
-                              "layer": r.layer} for r in drawn.itertuples()], columns=SAMPLE_COLUMNS)
-    excluded = pd.DataFrame([{**blank, "record_id": r.record_id, "paper": r.paper, "reason": r.reason,
-                              "matched_phrase": r.matched_phrase} for r in dropped.itertuples()], columns=SAMPLE_COLUMNS)
+    included = pd.DataFrame([{**blank, "item": i, "paper": r.paper, "pesticide_as_named": r.pesticide_as_named,
+                              "text_read": getattr(r, "fulltext_status", ""), OUTCOME_SHOWN: r.outcome_text}
+                             for i, r in enumerate(drawn.itertuples(), start=1)], columns=SAMPLE_COLUMNS)
+    excluded = pd.DataFrame([{**blank, "item": len(drawn) + i, "paper": r.paper, "reason": r.reason}
+                             for i, r in enumerate(dropped.itertuples(), start=1)], columns=SAMPLE_COLUMNS)
     return included, excluded, drawn, dropped
 
 
-def _add_instructions(path) -> None:
+def _vocabulary_problems(key: pd.DataFrame) -> list:
+    """Key values the author could not write from the lists: the instrument would score an honest answer as an error."""
+    problems = []
+    records = key[key["check_set"] == RECORD]
+    for field, allowed in CLOSED_LISTS.items():
+        ok = {a.lower() for a in allowed}
+        bad = sorted({v for v in records[field] if v.strip().lower() not in ok})
+        if bad:
+            problems.append(f"{field}: {bad[:5]} is not in the list the author chooses from")
+    return problems
+
+
+def _decorate(path) -> None:
+    """Instructions and lists sheets, text format on every answer cell, dropdowns on the closed fields; on the workbook `write_sample` wrote."""
     from openpyxl import load_workbook
+    from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.datavalidation import DataValidation
     book = load_workbook(path)
-    sheet = book.create_sheet("instructions", 0)
+    sheet = book["sample"]
+    header = {c.value: c.column for c in sheet[1]}
+    rows = {RECORD: [], EXCLUSION: []}
+    for r in range(2, sheet.max_row + 1):
+        rows.get(sheet.cell(r, header["check_set"]).value, []).append(r)         # a stray row is for _read_back to refuse
+    for name in ANSWER_COLUMNS:
+        for r in rows[RECORD] + rows[EXCLUSION]:
+            sheet.cell(r, header[name]).number_format = "@"
+    listing = book.create_sheet("lists")
+    where = {}
+    for col, (field, allowed) in enumerate(CLOSED_LISTS.items(), start=1):
+        listing.cell(1, col, field)
+        for r, value in enumerate(allowed, start=2):
+            listing.cell(r, col, value).number_format = "@"
+        where[field] = f"=lists!${get_column_letter(col)}$2:${get_column_letter(col)}${len(allowed) + 1}"
+    for field, ref in where.items():
+        validation = DataValidation(type="list", formula1=ref, allow_blank=True, showErrorMessage=True,
+                                    errorStyle="warning" if field in WARN_ONLY else "stop",
+                                    errorTitle="Not on the list", error="Choose a value from the list.")
+        sheet.add_data_validation(validation)
+        for r in rows[RECORD]:
+            validation.add(sheet.cell(r, header[field]))
+    verdict = DataValidation(type="list", formula1='"yes,no"', allow_blank=True, showErrorMessage=True, errorStyle="stop",
+                             errorTitle="yes or no", error="Write yes or no.")
+    sheet.add_data_validation(verdict)
+    for r in rows[EXCLUSION]:
+        verdict.add(sheet.cell(r, header[VERDICT]))
+    notes = book.create_sheet("instructions", 0)
     for line in INSTRUCTIONS:
-        sheet.append([line])
-    sheet.column_dimensions["A"].width = 160
+        notes.append([line])
+    notes.column_dimensions["A"].width = 160
     book.save(path)
 
 
-def _read_back(path, included: pd.DataFrame, excluded: pd.DataFrame, drawn) -> None:
-    """The workbook as written must hold exactly the drawn ids and its own audit sheet must say so; RuntimeError otherwise."""
+def _read_back(path, included: pd.DataFrame, excluded: pd.DataFrame, seed) -> None:
+    """The workbook as written must hold exactly the drawn items and its own audit sheet must say so; RuntimeError otherwise."""
     sample = pd.read_excel(path, sheet_name="sample", dtype=str, keep_default_na=False)
     audit = pd.read_excel(path, sheet_name="draw", dtype=str, keep_default_na=False).set_index("item")["value"]
-    got = {k: set(sample.loc[sample["check_set"] == k, "record_id"]) for k in (RECORD, EXCLUSION)}
-    if got[RECORD] != set(included["record_id"]) or got[EXCLUSION] != set(excluded["record_id"]) or len(sample) != len(got[RECORD]) + len(got[EXCLUSION]):
-        raise RuntimeError("the workbook does not hold the drawn ids")
+    ours = {RECORD: included, EXCLUSION: excluded}
+    got = {k: set(zip(sample.loc[sample["check_set"] == k, "item"], sample.loc[sample["check_set"] == k, "paper"])) for k in ours}
+    want = {k: set(zip(f["item"].astype(str), f["paper"])) for k, f in ours.items()}
+    if got[RECORD] != want[RECORD]:
+        raise RuntimeError("the workbook does not hold the drawn association records")
+    if got[EXCLUSION] != want[EXCLUSION]:
+        raise RuntimeError("the workbook does not hold the drawn exclusions")
+    if len(sample) != len(included) + len(excluded):
+        raise RuntimeError("the workbook has rows that are neither a drawn record nor a drawn exclusion")
     said = (audit["n_association_records_drawn"], audit["n_full_text_exclusions_drawn"], audit["seed"])
-    if said != (str(len(got[RECORD])), str(len(got[EXCLUSION])), str(drawn)):
+    if said != (str(len(included)), str(len(excluded)), str(seed)):
         raise RuntimeError(f"the workbook's audit sheet {said} disagrees with its rows")
 
 
 def draw(root=None, out=None) -> dict:
-    """Draw the sample, write the workbook and the key, return {"records": n, "exclusions": n}. RuntimeError if either file exists (a draw
-    is never repeated); ValueError for a pool that cannot be audited. Nothing is left behind if the workbook is not what was drawn."""
+    """Draw the sample, write the workbook and the key, return {"records": n, "exclusions": n, "not_auditable": n}. RuntimeError if either file
+    exists (a draw is never repeated); ValueError for a pool that cannot be audited or a key the author could not answer. Nothing is left
+    behind if the workbook cannot be written or is not what was drawn."""
     root = Path(ROOT if root is None else root)
     paths = _paths(root, out)
     present = [str(p) for k, p in paths.items() if k in ("workbook", "key") and p.exists()]
     if present:
         raise RuntimeError(f"{' and '.join(present)} already exists: the draw is a deposited fact and is never repeated (the author may hold the workbook)")
-    records, exclusions = load_pools(root)
+    records, exclusions, n_not_auditable = load_pools(root)
     included, excluded, drawn, dropped = sample_frames(records, exclusions)
-    key = author_key(drawn).assign(check_set=RECORD)
-    key = pd.concat([key, pd.DataFrame({"record_id": dropped["record_id"].to_numpy(), "check_set": EXCLUSION})], ignore_index=True)
-    key = key.fillna("")[["record_id", "check_set", *AUTHOR_CHECK_FIELDS]]
+    key = author_key(drawn).assign(check_set=RECORD, item=included["item"].to_numpy(), paper=drawn["paper"].to_numpy(),
+                                   layer=drawn["layer"].to_numpy(), reason="")
+    key[OUTCOME_SHOWN] = drawn["outcome_text"].to_numpy()
+    key["outcome"] = "yes"                      # the verdict field: the extracted text is right if the author says yes
+    key["record_id"] = drawn["record_id"].to_numpy()
+    gone = pd.DataFrame({"item": excluded["item"].to_numpy(), "record_id": dropped["record_id"].to_numpy(), "check_set": EXCLUSION,
+                         "paper": dropped["paper"].to_numpy(), "reason": dropped["reason"].to_numpy()})
+    key = pd.concat([key, gone], ignore_index=True).fillna("")[KEY_COLUMNS]
+    problems = _vocabulary_problems(key)
+    if problems:
+        raise ValueError("the key holds values the author cannot choose from the lists: " + "; ".join(problems))
     paths["workbook"].parent.mkdir(parents=True, exist_ok=True)
-    write_sample(included, excluded, paths["workbook"], n=N_RECORDS, n_excluded=N_EXCLUDED, seed=SEED)
     try:
-        _add_instructions(paths["workbook"])
+        write_sample(included, excluded, paths["workbook"], n=N_RECORDS, n_excluded=N_EXCLUDED, seed=SEED)
+        _decorate(paths["workbook"])
         _read_back(paths["workbook"], included, excluded, SEED)
     except Exception:
         paths["workbook"].unlink(missing_ok=True)
         raise
     key.to_csv(paths["key"], index=False, encoding="utf-8", lineterminator="\n")
-    return {"records": len(included), "exclusions": len(excluded)}
+    return {"records": len(included), "exclusions": len(excluded), "not_auditable": n_not_auditable}
 
 
 # ---- the score ---------------------------------------------------------------------------------------------------------
@@ -172,50 +292,112 @@ def _blank(column: pd.Series) -> pd.Series:
     return column.astype(str).str.strip().eq("")
 
 
+def _item(value, problems, where):
+    if isinstance(value, bool):
+        problems.append(f"{where}: item {value!r} is not a number")
+    elif isinstance(value, int):
+        return str(value)
+    elif isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    elif isinstance(value, str) and value.strip().isdigit():
+        return str(int(value.strip()))
+    else:
+        problems.append(f"{where}: item {value!r} is not a number")
+    return ""
+
+
+def read_returned(path) -> pd.DataFrame:
+    """The `sample` sheet of the returned workbook as strings. ValueError for a file that cannot be read, a missing column, or any ANSWER cell
+    that is not text (read from the cells, not through pandas, which would turn a date into 2026-10-20 00:00:00 and score it as an answer)."""
+    from openpyxl import load_workbook
+    path = Path(path)
+    if not path.exists():
+        raise ValueError(f"{path} is missing")
+    try:
+        book = load_workbook(path, data_only=True)
+    except Exception as err:
+        raise ValueError(f"{path} cannot be read as a workbook: {err}") from err
+    if "sample" not in book.sheetnames:
+        raise ValueError("the returned workbook has no `sample` sheet")
+    rows = list(book["sample"].iter_rows())
+    header = [c.value for c in rows[0]] if rows else []
+    needed = ["item", "paper", "check_set", *ANSWER_COLUMNS]
+    missing = [c for c in needed if c not in header]
+    if missing:
+        raise ValueError(f"the returned workbook lacks columns {missing}")
+    at = {name: header.index(name) for name in needed}
+    out, problems = [], []
+    for row in rows[1:]:
+        if all(c.value is None or (isinstance(c.value, str) and not c.value.strip()) for c in row):
+            continue
+        rec = {}
+        for name in needed:
+            cell = row[at[name]]
+            if name == "item":
+                rec[name] = _item(cell.value, problems, cell.coordinate)
+            elif name in ANSWER_COLUMNS and cell.value is not None and not isinstance(cell.value, str):
+                problems.append(f"{cell.coordinate} ({name}) holds {type(cell.value).__name__} {cell.value!r}, not text")
+                rec[name] = ""
+            else:
+                rec[name] = "" if cell.value is None else str(cell.value)
+        out.append(rec)
+    if problems:
+        raise ValueError(f"{len(problems)} answer cells are not text and are not scored (retype them as text; a date or a number the "
+                         f"program converted cannot be told from an answer): {'; '.join(problems[:8])}")
+    return pd.DataFrame(out, columns=needed)
+
+
 def score(root, returned, out=None) -> pd.DataFrame:
-    """The author's returned workbook against the key: the result table (RESULT_COLUMNS), also written, with the disagreements. ValueError,
-    nothing written, if the workbook cannot be scored as it stands."""
+    """The author's returned workbook against the key: the result table (RESULT_COLUMNS), also written, with the disagreements and the wrong
+    exclusions. ValueError, nothing written, if the workbook cannot be scored as it stands."""
     root = Path(ROOT if root is None else root)
     paths = _paths(root, out)
     key = _read(paths["key"])
-    if not Path(returned).exists():
-        raise ValueError(f"{returned} is missing")
-    sample = pd.read_excel(returned, sheet_name="sample", dtype=str, keep_default_na=False)
-    missing = [c for c in ("record_id", "check_set", *AUTHOR_CHECK_FIELDS, VERDICT) if c not in sample.columns]
-    if missing:
-        raise ValueError(f"the returned workbook lacks columns {missing}")
+    sample = read_returned(returned)
     unknown = sorted(set(sample["check_set"]) - {RECORD, EXCLUSION})
     if unknown:
         raise ValueError(f"the returned workbook has check_set values {unknown}")
     fields = list(AUTHOR_CHECK_FIELDS)
-    answers, key_records = (sample[sample["check_set"] == RECORD][["record_id", *fields]],
-                            key[key["check_set"] == RECORD][["record_id", *fields]])
-    unanswered = sorted(answers.loc[answers[fields].apply(_blank).all(axis=1), "record_id"])
+    drawn = key.set_index("item")
+    not_drawn = sorted(set(sample["item"]) - set(drawn.index), key=int)
+    if not_drawn:
+        raise ValueError(f"items {not_drawn} were not drawn (not in the key)")
+    moved = sorted(i for i, p in zip(sample["item"], sample["paper"]) if drawn.at[i, "paper"] != p)
+    if moved:
+        raise ValueError(f"items {moved} are not the papers that were drawn for them: an item number or a paper was changed")
+    answers = sample[sample["check_set"] == RECORD][["item", *fields]].rename(columns={"item": "record_id"})
+    key_records = key[key["check_set"] == RECORD][["item", *fields]].rename(columns={"item": "record_id"})
+    unanswered = sorted(answers.loc[answers[fields].apply(_blank).all(axis=1), "record_id"], key=int)
     if unanswered:
-        raise ValueError(f"records with no answer in any field (not done, not twelve errors): {unanswered}")
+        raise ValueError(f"records with no answer in any field (not done, not twelve errors): items {unanswered}")
     rate, bad = error_rate(key_records, answers)             # refuses a record missing from either side
     by_field, redo = error_rate_by_field(key_records, answers), set(fields_to_redo(key_records, answers))
     verdicts = sample[sample["check_set"] == EXCLUSION]
-    expected = set(key.loc[key["check_set"] == EXCLUSION, "record_id"])
-    if len(verdicts) != len(set(verdicts["record_id"])) or set(verdicts["record_id"]) != expected:
+    expected = set(key.loc[key["check_set"] == EXCLUSION, "item"])
+    if len(verdicts) != len(set(verdicts["item"])) or set(verdicts["item"]) != expected:
         raise ValueError("the excluded papers in the returned workbook are not the ones drawn "
-                         f"(missing {sorted(expected - set(verdicts['record_id']))}, extra {sorted(set(verdicts['record_id']) - expected)})")
+                         f"(missing {sorted(expected - set(verdicts['item']), key=int)}, extra {sorted(set(verdicts['item']) - expected, key=int)})")
     said = verdicts[VERDICT].astype(str).str.strip().str.lower()
-    badly = sorted(verdicts.loc[~said.isin(["yes", "no"]), "record_id"])
+    badly = sorted(verdicts.loc[~said.isin(YES_NO), "item"], key=int)
     if badly:
-        raise ValueError(f"{VERDICT} must be yes or no for every excluded paper: {badly}")
-    n_wrong = int(said.eq("no").sum())
+        raise ValueError(f"{VERDICT} must be yes or no for every excluded paper: items {badly}")
+    wrong = drawn.loc[verdicts.loc[said.eq("no"), "item"], ["record_id", "paper", "reason"]].reset_index()
+    reasons = drawn.loc[verdicts["item"], "reason"].to_numpy()
     table = by_field.reset_index().rename(columns={"field": "name"}).assign(scope="field")
     table["redo"] = table["name"].isin(redo)
-    overall = {"scope": "overall", "name": "all fields", "n_checked": len(key_records), "n_disagree": len(bad), "rate": rate,
-               "redo": bool(needs_redo(rate))}
-    exclusions = {"scope": "exclusions", "name": VERDICT, "n_checked": len(verdicts), "n_disagree": n_wrong,
-                  "rate": n_wrong / len(verdicts) if len(verdicts) else 0.0, "redo": False}
-    result = pd.concat([pd.DataFrame([overall]), table, pd.DataFrame([exclusions])], ignore_index=True)[RESULT_COLUMNS]
+    rows = [{"scope": "overall", "name": "all fields", "n_checked": len(key_records), "n_disagree": len(bad), "rate": rate,
+             "redo": bool(needs_redo(rate))},
+            {"scope": "exclusions", "name": VERDICT, "n_checked": len(verdicts), "n_disagree": len(wrong), "redo": False}]
+    rows += [{"scope": "exclusion_reason", "name": reason, "n_checked": int((reasons == reason).sum()),
+              "n_disagree": int((wrong["reason"] == reason).sum()), "redo": False} for reason in sorted(set(reasons))]
+    result = pd.concat([pd.DataFrame(rows[:1]), table, pd.DataFrame(rows[1:])], ignore_index=True)[RESULT_COLUMNS]
     result["redo"] = result["redo"].astype(bool)
+    bad = bad.rename(columns={"record_id": "item"}).assign(record_id=lambda f: drawn.loc[f["item"], "record_id"].to_numpy(),
+                                                           paper=lambda f: drawn.loc[f["item"], "paper"].to_numpy())
     paths["result"].parent.mkdir(parents=True, exist_ok=True)
     result.to_csv(paths["result"], index=False, encoding="utf-8", lineterminator="\n")
-    bad.to_csv(paths["disagreements"], index=False, encoding="utf-8", lineterminator="\n")
+    bad[["item", "record_id", "paper", "field", "key", "answer"]].to_csv(paths["disagreements"], index=False, encoding="utf-8", lineterminator="\n")
+    wrong[["item", "paper", "reason"]].to_csv(paths["wrong"], index=False, encoding="utf-8", lineterminator="\n")
     return result
 
 
@@ -224,13 +406,16 @@ def main(argv):
     try:
         if not argv:
             counts = draw()
-            print(f"drew {counts['records']} association records and {counts['exclusions']} full-text exclusions at seed {SEED}; "
-                  "workbook and key are in outputs/")
+            print(f"drew {counts['records']} association records and {counts['exclusions']} full-text exclusions at seed {SEED} "
+                  f"({counts['not_auditable']} full-text exclusions are not auditable and were not in the pool); workbook and key are in outputs/")
         elif len(argv) == 2 and argv[0] == "score":
             result = score(ROOT, argv[1])
             overall = result[result["scope"] == "overall"].iloc[0]
+            excl = result[result["scope"] == "exclusions"].iloc[0]
             print(f"overall error rate {overall['rate']:.3f} ({int(overall['n_disagree'])} cells); fields to redo: "
-                  f"{result.loc[(result['scope'] == 'field') & result['redo'], 'name'].tolist() or 'none'}")
+                  f"{result.loc[(result['scope'] == 'field') & result['redo'], 'name'].tolist() or 'none'}; "
+                  f"{int(excl['n_disagree'])} of {int(excl['n_checked'])} excluded papers judged wrongly excluded "
+                  "(outputs/author_check_wrong_exclusions.csv)")
         else:
             sys.exit(USAGE)
     except (ValueError, RuntimeError) as err:
