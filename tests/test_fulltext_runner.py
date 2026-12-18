@@ -561,20 +561,27 @@ def test_r1_no_control_is_called_when_nothing_5xxed_even_with_404s_and_403s(tmp_
     assert not any(is_control(u) for u in log)
 
 
-def test_r1_one_control_serves_several_failing_records_in_the_same_run(tmp_path):
+def test_r1_a_healthy_control_is_never_reused_each_5xx_gets_a_fresh_one_and_the_run_ends_with_one(tmp_path):
     root = make_repo(tmp_path, kept=("pmid:1", "pmid:4"))
     log = []
     counts = run(epmc_world(record_500=("PMC11", "PMC44"), log=log), lambda u: b"", root)
     assert counts["retrieval_failed"] == 0
-    assert sum("europepmc" in u and is_control(u) for u in log) == 1  # one control request, two failing records
+    # two 5xx records, a control for each (a pass a minute ago says nothing about now), and the end-of-run control
+    assert sum("europepmc" in u and is_control(u) for u in log) == 3
     assert list(read_status(root)["source"]) == ["epmc_5xx_record_level"] * 2
 
 
-def test_r1_a_control_result_is_not_reused_for_ever(tmp_path):
+def test_r1_a_failing_control_is_reused_within_the_window_and_not_for_ever(tmp_path):
     root = make_repo(tmp_path, kept=("pmid:1", "pmid:4"))
+    log = []
+    run(epmc_world(record_500=("PMC11", "PMC44"), control_ok=False, log=log), lambda u: b"", root)
+    # one control round = both control PMCIDs tried: a service known to be down is not asked again for every record
+    assert sum("europepmc" in u and is_control(u) for u in log) == 2
+    root2 = make_repo(tmp_path / "b", kept=("pmid:1", "pmid:4"))
     log, now = [], [0.0]
-    run(epmc_world(record_500=("PMC11", "PMC44"), log=log), lambda u: b"", root, clock=lambda: now.__setitem__(0, now[0] + 500) or now[0])
-    assert sum("europepmc" in u and is_control(u) for u in log) == 2  # the clock jumps 500 s per reading: each result expired
+    run(epmc_world(record_500=("PMC11", "PMC44"), control_ok=False, log=log), lambda u: b"", root2,
+        clock=lambda: now.__setitem__(0, now[0] + 500) or now[0])
+    assert sum("europepmc" in u and is_control(u) for u in log) == 4  # the clock jumps 500 s per reading: the result expired, two rounds
 
 
 def test_r1_a_service_that_goes_down_after_a_good_control_is_caught_by_the_next_control(tmp_path):

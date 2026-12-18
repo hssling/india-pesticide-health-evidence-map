@@ -395,3 +395,50 @@ def test_the_watchers_control_accepts_a_real_jats_article():
     with pytest.raises(urllib.error.HTTPError):
         watcher(fulltext.EPMC_XML.format("PMC1234"))
     assert watcher.failures == [] and [r[0] for r in watcher.record_level] == ["epmc"]
+
+
+# ---- fix round 1, I-2: a control that passed is not trusted after the service dies; the run ends with a control ---------------------
+
+def _flapping_world(good_controls):
+    """Europe PMC: every record's full-text request answers 500 (a PMCID it does not hold, or an outage). The first `good_controls`
+    control requests answer JATS; every later one answers 500: the service died after that many controls had passed."""
+    state = {"controls": 0}
+
+    def get(url):
+        control = "PMC2927996" in url or "PMC6618179" in url
+        if "europepmc" in url and url.endswith("/fullTextXML"):
+            if control:
+                state["controls"] += 1
+                if state["controls"] > good_controls:
+                    raise urllib.error.HTTPError(url, 500, "down", None, None)
+                return JATS
+            raise urllib.error.HTTPError(url, 500, "err", None, None)
+        not_found(url)
+    return get
+
+
+def test_a_service_that_dies_inside_the_control_window_does_not_turn_its_5xx_into_absences(tmp_path):
+    """The review's scenario S3: record 1 gets a 5xx and the control passes; the service then goes down; record 2 gets a 5xx 30 seconds
+    later, inside the old 120-second window. Both used to be `epmc_5xx_record_level` (an absence, no top-up flagged)."""
+    root = make_arm(tmp_path, [("pmid:1", "1", "", "One", "2001", "PMC11", "An abstract."),
+                               ("pmid:4", "4", "", "Four", "2002", "PMC44", "An abstract.")])
+    now = [0.0]
+    counts = fulltext.run(_flapping_world(good_controls=1), lambda u: b"", root, arm=True,
+                          clock=lambda: now.__setitem__(0, now[0] + 30) or now[0])
+    table = read_arm_status(root).set_index("key")
+    assert table.at["pmid:4", "fulltext_status"] == "retrieval_failed"  # its 5xx met a fresh, failing control: not an answer
+    assert table.at["pmid:1", "source"] == "epmc_unavailable"  # believed at the time; the end-of-run control says the service is down
+    assert "epmc_5xx_record_level" not in set(table["source"]) and counts["epmc_unavailable"] == 1
+
+
+def test_the_end_of_run_control_relabels_every_record_level_5xx_when_the_service_is_down_at_the_end(tmp_path):
+    root = make_arm(tmp_path, [("pmid:1", "1", "", "One", "2001", "PMC11", "An abstract.")])
+    counts = fulltext.run(_flapping_world(good_controls=1), lambda u: b"", root, arm=True)
+    row = read_arm_status(root).iloc[0]
+    assert (row["fulltext_status"], row["source"]) == ("abstract_only", "epmc_unavailable") and counts["epmc_unavailable"] == 1
+
+
+def test_with_a_service_that_stays_up_a_record_level_5xx_is_still_an_absence_with_its_own_source(tmp_path):
+    root = make_arm(tmp_path, [("pmid:1", "1", "", "One", "2001", "PMC11", "An abstract.")])
+    fulltext.run(_flapping_world(good_controls=10**6), lambda u: b"", root, arm=True)
+    assert read_arm_status(root).iloc[0]["source"] == "epmc_5xx_record_level"

@@ -235,10 +235,17 @@ class Watcher:
         self.failures, self.record_level = [], []
 
     def _healthy(self, service):
-        """One control request per service per `ttl` seconds: True if the service answered a known-good record."""
+        """Whether to believe a 5xx is the RECORD's. A healthy control is never reused: the 5xx under judgement is a request made
+        now, a control that passed a minute ago says nothing about whether the service died since (it flapped during the Task 16
+        live runs: 200 at the start of a run, failing part-way), so every 5xx gets a fresh control. A FAILING control is reused for
+        `ttl` seconds, because a service known to be down need not be asked again for every record."""
         cached = self.controls.get(service)
-        if cached is not None and self.clock() - cached[0] < self.ttl:
-            return cached[1]
+        if cached is not None and not cached[1] and self.clock() - cached[0] < self.ttl:
+            return False
+        return self.control(service)
+
+    def control(self, service):
+        """One fresh control request: True if the service served a known-good record (a JATS article with a body)."""
         urls = [EPMC_XML.format(c) for c in CONTROL_PMCIDS] if service == "epmc" else [PMC_XML.format(c.removeprefix("PMC"))
                                                                                        for c in CONTROL_PMCIDS]
         ok = False
@@ -333,6 +340,7 @@ def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False, epmc_availab
                 title_path, index=False, encoding="utf-8", lineterminator="\n")
 
     watcher = Watcher(get, clock)
+    record_level_keys = []  # (key, service) of every record written as a record-level 5xx, to be re-judged by the end-of-run control
     try:
         for record in records:
             target = text_dir / f"{_file_name(record['key'])}.txt"
@@ -406,7 +414,21 @@ def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False, epmc_availab
                 counts[status] += 1
             rows[record["key"]] = {"key": record["key"], "fulltext_status": status, "source": source,
                                    "path": relative if status == "full" else ""}
+            if source.endswith("_5xx_record_level"):
+                record_level_keys.append((record["key"], source.split("_", 1)[0]))
             write()
+        # THE END-OF-RUN CONTROL. A record-level 5xx was believed because a control passed when it happened; if the service is down
+        # now, it may have been down then, and the record was never answered. Every such record becomes `<service>_unavailable`
+        # (an owed top-up), not an absence, unless a fresh control passes.
+        for service in sorted({service for _, service in record_level_keys}):
+            if not watcher.control(service):
+                for key, record_service in record_level_keys:
+                    if record_service == service:
+                        rows[key]["source"] = f"{service}_unavailable"
+                        counts[f"{service}_unavailable"] = counts.get(f"{service}_unavailable", 0) + 1
+                LOG.warning("%s control failed at the end of the run: its record-level 5xx answers are written as %s_unavailable, "
+                            "not as absences; a top-up run is owed", service, service)
+        write()
     finally:
         write()
     return counts
