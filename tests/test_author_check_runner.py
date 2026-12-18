@@ -154,6 +154,30 @@ def test_a_second_draw_does_not_overwrite_the_workbook_the_author_may_already_ho
     assert (root / "outputs/author_check_workbook.xlsx").read_bytes() == before
 
 
+def test_a_key_left_behind_also_stops_a_second_draw(tmp_path):
+    root = make_root(tmp_path)
+    ac.draw(root)
+    (root / "outputs/author_check_workbook.xlsx").unlink()
+    before = (root / "outputs/author_check_key.csv").read_bytes()
+    with pytest.raises(RuntimeError, match="already exists"):
+        ac.draw(root)
+    assert (root / "outputs/author_check_key.csv").read_bytes() == before and not (root / "outputs/author_check_workbook.xlsx").exists()
+
+
+def test_a_workbook_that_is_not_what_was_drawn_is_removed_and_no_key_is_written(tmp_path, monkeypatch):
+    """The failure `write_sample` allows: it writes whatever frames it is handed, so a whole pool gives a workbook of every record."""
+    root = make_root(tmp_path)
+    real = ac.write_sample
+
+    def hand_it_more(included, excluded, path, **kw):
+        extra = included.assign(record_id=[f"extra {i}" for i in range(len(included))])
+        real(pd.concat([included, extra], ignore_index=True), excluded, path, **kw)
+    monkeypatch.setattr(ac, "write_sample", hand_it_more)
+    with pytest.raises(RuntimeError, match="does not hold the drawn ids"):
+        ac.draw(root)
+    assert not (root / "outputs/author_check_workbook.xlsx").exists() and not (root / "outputs/author_check_key.csv").exists()
+
+
 def test_an_exclusion_that_is_not_a_full_text_one_is_refused_not_quietly_audited(tmp_path):
     bad = _exclusions().assign(stage="title_abstract")
     root = make_root(tmp_path, exclusions=bad)
@@ -209,6 +233,22 @@ def test_a_field_with_errors_above_5_percent_is_redone_and_only_that_field(tmp_p
     assert len(pd.read_csv(root / "outputs/author_check_disagreements.csv")) == 8
 
 
+def test_a_field_that_applies_to_fewer_than_20_sampled_records_is_reported_but_does_not_trigger_a_redo(tmp_path):
+    rec = _records()
+    rec["level"] = ["molecule" if i % 10 == 0 else "class" for i in range(len(rec))]
+    rec["active"] = ["" if lv == "class" else f"molecule{i}" for i, lv in enumerate(rec["level"])]
+    root = make_root(tmp_path, records=rec)
+    ac.draw(root)
+
+    def edit(sample, key):
+        i = [j for j in _rows_of(sample, "association_record") if key.at[sample.at[j, "record_id"], "molecule"] != NOT_APPLICABLE][0]
+        sample.at[i, "molecule"] = "wrong molecule"
+    result = ac.score(root, answered(root, tmp_path, edit))
+    mol = result[(result["scope"] == "field") & (result["name"] == "molecule")].iloc[0]
+    assert mol["n_disagree"] == 1 and 0 < mol["n_applicable"] < MIN_APPLICABLE and mol["rate_applicable"] > 0.05      # reported ...
+    assert not result["redo"].any()                                                                                    # ... and not a redo
+
+
 def test_exactly_5_percent_on_a_field_does_not_trigger_a_redo(tmp_path):
     root = make_root(tmp_path)
     ac.draw(root)
@@ -242,6 +282,35 @@ def test_a_wrong_exclusion_is_reported_but_does_not_enter_the_field_rates_or_the
     assert (ex["n_checked"], ex["n_disagree"]) == (20, 2) and float(ex["rate"]) == 0.1
     assert float(result.loc[result["scope"] == "overall", "rate"].iloc[0]) == 0.0
     assert not result.loc[result["scope"] != "exclusions", "redo"].any()
+
+
+def test_an_overall_rate_above_5_percent_is_flagged_on_the_overall_row_and_every_field_with_errors_is_redone(tmp_path):
+    root = make_root(tmp_path)
+    ac.draw(root)
+
+    def edit(sample, key):
+        for i in list(_rows_of(sample, "association_record"))[:4]:      # 4 records wrong in all 12 fields: 48 of 720 cells = 6.7%
+            for f in AUTHOR_CHECK_FIELDS:
+                sample.at[i, f] = "something else"
+    result = ac.score(root, answered(root, tmp_path, edit))
+    overall = result[result["scope"] == "overall"].iloc[0]
+    assert overall["n_disagree"] == 48 and overall["rate"] == pytest.approx(48 / 720) and overall["redo"]
+    assert result.loc[(result["scope"] == "field") & result["redo"], "name"].tolist() == list(AUTHOR_CHECK_FIELDS)
+
+
+def test_the_excluded_papers_in_the_returned_workbook_must_be_the_ones_drawn(tmp_path):
+    root = make_root(tmp_path)
+    ac.draw(root)
+
+    def swap(sample, key):
+        sample.at[_rows_of(sample, "full_text_exclusion")[0], "record_id"] = "X999"
+
+    def twice(sample, key):
+        rows = _rows_of(sample, "full_text_exclusion")
+        sample.at[rows[1], "record_id"] = sample.at[rows[0], "record_id"]
+    for edit in (swap, twice):
+        with pytest.raises(ValueError, match="not the ones drawn"):
+            ac.score(root, answered(root, tmp_path, edit))
 
 
 def test_an_unanswered_record_is_refused_not_scored_as_twelve_errors(tmp_path):
