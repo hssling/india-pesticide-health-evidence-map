@@ -74,6 +74,12 @@ RECORDS must be called records, never studies. The number of records in a shared
 what a join silently drops). `pem.linkage` refuses a frame that holds an unresolved row, so it can reach no count until it has been
 placed; data/extraction/unresolved.csv lists them. `check_records` states that as an invariant.
 
+THE NAME GUARD. `build` (the step as it is run) refuses to write anything while any `pesticide_as_named` of the merged rows resolves to
+`unresolved` (`check_names_placed`), and the error names every such string and its papers. An unplaced name drops its molecule out of the
+evidence map and makes that pesticide look unstudied, which inflates the primary measure (tier-3 pesticides with no Indian study); a name
+is placed by an alias row (data/literature_aliases.csv, with a DEV entry) or by a `name_settlements.csv` row at class or unspecified. The
+table builders (`build_tables`, `reconcile_studies`) still carry an unresolved name so that it can be listed and tested.
+
 WRITES (data/extraction/): records.csv, paper_status.csv (one row per manifest paper, for the PRISMA flow), exclusions.csv (full-text
 exclusions only: the pool `pem.check.draw_excluded` draws from), unresolved.csv, adjudication_log.csv. Nothing is written unless
 everything is consistent: every problem found is raised together.
@@ -310,6 +316,21 @@ class Tables:
     included_papers: pd.DataFrame
     assoc_rows: pd.DataFrame
     counts: dict = field(default_factory=dict)
+
+
+def check_names_placed(unresolved) -> None:
+    """ValueError naming every `pesticide_as_named` that `pem.names.resolve` could not place (and the papers that print it).
+    `unresolved` is `Tables.unresolved`: the association rows left at level `unresolved`. Silent loss becomes loud: such a row would
+    leave its molecule out of the evidence map and so overstate the pesticides with no Indian study."""
+    if not len(unresolved):
+        return
+    papers = {}
+    for paper, name in zip(unresolved["paper"], unresolved["pesticide_as_named"]):
+        papers.setdefault(name, []).append(paper)
+    listing = "; ".join(f"{name!r} ({', '.join(sorted(set(p)))})" for name, p in sorted(papers.items()))
+    raise ValueError(f"{len(papers)} pesticide name(s) in the merged extraction resolve to 'unresolved' and would drop out of the evidence "
+                     f"map, making their pesticides look unstudied: {listing}. Add an alias row to data/literature_aliases.csv (with a "
+                     "DEV entry), or a class or unspecified row to data/extraction/name_settlements.csv.")
 
 
 def _problems_raise(problems):
@@ -749,6 +770,7 @@ def build(root=None) -> dict:
     root = ROOT if root is None else root
     kwargs, notes = load_inputs(root)
     tables = build_tables(**kwargs)
+    check_names_placed(tables.unresolved)
     status = tables.status.assign(rule_unrunnable=["yes" if p in notes["unrunnable"] else "no" for p in tables.status["paper"]])
     status = status.reindex(columns=STATUS_COLUMNS)
     out = _paths(root)["out"]
@@ -769,9 +791,6 @@ def main(argv):
     except (ValueError, RuntimeError) as err:
         sys.exit(f"stopped, nothing was written: {err}")
     print(", ".join(f"{k} {v}" for k, v in summary.items()))
-    if summary["unresolved_rows"]:
-        print(f"{summary['unresolved_rows']} association rows name a pesticide the tables cannot place: data/extraction/unresolved.csv "
-              "(they must be settled before the linkage tables are computed)")
 
 
 if __name__ == "__main__":
