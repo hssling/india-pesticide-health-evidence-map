@@ -348,3 +348,6 @@ chemicals used or formed in quinalphos manufacture,unspecified,,,collective phra
 cholinesterase-inhibiting pesticides,unspecified,,,spans organophosphates and carbamates: not one class,
 organophosphate and carbamate pesticides,unspecified,,,names two classes: not one class,
 total OCPs,class,,organochlorine,"total organochlorine pesticides: the class, never a molecule",
+HTEA,molecule,heptachlor,,metabolite of heptachlor,
+HTEB,molecule,heptachlor,,metabolite of heptachlor,
+organophosphorus pesticide,class,,organophosphate,,
