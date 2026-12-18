@@ -418,6 +418,13 @@ def test_the_outcome_is_a_verdict_and_a_no_is_a_disagreement_on_that_field(tmp_p
     result = ac.score(root, answered(root, tmp_path, edit))
     fields = result[result["scope"] == "field"].set_index("name")
     assert fields.loc["outcome", "n_disagree"] == 9 and fields.loc[fields["redo"]].index.tolist() == ["outcome"]
+    overall = result[result["scope"] == "overall"].iloc[0]
+    assert overall["n_disagree"] == 0 and overall["rate"] == 0.0 and not overall["redo"]      # the verdict is not in the overall rate
+    verdict = result[result["scope"] == "outcome_verdict"].iloc[0]
+    assert (verdict["n_checked"], verdict["n_disagree"], verdict["redo"]) == (60, 9, True) and verdict["rate"] == pytest.approx(9 / 60)
+    assert "verdict" in verdict["name"]
+    found = pd.read_csv(root / "outputs/author_check_disagreements.csv")
+    assert set(found["field"]) == {"outcome"} and len(found) == 9                            # still listed with the other disagreements
 
 
 def test_an_overall_rate_above_5_percent_is_flagged_on_the_overall_row_and_every_field_with_errors_is_redone(tmp_path):
@@ -425,13 +432,37 @@ def test_an_overall_rate_above_5_percent_is_flagged_on_the_overall_row_and_every
     ac.draw(root)
 
     def edit(sample, key):
-        for i in list(_rows_of(sample, "association_record"))[:4]:      # 4 records wrong in all 12 fields: 48 of 720 cells = 6.7%
+        for i in list(_rows_of(sample, "association_record"))[:4]:      # 4 records wrong in all 12 fields: 44 of 660 cells in the eleven compared
             for f in AUTHOR_CHECK_FIELDS:
                 sample.at[i, f] = "something else"
     result = ac.score(root, answered(root, tmp_path, edit))
     overall = result[result["scope"] == "overall"].iloc[0]
-    assert overall["n_disagree"] == 48 and overall["rate"] == pytest.approx(48 / 720) and overall["redo"]
+    assert overall["n_disagree"] == 44 and overall["rate"] == pytest.approx(44 / 660) and overall["redo"]
     assert result.loc[(result["scope"] == "field") & result["redo"], "name"].tolist() == list(AUTHOR_CHECK_FIELDS)
+
+
+ELEVEN = [f for f in AUTHOR_CHECK_FIELDS if f != "outcome"]
+
+
+def test_the_overall_rate_is_over_the_eleven_compared_fields_so_the_verdict_cannot_dilute_it(tmp_path):
+    """The plan makes the overall rate a decision input (strictly above 5% and no field qualifying: every field with a disagreement is redone).
+    One of the twelve cells per record is the outcome verdict, whose key is always `yes`; pooled, it would pull 11 errors in 209 cells
+    (5.26%) down to 11 in 228 (4.82%) and the redo would not happen. 19 records, so that no field reaches the floor of 20 applicable."""
+    root = make_root(tmp_path, records=_records().iloc[:19])
+    ac.draw(root)
+
+    def edit(sample, key):
+        rows = _rows_of(sample, "association_record")
+        for j, f in enumerate(ELEVEN):              # one error in each compared field, each on a different record
+            sample.at[rows[j], f] = "something else"
+    result = ac.score(root, answered(root, tmp_path, edit))
+    assert 11 / 228 <= 0.05 < 11 / 209                                            # the old denominator would not have fired
+    overall = result[result["scope"] == "overall"].iloc[0]
+    assert (overall["n_checked"], overall["n_disagree"]) == (19, 11) and overall["rate"] == pytest.approx(11 / 209) and overall["redo"]
+    assert "eleven" in overall["name"] and "outcome" in overall["name"]
+    fields = result[result["scope"] == "field"].set_index("name")
+    assert sorted(fields.index[fields["redo"]]) == sorted(ELEVEN)                  # the fallback: every field with a disagreement
+    assert not fields.loc["outcome", "redo"] and fields["n_applicable"].max() < MIN_APPLICABLE
 
 
 def test_a_field_that_applies_to_fewer_than_20_sampled_records_is_reported_but_does_not_trigger_a_redo(tmp_path):

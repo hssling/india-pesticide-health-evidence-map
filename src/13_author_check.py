@@ -40,8 +40,10 @@ outputs/author_check_disagreements.csv (every cell on which the author and the k
 outputs/author_check_wrong_exclusions.csv (the papers the author says should not have been excluded, with the reason code: the plan corrects
 each one and looks for the same code across all exclusions). Per field it gives the three denominators (records checked, blank in both, `n/a`
 in both, so the records where the field applies) and the rate over the records where it applies; `redo` is `pem.check.fields_to_redo`: a field
-whose rate is strictly above 5% with at least 20 applicable records, or, if none qualifies and the overall rate is above 5%, every field with a
-disagreement. The exclusions row COUNTS the papers judged wrongly excluded: it carries no rate (the plan says it is not one), enters no field
+whose rate is strictly above 5% with at least 20 applicable records, or, if none qualifies and the overall rate is above 5%, every compared
+field with a disagreement. The OVERALL rate is over the ELEVEN compared fields, not twelve: the `outcome` verdict is `yes` in the key for every
+record and would dilute a rate the plan uses as a decision (DEV-12). `outcome` has its own `outcome_verdict` row, labelled a verdict rate, and
+still redoes on its own per-field rule. The exclusions row COUNTS the papers judged wrongly excluded: it carries no rate (the plan says it is not one), enters no field
 rate and no redo. Nothing is written unless the whole workbook can be scored. REFUSED: an answer cell that is not text (Excel turns a typed
 date or number into one; it would be scored as a disagreement with nothing flagged), a record with no answer in any field (it would score as
 twelve errors), an exclusion not answered yes or no, an item that was not drawn or whose paper is not the drawn one, a drawn item missing.
@@ -85,6 +87,8 @@ CLOSED_LISTS = {
     "rob_tier": ("1", "2", "3", "not_assessable", "checklist"),
 }
 WARN_ONLY = ("molecule",)
+THRESHOLD = 0.05                                  # strictly above: pem.check.needs_redo
+COMPARED = [f for f in AUTHOR_CHECK_FIELDS if f != "outcome"]      # the eleven fields the overall rate is over
 USAGE = "usage: PYTHONPATH=src python src/13_author_check.py  |  PYTHONPATH=src python src/13_author_check.py score RETURNED.xlsx"
 INSTRUCTIONS = [
     "AUTHOR CHECK. One hold. Each row of the `sample` sheet is an item numbered 1 to 80. Do not change the item, paper or pesticide columns, "
@@ -370,8 +374,16 @@ def score(root, returned, out=None) -> pd.DataFrame:
     unanswered = sorted(answers.loc[answers[fields].apply(_blank).all(axis=1), "record_id"], key=int)
     if unanswered:
         raise ValueError(f"records with no answer in any field (not done, not twelve errors): items {unanswered}")
-    rate, bad = error_rate(key_records, answers)             # refuses a record missing from either side
-    by_field, redo = error_rate_by_field(key_records, answers), set(fields_to_redo(key_records, answers))
+    # The OVERALL rate (a decision input in the plan) is over the eleven compared fields: the `outcome` verdict has a key that is always `yes`,
+    # so pooled it would dilute the rate (DEV-12). `outcome` keeps its own per-field redo and is reported as a verdict rate.
+    bad_all = error_rate(key_records, answers)[1]            # refuses a record missing from either side; every disagreement, for the listing
+    rate, _ = error_rate(key_records, answers, fields=COMPARED)
+    n_compared = int((bad_all["field"] != "outcome").sum())
+    by_field = error_rate_by_field(key_records, answers)
+    redo = set(fields_to_redo(key_records, answers, fields=COMPARED))
+    verdict = by_field.loc["outcome"]
+    if verdict["rate_applicable"] > THRESHOLD and verdict["n_applicable"] >= MIN_APPLICABLE:
+        redo.add("outcome")
     verdicts = sample[sample["check_set"] == EXCLUSION]
     expected = set(key.loc[key["check_set"] == EXCLUSION, "item"])
     if len(verdicts) != len(set(verdicts["item"])) or set(verdicts["item"]) != expected:
@@ -385,14 +397,17 @@ def score(root, returned, out=None) -> pd.DataFrame:
     reasons = drawn.loc[verdicts["item"], "reason"].to_numpy()
     table = by_field.reset_index().rename(columns={"field": "name"}).assign(scope="field")
     table["redo"] = table["name"].isin(redo)
-    rows = [{"scope": "overall", "name": "all fields", "n_checked": len(key_records), "n_disagree": len(bad), "rate": rate,
-             "redo": bool(needs_redo(rate))},
+    rows = [{"scope": "overall", "name": "eleven compared fields (not outcome)", "n_checked": len(key_records), "n_disagree": n_compared,
+             "rate": rate, "redo": bool(needs_redo(rate, THRESHOLD))},
+            {"scope": "outcome_verdict", "name": "outcome (yes/no verdict rate, not comparable with the field rates)",
+             "n_checked": len(key_records), "n_disagree": int(verdict["n_disagree"]), "rate": verdict["rate"],
+             "rate_applicable": verdict["rate_applicable"], "redo": "outcome" in redo},
             {"scope": "exclusions", "name": VERDICT, "n_checked": len(verdicts), "n_disagree": len(wrong), "redo": False}]
     rows += [{"scope": "exclusion_reason", "name": reason, "n_checked": int((reasons == reason).sum()),
               "n_disagree": int((wrong["reason"] == reason).sum()), "redo": False} for reason in sorted(set(reasons))]
-    result = pd.concat([pd.DataFrame(rows[:1]), table, pd.DataFrame(rows[1:])], ignore_index=True)[RESULT_COLUMNS]
+    result = pd.concat([pd.DataFrame(rows[:2]), table, pd.DataFrame(rows[2:])], ignore_index=True)[RESULT_COLUMNS]
     result["redo"] = result["redo"].astype(bool)
-    bad = bad.rename(columns={"record_id": "item"}).assign(record_id=lambda f: drawn.loc[f["item"], "record_id"].to_numpy(),
+    bad = bad_all.rename(columns={"record_id": "item"}).assign(record_id=lambda f: drawn.loc[f["item"], "record_id"].to_numpy(),
                                                            paper=lambda f: drawn.loc[f["item"], "paper"].to_numpy())
     paths["result"].parent.mkdir(parents=True, exist_ok=True)
     result.to_csv(paths["result"], index=False, encoding="utf-8", lineterminator="\n")
