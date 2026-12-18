@@ -8,3 +8,10 @@ kept,178,178
 kept_by_both,111,111
 kept_by_pass1_only,20,20
 kept_by_pass2_only,47,47
+metadata_journal_filled,160,
+metadata_language_filled,145,
+metadata_pmcid_filled,19,
+metadata_pub_types_filled,162,
+metadata_pubmed_failed,0,
+metadata_crossref_not_held,0,
+metadata_crossref_failed,0,
