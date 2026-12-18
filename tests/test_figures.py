@@ -191,6 +191,17 @@ def test_the_abstract_only_note_is_the_lower_bound_sentence_and_sits_in_the_asse
     assert "  " + ABSTRACT_ONLY_NOTE in fig1_boxes(FLOW)[3][0]
 
 
+def test_the_note_names_the_study_level_set_the_code_flags_not_these_papers():
+    """DEV-9: the set behind every molecule count is STUDIES with no included report that has open full text
+    (`pem.tables.abstract_only_studies`), the same wording as the table note. The box above it counts papers; its note must not say
+    "these papers", which would put the lower bound on the paper count the reader is looking at."""
+    from pem.tables import ABSTRACT_ONLY_NOTE as TABLE_NOTE
+    assert "these papers" not in ABSTRACT_ONLY_NOTE
+    assert "Molecule counts from abstract-only studies" in ABSTRACT_ONLY_NOTE and "Molecule counts from abstract-only studies" in TABLE_NOTE
+    assert "none of whose included reports has open full text" in ABSTRACT_ONLY_NOTE
+    assert ABSTRACT_ONLY_NOTE.endswith("are lower bounds.")
+
+
 FIXTURE_BOXES = [
     (["Records identified, before de-duplication", "main_pubmed: 8", "main_europepmc: 3", "handsearch: 3", "Total: 14"], ["Duplicates removed: 5"]),
     (["Records screened (unique): 9 (2 non-English; 1 language unknown)", "  of which screened on the title alone (no abstract held): 1",

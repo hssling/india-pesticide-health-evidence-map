@@ -238,7 +238,8 @@ def _fmt(row, label) -> str:
 
 
 ABSTRACT_ONLY_NOTE = ("Abstract-only papers have no open full text: extracted from the abstract, kept in the counts, risk of bias "
-                      "not assessable. Molecule counts from these papers are lower bounds.")
+                      "not assessable. Molecule counts from abstract-only studies (studies none of whose included reports has open full "
+                      "text) are lower bounds.")
 FIG1_FOOTNOTE = ("Counts are reports or papers except where studies are named. Language is never a reason for exclusion: non-English and "
                  "language-unknown counts are descriptive and are given from the unique records onwards; the raw per-search counts and the "
                  "duplicates removed carry none, because language was not stored for records removed as duplicates (DEV-8).")
