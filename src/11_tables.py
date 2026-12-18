@@ -32,7 +32,7 @@ from import_guard import assert_pem_is_local
 from pem.hazard import hazard_of
 from pem.linkage import gap_targets
 from pem.prisma import flow
-from pem.tables import headline_record, table1, table2, table3, table3_summary, table4
+from pem.tables import abstract_only_studies, headline_record, table1, table2, table3, table3_summary, table4
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_TARGETS = {"3": 35, "2": 91}      # the gap list the plan fixes before any search (study 25 tiers at the pinned version)
@@ -87,9 +87,12 @@ def build_all(inputs: dict, hazard=hazard_of) -> dict:
     rt = inputs["retractions"]
     headline["retraction_check_dates"] = sorted(set(rt["checked_on"]))
     headline["n_retractions_found"] = int(rt.loc[rt["verdict"] == "retracted", "key"].nunique())
-    return {"prisma": flow_of(inputs), "table1": table1(records, inputs["pool"]),
-            "table2": table2(records, inputs["census"], hazard=hazard), "table3": table3(records, targets, "3", hazard=hazard),
-            "table3_summary": table3_summary(records, targets), "table3_tier2": table3(records, targets, "2", hazard=hazard),
+    ao = abstract_only_studies(records, inputs["paper_status"], inputs["fulltext"])      # the one study-level definition, used everywhere
+    return {"prisma": flow_of(inputs), "table1": table1(records, inputs["pool"], abstract_only_studies=ao),
+            "table2": table2(records, inputs["census"], abstract_only_studies=ao, hazard=hazard),
+            "table3": table3(records, targets, "3", abstract_only_studies=ao, hazard=hazard),
+            "table3_summary": table3_summary(records, targets),
+            "table3_tier2": table3(records, targets, "2", abstract_only_studies=ao, hazard=hazard),
             "table4": table4(records), "headline": headline}
 
 

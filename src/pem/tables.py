@@ -5,14 +5,13 @@ rows are not a count of studies). Tables 2 and 3 count studies and say so; every
 `n_records`, never studies (DEV-7: rows of one paper that resolve to one molecule and outcome group stay separate records, so a
 record count is not a study count). Table 4 has one row per biomarker RECORD.
 
-ABSTRACT-ONLY has two definitions and each one is named for its unit, so that no reader takes them for one measure:
-  * STUDY level (`abstract_only_counts`, and every abstract-only key of headline.json): a study is abstract-only when none of its
-    included reports has open full text. `abstract_only_share`, `n_abstract_only`, `n_abstract_only_naming_*` and
-    `n_with_study_only_via_abstract_only` all use this one rule.
-  * MOLECULE-RECORD level (the `n_studies_abstract_only_for_molecule` columns of Tables 2 and 3): of the studies that have a record on
-    THIS molecule, the number whose every record on it comes from an abstract-only report. A study with an abstract-only and a
-    full-text report is abstract-only at study level in neither case, and can still be counted here for a molecule named only in the
-    abstract-only report. It is a molecule-specific lower-bound marker, never to be set beside the study-level share.
+ABSTRACT-ONLY has ONE definition, at STUDY level (`abstract_only_studies`): a study is abstract-only when none of its included
+reports has open full text (read from the retrieval table for every included paper, not from the records). Every abstract-only
+number is that one set counted in a different place: `abstract_only` of Table 1, the `n_studies_abstract_only_for_molecule`
+columns of Tables 2 and 3 (of the studies with a record on this molecule, how many are in the set), and `abstract_only_share`,
+`n_abstract_only`, `n_abstract_only_naming_*` and `n_with_study_only_via_abstract_only` of headline.json. So the tables and the
+headline cannot disagree: the targets Table 3 shows with every study abstract-only are the headline's
+`n_with_study_only_via_abstract_only` (a test holds them equal). The Table 1 mark and the two columns are the study's, not the record's.
 
 The linkage counts themselves (`pem.linkage`) are not recomputed here: this module adds what the plan's display items show
 beside them (hazard flags, the outcome-group split, abstract-only marks) and writes the numbers the paper quotes.
@@ -33,7 +32,7 @@ TABLE4_COLUMNS = ["marker_family", "study_id", "paper", "year", "state", "n_part
                   "bm_comparison", "bm_lab_blinded", "bm_n_adequate", "bm_smoking_age", "also_in_main_layer", "fulltext_status",
                   "record_id"]
 _MARKER_ORDER = ["genotoxicity", "cholinesterase"]
-ABSTRACT_ONLY_MOLECULE_COLUMN = "n_studies_abstract_only_for_molecule"      # molecule-record level; see the module docstring
+ABSTRACT_ONLY_MOLECULE_COLUMN = "n_studies_abstract_only_for_molecule"      # of the studies with a record on the molecule; study level
 ABSTRACT_ONLY_NOTE = ("Molecule counts from abstract-only studies are lower bounds: a molecule panel that sits in a full text that is "
                       "not open is not seen in the abstract, so abstract-only extraction can only lower the number of molecules named.")
 
@@ -55,10 +54,11 @@ def _pesticide_label(row) -> str:
     return "pesticides, unspecified"
 
 
-def table1(records: pd.DataFrame, papers: pd.DataFrame) -> pd.DataFrame:
+def table1(records: pd.DataFrame, papers: pd.DataFrame, *, abstract_only_studies: set) -> pd.DataFrame:
     """Characteristics of the included studies by outcome group (main layer): one row per study and outcome group.
 
-    `papers` is the pool (`key`, `title`, `year`, `journal`), joined on each study's primary paper. Ecological studies are in
+    `papers` is the pool (`key`, `title`, `year`, `journal`), joined on each study's primary paper; `abstract_only_studies` is the
+    study-level set (`abstract_only_studies`) that its `abstract_only` mark reads. Ecological studies are in
     the table with their design group shown. A field that differs across the reports of a study is listed with every value
     (" | "), primary report first. `outcome_detail` lists the outcome text as the paper printed it (the cognitive test names
     are there so that the grouping of adult cognitive tests under dementia_cognitive can be seen, plan "Deviations")."""
@@ -84,7 +84,7 @@ def table1(records: pd.DataFrame, papers: pd.DataFrame) -> pd.DataFrame:
                "year": info.at[primary, "year"], "journal": info.at[primary, "journal"], "title": info.at[primary, "title"]}
         for column in PAPER_LEVEL:
             row[column] = _distinct(primary_first[column])
-        row["abstract_only"] = "yes" if (part["fulltext_status"] == "abstract_only").all() else "no"
+        row["abstract_only"] = "yes" if study in abstract_only_studies else "no"
         row["pesticides"] = "; ".join(sorted({_pesticide_label(r) for r in part.itertuples()}))
         row["outcome_detail"] = "; ".join(_distinct(primary_first["outcome_text"]).split(" | "))
         row["n_records"] = len(part)
@@ -101,24 +101,33 @@ def _main_individual_molecule(records: pd.DataFrame) -> pd.DataFrame:
     return records[records["layer"].eq("main") & ~records["design_group"].eq("ecological") & records["level"].eq("molecule")]
 
 
-def _abstract_only_studies(subset: pd.DataFrame) -> set:
-    """Studies all of whose records in `subset` come from abstract-only reports."""
-    flags = subset.assign(_a=subset["fulltext_status"].eq("abstract_only")).groupby("study_id")["_a"].all()
-    return set(flags.index[flags])
+def abstract_only_studies(records: pd.DataFrame, paper_status: pd.DataFrame, fulltext: pd.DataFrame) -> set:
+    """The included studies that are abstract-only: none of their included reports has open full text (the one definition, see the
+    module docstring). A full-text report whose rows all duplicated another report's has no record of its own and still gives the
+    study a full text, so the status is read from the retrieval table for every included paper. ValueError if an included paper has
+    no retrieval status, or if `records` and `paper_status` name different studies."""
+    included = paper_status[paper_status["status"].eq("included")]
+    status = fulltext.set_index("key")["fulltext_status"]
+    absent = sorted(set(included["paper"]) - set(status.index))
+    if absent:
+        raise ValueError(f"included papers with no full-text status: {absent[:5]}")
+    has_full = included.assign(_f=[status[p] == "full" for p in included["paper"]]).groupby("study_id")["_f"].any()
+    if set(has_full.index) != set(records["study_id"]):
+        raise ValueError("the records and paper_status name different studies")
+    return set(has_full.index[~has_full])
 
 
-def _with_abstract_only(frame, records, key, name):
-    """Adds `name`: for each molecule in `frame[key]`, the number of its main-layer individual-level studies for which every record
-    on that molecule comes from an abstract-only report (MOLECULE-RECORD level, see the module docstring; not the study-level
-    abstract-only of headline.json)."""
+def _with_abstract_only(frame, records, key, name, abstract_only):
+    """Adds `name`: for each molecule in `frame[key]`, how many of its main-layer individual-level studies are abstract-only (the
+    study-level set `abstract_only`)."""
     molecule = _main_individual_molecule(records)
-    counts = {a: len(_abstract_only_studies(g)) for a, g in molecule.groupby("active")}
+    counts = {a: len(set(g["study_id"]) & abstract_only) for a, g in molecule.groupby("active")}
     frame = frame.copy()
     frame[name] = [counts.get(a, 0) for a in frame[key]]
     return frame
 
 
-def table2(records: pd.DataFrame, census: pd.DataFrame, hazard=hazard_of) -> pd.DataFrame:
+def table2(records: pd.DataFrame, census: pd.DataFrame, *, abstract_only_studies: set, hazard=hazard_of) -> pd.DataFrame:
     """Studies to register (`pem.linkage.studies_to_register`) with the outcome-group split and the abstract-only count added.
     `n_records` counts association records, `n_studies` studies; `outcome_groups` reads "group: studies (records)"."""
     base = studies_to_register(records, census, hazard=hazard)
@@ -127,18 +136,18 @@ def table2(records: pd.DataFrame, census: pd.DataFrame, hazard=hazard_of) -> pd.
         part.groupby("outcome_group"), key=lambda kv: OUTCOME_GROUPS.index(kv[0]) if kv[0] in OUTCOME_GROUPS else 99))
         for a, part in molecule.groupby("active")}
     base["outcome_groups"] = base["active"].map(split)
-    return _with_abstract_only(base, records, "active", ABSTRACT_ONLY_MOLECULE_COLUMN)
+    return _with_abstract_only(base, records, "active", ABSTRACT_ONLY_MOLECULE_COLUMN, abstract_only_studies)
 
 
-def table3(records: pd.DataFrame, targets: pd.DataFrame, tier: str = "3", hazard=hazard_of) -> pd.DataFrame:
+def table3(records: pd.DataFrame, targets: pd.DataFrame, tier: str = "3", *, abstract_only_studies: set, hazard=hazard_of) -> pd.DataFrame:
     """Register to studies for one tier of the gap list: the study counts and the hazard classification side by side, and how many
-    of the molecule-level studies rest on abstracts alone (lower bounds). The tier 2 supplement (`tier="2"`) adds the ecological
+    of the molecule-level studies are abstract-only (study level: lower bounds). The tier 2 supplement (`tier="2"`) adds the ecological
     column, which is never association evidence. A target in class `other` has n/a, never 0, in the class column."""
     picked = targets[targets["tier"].astype(str).eq(tier)]
     table = register_to_studies(records, picked)
     flags = pd.DataFrame([{c: hazard(a)[c] for c in TABLE3_HAZARD} for a in table["active"]], index=table.index, columns=TABLE3_HAZARD)
     table = pd.concat([table, flags], axis=1).merge(picked[["active", "n_food_pairs_no_mrl"]], on="active", how="left")
-    table = _with_abstract_only(table, records, "active", ABSTRACT_ONLY_MOLECULE_COLUMN)
+    table = _with_abstract_only(table, records, "active", ABSTRACT_ONLY_MOLECULE_COLUMN, abstract_only_studies)
     if tier != HEADLINE_TIER:
         eco = ecological_coverage(records, picked)
         table = table.merge(eco, on="active", how="left")
@@ -179,24 +188,14 @@ def table4(records: pd.DataFrame) -> pd.DataFrame:
 def abstract_only_counts(records: pd.DataFrame, paper_status: pd.DataFrame, fulltext: pd.DataFrame, targets: pd.DataFrame) -> dict:
     """The included studies that are abstract-only, how many of them name a gap-list molecule, and how many tier 3 targets rest only on them.
 
-    A study is abstract-only when none of its included reports has open full text (read from the retrieval table for every
-    included paper, not from the records: a full-text report whose rows all duplicated another report's has no record of its own
-    and still gives the study a full text). "Names a gap-list molecule" uses the primary measure's own population: a main-layer,
+    A study is abstract-only by `abstract_only_studies` (the one definition). "Names a gap-list molecule" uses the primary measure's own population: a main-layer,
     individual-level, molecule-level record of a tier 3 target (or of any gap target, tier 2 included).
 
     `n_with_study_only_via_abstract_only` (of `..._of`) is on the SAME study-level rule: of the tier 3 targets that have a study at
     all, the number whose every study is abstract-only. So it can never exceed what `n_abstract_only` allows: no abstract-only
     study, no such target."""
-    included = paper_status[paper_status["status"].eq("included")]
-    status = fulltext.set_index("key")["fulltext_status"]
-    absent = sorted(set(included["paper"]) - set(status.index))
-    if absent:
-        raise ValueError(f"included papers with no full-text status: {absent[:5]}")
-    has_full = included.assign(_f=[status[p] == "full" for p in included["paper"]]).groupby("study_id")["_f"].any()
-    studies = set(has_full.index)
-    if studies != set(records["study_id"]):
-        raise ValueError("the records and paper_status name different studies")
-    abstract_only = set(has_full.index[~has_full])
+    abstract_only = abstract_only_studies(records, paper_status, fulltext)
+    studies = set(records["study_id"])
     molecule = _main_individual_molecule(records)
     tier3 = set(targets.loc[targets["tier"].astype(str).eq(HEADLINE_TIER), "active"])
     gap = set(targets["active"])

@@ -1,10 +1,12 @@
 """Phase 2, Task 12: the three figures. The data behind each figure is tested apart from the drawing; the PNGs are looked at."""
+import re
+
 import matplotlib.pyplot as plt
 import pandas as pd
 import pytest
 from matplotlib.colors import to_rgba
 from matplotlib.patches import Rectangle
-from matplotlib.text import Text
+from matplotlib.text import Annotation, Text
 from p12_fixtures import FULLTEXT, HANDSEARCH_LOG, PAPER_STATUS, POOL, RECORDS, RETRACTIONS, ROUTES, SEARCH_LOG, rec, records_frame
 
 from pem.figures import (ABSTRACT_ONLY_NOTE, BLUE, CANCER_GROUPS, FIG1_FOOTNOTE, GREY, GROUP_LABELS, ORANGE, OUTCOME_LABELS, PURPLE_DARK,
@@ -168,10 +170,10 @@ DISTINCT_BOXES = [
       "  of which the retraction check could not reach a service: 67 (not treated as retracted)"],
      ["Full text not obtained (no text, no abstract): 71 (514 non-English; 714 language unknown)", "Retrieval failed (unresolved): 59"]),
     (["Assessed by two readers: 73 (515 non-English; 715 language unknown)", "  open full text: 79 (516 non-English; 716 language unknown)",
-      "  abstract only (kept): 83 (517 non-English; 717 language unknown)", "  " + ABSTRACT_ONLY_NOTE],
+      "  abstract only (kept): 83 (517 non-English; 717 language unknown)", "  " + ABSTRACT_ONLY_NOTE,
+      "  of which poisoning-flagged, read by the adjudicator: 107 (included 109, acute_poisoning 113, poisoning_sequelae 127, other 131)"],
      ["Retracted: 89 (518 non-English; 718 language unknown)", "Excluded at full text: 97 (519 non-English; 719 language unknown)",
-      "  no_comparison: 101", "  review: 103",
-      "Poisoning-flagged papers read by the adjudicator: 107 (included 109, acute_poisoning 113, poisoning_sequelae 127, other 131)"]),
+      "  no_comparison: 101", "  review: 103"]),
     (["Included reports: 137 (527 non-English; 727 language unknown)", "  of which abstract only: 139",
       "Included studies: 149 (529 non-English; 729 language unknown)", "  main layer 151; biomarker layer 157; both layers 163"], []),
 ]
@@ -198,10 +200,10 @@ FIXTURE_BOXES = [
       "  of which the retraction check could not reach a service: 1 (not treated as retracted)"],
      ["Full text not obtained (no text, no abstract): 1 (0 non-English; 0 language unknown)"]),
     (["Assessed by two readers: 5 (1 non-English; 0 language unknown)", "  open full text: 3 (1 non-English; 0 language unknown)",
-      "  abstract only (kept): 2 (0 non-English; 0 language unknown)", "  " + ABSTRACT_ONLY_NOTE],
+      "  abstract only (kept): 2 (0 non-English; 0 language unknown)", "  " + ABSTRACT_ONLY_NOTE,
+      "  of which poisoning-flagged, read by the adjudicator: 2 (included 1, acute_poisoning 1, poisoning_sequelae 0, other 0)"],
      ["Retracted: 1 (0 non-English; 0 language unknown)", "Excluded at full text: 2 (1 non-English; 0 language unknown)",
-      "  acute_poisoning: 1", "  no_comparison: 1",
-      "Poisoning-flagged papers read by the adjudicator: 2 (included 1, acute_poisoning 1, poisoning_sequelae 0, other 0)"]),
+      "  acute_poisoning: 1", "  no_comparison: 1"]),
     (["Included reports: 2 (0 non-English; 0 language unknown)", "  of which abstract only: 1",
       "Included studies: 2 (0 non-English; 0 language unknown)", "  main layer 2; biomarker layer 1; both layers 1"], []),
 ]
@@ -270,6 +272,101 @@ def test_fig1_footnote_says_the_raw_counts_have_no_language_split_and_names_the_
     assert drawn == _squash(FIG1_FOOTNOTE)
     assert "rawper-searchcounts" in drawn and "DEV-8" in drawn and "unique" in drawn
     assert "non-\n" not in " ".join(t.get_text() for t in _texts(fig1, "fig1-text-left") + _texts(fig1, "fig1-text-right"))   # no hyphen break
+
+
+# ---- Fig. 1: what is on the kept side and what is on the removed side, as a reader would add it up --------------------------------
+
+REMOVAL_LINES = ("Duplicates removed", "Excluded at title and abstract", "Full text not obtained", "Retrieval failed", "Retracted",
+                 "Excluded at full text")
+KEPT_BOX_STARTS = ("Records identified", "Records screened", "Sought at full text", "Assessed by two readers", "Included reports")
+
+
+def _first_number(line):
+    return int(re.search(r":\s*(\d+)", line).group(1))
+
+
+def test_fig1_a_right_box_holds_only_removals_and_its_top_level_lines_sum_to_what_left_the_row():
+    """The reader's sum: what a row removes (the top-level lines of its right box) is the left box's count minus the next row's. A
+    line that is not a removal (kept, of which, a subset) makes the sum wrong; this is the check the PNG used to get from a person."""
+    rows = fig1_boxes(FLOW)
+    entering = [_first_number(rows[0][0][-1]), *[_first_number(left[0]) for left, _ in rows[1:]]]      # row 0 enters with "Total: n"
+    for i, (_, right) in enumerate(rows[:-1]):
+        top = [line for line in right if not line.startswith(" ")]
+        assert all(line.startswith(REMOVAL_LINES) for line in top), (i, top)
+        assert sum(_first_number(line) for line in top) == entering[i] - entering[i + 1], (i, top)
+    assert rows[-1][1] == []                                                         # nothing is removed from the included box
+    removed_at_full_text = rows[3][1]
+    reasons = [line for line in removed_at_full_text if line.startswith("  ")]
+    assert sum(_first_number(line) for line in reasons) == _first_number(next(l for l in removed_at_full_text if l.startswith("Excluded at full")))
+
+
+def test_fig1_the_poisoning_papers_are_an_of_which_line_of_the_assessed_box_never_a_removal():
+    left, right = fig1_boxes(FLOW)[3]
+    assert any(line.startswith("  of which poisoning-flagged") for line in left)
+    assert not any("oisoning-flagged" in line for line in right)
+
+
+def _fig1_parts(fig):
+    ax = fig.axes[0]
+    patches = sorted((p for p in ax.patches if p.get_gid() in ("fig1-box-left", "fig1-box-right")), key=lambda p: (-p.get_y(), p.get_x()))
+    arrows = [a for a in fig.findobj(Annotation) if a.get_gid() in ("fig1-arrow-removal", "fig1-arrow-flow")]
+    return ax, patches, arrows
+
+
+def test_fig1_the_kept_boxes_are_drawn_on_the_left_and_the_removed_boxes_on_the_right(fig1):
+    """By content and by x, so that swapping the two columns fails here whatever the gid names say."""
+    ax, patches, _ = _fig1_parts(fig1)
+    middle = sum(ax.get_xlim()) / 2
+    texts = _texts(fig1, "fig1-text-left") + _texts(fig1, "fig1-text-right")
+    kept = [t for t in texts if t.get_text().startswith(KEPT_BOX_STARTS)]
+    removed = [t for t in texts if t.get_text().startswith(REMOVAL_LINES)]
+    assert len(kept) == 5 and len(removed) == 4
+    assert all(t.get_position()[0] < middle for t in kept) and all(t.get_position()[0] > middle for t in removed)
+    assert max(t.get_position()[0] for t in kept) < min(t.get_position()[0] for t in removed)
+    for p in patches:                                          # the boxes: the kept ones left of the middle of the figure, the removed ones right
+        side = "left" if p.get_gid() == "fig1-box-left" else "right"
+        assert (p.get_x() + p.get_width() / 2 < middle) == (side == "left"), (side, p.get_x())
+    assert len({p.get_x() for p in patches if p.get_gid() == "fig1-box-left"}) == 1                   # one kept column
+    assert len({p.get_x() for p in patches if p.get_gid() == "fig1-box-right"}) == 1                  # one removed column
+    assert max(p.get_x() + p.get_width() for p in patches if p.get_gid() == "fig1-box-left") < min(
+        p.get_x() for p in patches if p.get_gid() == "fig1-box-right")                              # the columns do not overlap
+
+
+def test_fig1_every_text_is_drawn_inside_the_box_of_its_own_side_at_the_top_left_of_it(fig1):
+    _, patches, _ = _fig1_parts(fig1)
+    for gid, box in (("fig1-text-left", "fig1-box-left"), ("fig1-text-right", "fig1-box-right")):
+        for t in _texts(fig1, gid):
+            x, y = t.get_position()
+            inside = [p for p in patches if p.get_gid() == box and p.get_x() < x < p.get_x() + 0.5 and p.get_y() < y <= p.get_y() + p.get_height()]
+            assert len(inside) == 1, (gid, t.get_text()[:30])
+            assert y > inside[0].get_y() + inside[0].get_height() - 0.3                         # hangs from the top of its box
+
+
+def test_fig1_each_removal_arrow_runs_from_the_kept_box_to_the_removed_box_of_its_own_row(fig1):
+    _, patches, arrows = _fig1_parts(fig1)
+    removal = [a for a in arrows if a.get_gid() == "fig1-arrow-removal"]
+    lefts = {round(p.get_y(), 6): p for p in patches if p.get_gid() == "fig1-box-left"}
+    rights = {round(p.get_y(), 6): p for p in patches if p.get_gid() == "fig1-box-right"}
+    assert len(removal) == 4 == len(rights)
+    for a in removal:
+        (hx, hy), (tx, ty) = a.xy, a.xyann                                     # xy is the arrow head, xyann its tail
+        assert hx > tx and hy == ty                                             # to the right, level
+        row = next(k for k, p in rights.items() if p.get_y() < hy < p.get_y() + p.get_height())
+        left, right = lefts[row], rights[row]
+        assert (tx, hx) == pytest.approx((left.get_x() + left.get_width(), right.get_x()))      # tail on the kept box's edge, head on the removed box's
+        assert hy == pytest.approx(right.get_y() + right.get_height() / 2)
+
+
+def test_fig1_the_flow_arrows_run_down_the_kept_column_from_each_box_to_the_next(fig1):
+    _, patches, arrows = _fig1_parts(fig1)
+    flow_arrows = sorted((a for a in arrows if a.get_gid() == "fig1-arrow-flow"), key=lambda a: -a.xyann[1])
+    lefts = sorted((p for p in patches if p.get_gid() == "fig1-box-left"), key=lambda p: -p.get_y())
+    assert len(flow_arrows) == 4 == len(lefts) - 1
+    for a, upper, lower in zip(flow_arrows, lefts, lefts[1:]):
+        (hx, hy), (tx, ty) = a.xy, a.xyann
+        assert hy < ty and hx == tx                                             # downwards, vertical
+        assert tx == pytest.approx(upper.get_x() + upper.get_width() / 2)       # in the middle of the kept column
+        assert ty == pytest.approx(upper.get_y()) and hy == pytest.approx(lower.get_y() + lower.get_height())   # bottom of one box to the top of the next
 
 
 # ======================================================================================================================
@@ -472,3 +569,46 @@ def test_fig2_the_footer_gives_the_counts_and_says_ecological_studies_are_left_o
     legend = [t.get_text() for t in fig2.legends[0].get_texts()]
     assert legend == ["Higher in the exposed (positive)", "Lower in the exposed (inverse)", "No difference (null)",
                       "Mixed, or records of one study differ", "Direction not reported"]
+
+
+# ---- the words on the figures, as literals (a swap of two labels must fail, so none is compared with the dict it is drawn from) ----------
+
+def test_the_outcome_labels_are_these_words_for_these_groups():
+    assert OUTCOME_LABELS == {
+        "haem_cancer": "Haematological\ncancer", "breast_cancer": "Breast\ncancer", "other_solid_cancer": "Other solid\ncancer",
+        "childhood_cancer": "Childhood\ncancer", "parkinson": "Parkinson's\ndisease", "dementia_cognitive": "Dementia,\ncognition",
+        "mnd": "Motor neurone\ndisease", "neuropathy": "Peripheral\nneuropathy", "neurodevelopment": "Neuro-\ndevelopment",
+        "adult_function": "Adult neuro-\nlogical function"}
+
+
+def test_the_group_labels_are_these_words_for_these_register_statuses():
+    assert GROUP_LABELS == {"registered": "Registered", "banned_or_withdrawn": "Banned or withdrawn",
+                            "refused_or_never_registered": "Refused or never registered", "class_only": "Class only, no molecule",
+                            "unspecified": "Unspecified pesticides"}
+
+
+def test_fig2_draws_these_column_headings_left_to_right(fig2):
+    headers = [t.get_text() for _, t in sorted((t.get_position()[0], t) for t in _texts(fig2, "fig2-column-header"))]
+    assert [h.replace("\n", " ") for h in headers] == [
+        "Haematological cancer", "Breast cancer", "Other solid cancer", "Childhood cancer", "Parkinson's disease", "Dementia, cognition",
+        "Motor neurone disease", "Peripheral neuropathy", "Neuro- development", "Adult neuro- logical function"]
+
+
+def test_fig3_draws_these_bar_names_top_down_and_these_axis_ticks(fig3):
+    left, right = _axes(fig3)
+    names = [t.get_text() for _, t in sorted(zip(left.get_yticks(), left.get_yticklabels()), reverse=True)]
+    assert names == ["Registered", "Banned or withdrawn", "Refused or never registered", "Class only, no molecule", "Unspecified pesticides"]
+    assert list(right.get_xticks()) == [0, 0.25, 0.5, 0.75, 1.0]
+    assert [t.get_text() for t in right.get_xticklabels()] == ["0%", "25%", "50%", "75%", "100%"]      # the tick text belongs to its position
+
+
+def test_fig2_each_legend_swatch_sits_beside_its_own_words(fig2):
+    legend = fig2.legends[0]
+    white = to_rgba("#ffffff")
+    ink, muted = to_rgba("#191919"), to_rgba("#666666")          # the "not reported" swatch has the muted (and dashed) edge, the others ink
+    pairs = [(t.get_text(), to_rgba(h.get_facecolor()), h.get_hatch(), to_rgba(h.get_edgecolor())) for t, h in zip(legend.get_texts(), legend.legend_handles)]
+    assert pairs == [("Higher in the exposed (positive)", to_rgba(ORANGE), None, ink),
+                     ("Lower in the exposed (inverse)", to_rgba(BLUE), None, ink),
+                     ("No difference (null)", to_rgba(GREY), None, ink),
+                     ("Mixed, or records of one study differ", white, "////", ink),
+                     ("Direction not reported", white, None, muted)]

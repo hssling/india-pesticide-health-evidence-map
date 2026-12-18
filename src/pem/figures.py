@@ -252,7 +252,9 @@ def fig1_boxes(flow: pd.DataFrame) -> list:
     PRISMA 2020 layout: the LEFT box is what continues down the flow (and every group in it is kept); the RIGHT box of a row is
     what was removed from it. So the right-hand boxes hold the duplicates, the title-and-abstract exclusions, the records whose text
     was not obtained, and, at assessment, the retracted and the excluded-at-full-text papers. Abstract-only papers are KEPT: they are
-    a split of the assessed box ("of which") with their lower-bound note, never an exclusion. The last row has no right box."""
+    a split of the assessed box ("of which") with their lower-bound note, never an exclusion. So is the poisoning-flagged line: it
+    counts papers of the assessed box whatever their settlement (included, excluded, retracted), so it is an "of which" line of the
+    left box and never a line among the removals. The last row has no right box."""
     g = lambda line: _n(flow, line)  # noqa: E731
     queries = [r for r in flow.itertuples() if str(r.line).startswith("identified:")]
     if not queries:
@@ -272,13 +274,13 @@ def fig1_boxes(flow: pd.DataFrame) -> list:
     if failed:
         not_got.append(f"Retrieval failed (unresolved): {failed}")
     sent = [_fmt(g("sent_to_readers"), "Assessed by two readers"), _fmt(g("full_text_open"), "  open full text"),
-            _fmt(g("abstract_only"), "  abstract only (kept)"), "  " + ABSTRACT_ONLY_NOTE]
+            _fmt(g("abstract_only"), "  abstract only (kept)"), "  " + ABSTRACT_ONLY_NOTE,
+            f"  of which poisoning-flagged, read by the adjudicator: {int(g('poisoning_total')['n'])} (included "
+            f"{int(g('poisoning_included')['n'])}, acute_poisoning {int(g('poisoning_acute_poisoning')['n'])}, "
+            f"poisoning_sequelae {int(g('poisoning_poisoning_sequelae')['n'])}, other {int(g('poisoning_other')['n'])})"]
     out = [_fmt(g("retracted"), "Retracted")]
     out.append(_fmt(g("excluded_full_text"), "Excluded at full text"))
     out += [f"  {r.line.split(':', 1)[1]}: {int(r.n)}" for r in flow.itertuples() if str(r.line).startswith("excluded:")]
-    out.append(f"Poisoning-flagged papers read by the adjudicator: {int(g('poisoning_total')['n'])} (included "
-               f"{int(g('poisoning_included')['n'])}, acute_poisoning {int(g('poisoning_acute_poisoning')['n'])}, "
-               f"poisoning_sequelae {int(g('poisoning_poisoning_sequelae')['n'])}, other {int(g('poisoning_other')['n'])})")
     incl = [_fmt(g("included_papers"), "Included reports"), f"  of which abstract only: {int(g('included_papers_abstract_only')['n'])}",
             _fmt(g("included_studies"), "Included studies"),
             f"  main layer {int(g('included_studies_main_layer')['n'])}; biomarker layer {int(g('included_studies_biomarker_layer')['n'])}; "
@@ -293,7 +295,8 @@ def make_fig1(flow: pd.DataFrame, path) -> Path:
 
 def _draw_fig1(flow: pd.DataFrame):
     """Fig. 1 as a matplotlib figure. Boxes are FancyBboxPatches (`gid` fig1-box-left / fig1-box-right), the text inside each is
-    `fig1-text-left` / `fig1-text-right` (wrapped with newlines), the stage names are `fig1-section`, the footnote `fig1-footnote`."""
+    `fig1-text-left` / `fig1-text-right` (wrapped with newlines), the stage names are `fig1-section`, the footnote `fig1-footnote`; the
+    arrow from a left box to the right box of its row is `fig1-arrow-removal`, the arrow down the left column `fig1-arrow-flow`."""
     rows = fig1_boxes(flow)
     if len(rows) != len(FIG1_SECTIONS):
         raise ValueError(f"Fig. 1 has {len(rows)} rows and {len(FIG1_SECTIONS)} stage names")
@@ -322,9 +325,11 @@ def _draw_fig1(flow: pd.DataFrame):
             ax.add_patch(FancyBboxPatch((rx, y - h), w, h, boxstyle="round,pad=0,rounding_size=0.05", fc="#ffffff", ec=MUTED, lw=0.9,
                                         gid="fig1-box-right"))
             ax.text(rx + 0.1, y - pad, "\n".join(pr), va="top", ha="left", fontsize=8.2, color=INK, linespacing=1.25, gid="fig1-text-right")
-            ax.annotate("", xy=(rx, y - h / 2), xytext=(lx + w, y - h / 2), arrowprops={"arrowstyle": "-|>", "color": INK, "lw": 0.9})
+            ax.annotate("", xy=(rx, y - h / 2), xytext=(lx + w, y - h / 2), arrowprops={"arrowstyle": "-|>", "color": INK, "lw": 0.9},
+                        gid="fig1-arrow-removal")
         if prev_bottom is not None:
-            ax.annotate("", xy=(lx + w / 2, y), xytext=(lx + w / 2, prev_bottom), arrowprops={"arrowstyle": "-|>", "color": INK, "lw": 0.9})
+            ax.annotate("", xy=(lx + w / 2, y), xytext=(lx + w / 2, prev_bottom),
+                        arrowprops={"arrowstyle": "-|>", "color": INK, "lw": 0.9}, gid="fig1-arrow-flow")
         ax.text(0.35, y - h / 2, section, rotation=90, va="center", ha="center", fontsize=9.5, color=MUTED, weight="bold", gid="fig1-section")
         prev_bottom = y - h
         y -= h + gap
