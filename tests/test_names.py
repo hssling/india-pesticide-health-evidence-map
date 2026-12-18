@@ -323,6 +323,15 @@ PLAIN_NOTES = {
     "spelling used across the Indian literature", "common abbreviation", "the common name of camphechlor", "spelling",
     "S-isomer of fenvalerate", "not on India's register; recorded at molecule level", "the common name of the hydrochloride",
     "ethyl is the unqualified chlorpyrifos", "salt of paraquat",
+    # DEV-13 (18 Dec 2026): the 43 names the adjudicated rows printed that no table placed
+    "metabolite of phorate", "oxon metabolite of parathion-methyl", "metabolite of glyphosate (AMPA)",
+    "methamidophos as measured; named with acephate, its parent, in parentheses",
+    "pirimiphos without -methyl or -ethyl; the register holds only pirimiphos-methyl, so the class, not the molecule",
+    "a dicarboximide fungicide on neither CIB&RC list and not one of the six literature molecules of the plan; no class of the taxonomy can hold it",
+    "MIPC is an abbreviation of a carbamate insecticide; isoprocarb is not in the taxonomy, so the class, not a molecule",
+    "brand name whose active is not verified for the Indian product and so placed at unspecified; the paper itself could not identify some of its brand names",
+    "collective phrase naming no class or molecule", "spans organophosphates and carbamates: not one class",
+    "names two classes: not one class", "total organochlorine pesticides: the class, never a molecule",
 }
 
 
