@@ -390,9 +390,10 @@ def test_collect_arm_refuses_a_sent_abstract_only_record_that_has_since_become_f
     assert "pmid:102" not in message and "pmid:101" not in message                      # only the drifted record is named
     assert "FRESH PACK" in message and "RE-READ" in message and "Nothing was collected" in message
     for step in ("WHAT TO DO", "leave the returned rows exactly where they are", "never edit or delete", "audit record",
-                 "data_raw/extraction/reread/", "adjudicate that re-read on its own", "pem.rereadmerge", "at READ time, never in place",
-                 "DEV-11 in docs/DEVIATIONS.md"):                                        # the way forward, not only the prohibition
-        assert step in message, step
+                 "data_raw/extraction/reread_backward/", "(NOT data_raw/extraction/reread/", "adjudicated on its own",
+                 "superseded at READ time by pem.rereadmerge.merge_reread, never in place", "DEV-11 in docs/DEVIATIONS.md",
+                 "NOT YET WIRED FOR THE ARM", "no command writes that fresh pack", "hard-codes the registered round's folders"):
+        assert step in message, step                                                      # the way forward, and where it stops
     assert not (root / "data/extraction/agreed_backward.csv").exists()
 
 
@@ -481,9 +482,43 @@ def test_the_real_arm_packs_are_91_per_pass_identical_and_disjoint_from_the_regi
     assert len(not_obtained) == 87 and not set(not_obtained["key"]) & set(manifest["key"])
 
 
-def test_the_things_the_stale_pack_message_points_to_exist():
-    """A pointer to a module, a folder's owner or a document that is not there is no better than no pointer."""
-    importlib.import_module("pem.rereadmerge")
-    deviations = (ROOT / "docs" / "DEVIATIONS.md").read_text(encoding="utf-8")
-    row = [line for line in deviations.splitlines() if line.startswith("| DEV-11 |")]
-    assert len(row) == 1 and "re-read" in row[0].lower()                                    # the precedent the message names
+def _stale_message(tmp_path):
+    root = _written_and_returned(tmp_path)
+    set_status(root, "pmid:104", fulltext_status="full", source="epmc_oa")
+    with pytest.raises(ValueError) as err:
+        eb.collect_passes(root, arm=True)
+    return str(err.value)
+
+
+def _resolve(pointer):
+    """Import exactly the module a `pem.<module>[.<name>]` pointer names, and the name on it."""
+    parts = pointer.split(".")
+    target = importlib.import_module(f"pem.{parts[1]}")
+    return getattr(target, parts[2]) if len(parts) > 2 else target
+
+
+def test_every_pointer_in_the_stale_pack_message_resolves_to_something_that_exists(tmp_path):
+    """The pointers are READ FROM THE MESSAGE the code raises, not from a list here, so a message that names a module, a function, a
+    file or a folder that is not there fails; a test that checked the world instead would pass whatever the message said."""
+    message = _stale_message(tmp_path)
+    modules = re.findall(r"\bpem\.[a-z_0-9]+(?:\.[A-Za-z_]\w*)?", message)
+    assert "pem.rereadmerge.merge_reread" in modules
+    for pointer in modules:
+        assert callable(_resolve(pointer)) or pointer.count(".") == 1, pointer
+    files = re.findall(r"\b(?:src|docs)/[\w./-]+?\.(?:py|md)\b", message)
+    assert {"docs/DEVIATIONS.md", "src/15_reread_merge.py", "src/07_extract_batches.py"} <= set(files)
+    for name in files:
+        assert (ROOT / name).is_file(), name
+    for name in re.findall(r"`([A-Za-z_]\w*)[^`]*`", message):                            # `write_batches --arm`, `prompt_for`
+        assert hasattr(eb, name), name
+    for dev in re.findall(r"\bDEV-\d+ in docs/DEVIATIONS\.md", message):                # the deviation it cites has a row, about a re-read
+        row = [line for line in (ROOT / "docs" / "DEVIATIONS.md").read_text(encoding="utf-8").splitlines()
+               if line.startswith(f"| {dev.split()[0]} |")]
+        assert len(row) == 1 and "re-read" in row[0].lower(), dev
+
+
+def test_the_message_sends_an_arm_reread_to_a_folder_of_its_own_and_never_the_registered_one(tmp_path):
+    message = _stale_message(tmp_path)
+    assert "data_raw/extraction/reread_backward/" in message
+    for hit in re.finditer(r"data_raw/extraction/reread/", message):
+        assert message[:hit.start()].endswith("(NOT "), "the registered round's reread/ may be named only to say not to use it"

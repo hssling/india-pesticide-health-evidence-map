@@ -560,10 +560,14 @@ def assert_arm_packs_not_stale(root, manifest):
             + "; ".join(f"{k} was {was!r}, is now {state!r}" for k, was, state in better[:10]) + (" ..." if len(better) > 10 else "")
             + ". Each needs a FRESH PACK and a RE-READ by both readers (it was extracted from less than is now held; for a record "
               "listed in not_obtained_backward.csv it was never read at all). Nothing was collected. WHAT TO DO: leave the returned rows "
-              "exactly where they are (never edit or delete them: they are the audit record, and `write_batches --arm` refuses to run "
-              "while they exist); put the fresh pack for just these records in data_raw/extraction/reread/; adjudicate that re-read on "
-              "its own; `pem.rereadmerge` then supersedes the original rows at READ time, never in place. The registered round's "
-              "re-read of four repaired texts is the precedent (DEV-11 in docs/DEVIATIONS.md)")
+              "exactly where they are (never edit or delete them: they are the audit record). The route is the one the registered "
+              "round used for its re-read of four repaired texts (DEV-11 in docs/DEVIATIONS.md): a fresh pack for just these records "
+              "in a folder of its own, data_raw/extraction/reread_backward/ (NOT data_raw/extraction/reread/, which holds the "
+              "registered round's tree), adjudicated on its own, then superseded at READ time by pem.rereadmerge.merge_reread, never "
+              "in place. NOT YET WIRED FOR THE ARM: no command writes that fresh pack (`write_batches --arm` refuses to run while "
+              "returned rows exist, and `prompt_for` in src/07_extract_batches.py builds one pack's text but writes nothing), and "
+              "src/15_reread_merge.py hard-codes the registered round's folders while merge_reread raises for a re-read paper that "
+              "was never adjudicated in the folder it is given: wiring both is a task that must be done before an arm re-read can be used")
 
 
 def collect_passes(root=ROOT, arm=False):
