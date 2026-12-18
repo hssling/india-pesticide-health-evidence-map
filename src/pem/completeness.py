@@ -29,6 +29,12 @@ def numeric_tokens(text):
     return found
 
 
+def table_bodies(xml_bytes):
+    """How many `<table>` elements the document has."""
+    root = ET.fromstring(xml_bytes.encode("utf-8") if isinstance(xml_bytes, str) else xml_bytes)
+    return sum(1 for el in root.iter() if isinstance(el.tag, str) and el.tag.split("}", 1)[-1] == "table")
+
+
 def table_numbers(xml_bytes):
     """The numeric tokens inside the `<table>` bodies of a JATS document (bytes or str). Captions and labels do not count."""
     root = ET.fromstring(xml_bytes.encode("utf-8") if isinstance(xml_bytes, str) else xml_bytes)
@@ -52,16 +58,40 @@ def is_incomplete(stored_text, xml_bytes, threshold=0.10):
     return total > 0 and present / total < threshold
 
 
+def image_tables(xml_bytes):
+    """How many `<table-wrap>` elements hold no `<table>`: a table kept as an image (`<graphic>`). Its numbers are not in the
+    XML at all, so no text extracted from it can carry them and the numeric-token test cannot see the loss."""
+    root = ET.fromstring(xml_bytes.encode("utf-8") if isinstance(xml_bytes, str) else xml_bytes)
+    return sum(1 for el in root.iter() if isinstance(el.tag, str) and el.tag.split("}", 1)[-1] == "table-wrap"
+               and not any(isinstance(d.tag, str) and d.tag.split("}", 1)[-1] == "table" for d in el.iter()))
+
+
 def floats_text(xml_bytes):
     """The text of the tables and figures that a JATS document keeps in `<floats-group>`, outside `<body>`, one item per
     paragraph, in the form `pem.fulltext.sections` gives a table or figure from a section it drops (`_text` of the element).
 
     This is the cause of the defect, not a second extractor: `sections` reads `<body>` only, and PMC files whose tables sit in
     `<floats-group>` lose every table body (found on four records, DEV-11). `pem.fulltext` is deposited and is not edited, so
-    the repair is `sections` plus this."""
+    the repair is `sections` plus this. Only top-level items are taken (a figure inside a table-wrap is already in the
+    table-wrap's text), and an item whose `id` also occurs inside `<body>` is skipped, so nothing is emitted twice."""
     root = _strip_ns(ET.fromstring(xml_bytes.encode("utf-8") if isinstance(xml_bytes, str) else xml_bytes))
-    return "\n\n".join(_text(item) for group in root.iter("floats-group") for item in group.iter()
-                        if item.tag in ("table-wrap", "fig"))
+    body = root.find(".//body")
+    in_body = {el.get("id") for el in body.iter() if el.get("id")} if body is not None else set()
+    out = []
+
+    def walk(el):
+        for child in el:
+            if not isinstance(child.tag, str):
+                continue
+            if child.tag in ("table-wrap", "fig"):
+                if child.get("id") not in in_body or child.get("id") is None:
+                    out.append(_text(child))
+            else:
+                walk(child)
+
+    for group in root.iter("floats-group"):
+        walk(group)
+    return "\n\n".join(out)
 
 
 def repair_text(xml_bytes):

@@ -16,9 +16,14 @@ tables sit in `<floats-group>` loses all of them whichever service supplied it: 
                                                   A superseded file that already exists is never overwritten: the record is
                                                   refused and named.
   outputs/fulltext_completeness.csv               one row per record checked, with the denominator of the check:
-                                                  key, pmcid, source, tokens_total, tokens_present, share, action.
-`action`: ok (tables present), inapplicable (the NCBI copy has no table holding a numeric token), repaired, or fetch_failed
-(no verdict: the NCBI request failed, the copy has no body, or the replacement would itself be incomplete; nothing was changed).
+                                                  key, pmcid, source, tokens_total, tokens_present, share (all BEFORE any repair),
+                                                  share_after (of a repaired text), image_tables (see below), action.
+`action`: ok (tables present); repaired; image_tables_unreadable (no `<table>` holds a numeric token and the copy has tables kept
+as images, `<table-wrap>` with no `<table>`: their numbers are in no text we can make, the loss is NOT repaired and is named in
+DEV-11); inapplicable_no_table (no `<table>` and no image table); inapplicable_no_numbers (`<table>`s exist, none with a numeric
+token); or fetch_failed (no verdict: the NCBI request failed, the copy has no body, or the replacement would hold under 90% of
+the table numbers or 200 characters or fewer; nothing was changed). `image_tables` counts the image tables of every record,
+including `ok` ones. The check covers the XML-derived texts only (epmc_oa, pmc); texts from PDFs cannot be tested this way.
 `source` is the source the record had when it was checked; status.csv is not edited, so a repaired record keeps its earlier
 source there and the report is where the repair is recorded.
 
@@ -36,14 +41,16 @@ from pathlib import Path
 import pandas as pd
 
 from import_guard import assert_pem_is_local
-from pem.completeness import coverage, is_incomplete, repair_text
+from pem.completeness import coverage, image_tables, is_incomplete, repair_text, table_bodies
 from pem.fetch import http_get
 from pem.fulltext import PMC_XML
 
 ROOT = Path(__file__).resolve().parents[1]
 LOG = logging.getLogger("pem.fulltext_repair")
 SOURCES = ("epmc_oa", "pmc")
-COLUMNS = ["key", "pmcid", "source", "tokens_total", "tokens_present", "share", "action"]
+COLUMNS = ["key", "pmcid", "source", "tokens_total", "tokens_present", "share", "share_after", "image_tables", "action"]
+ACCEPT = 0.90  # a replacement must hold at least this share of the table numbers (the four real repairs reached 100%)
+MIN_CHARS = 200  # a replacement of this length or less is not a paper
 MIN_INTERVAL = 1.0  # seconds between requests to NCBI
 
 
@@ -61,6 +68,40 @@ def candidates(root):
     return out
 
 
+def check(row, key, path, xml, superseded, threshold, was_repaired):
+    """Fill `row` for one record from the NCBI copy `xml` and repair its text if it is incomplete. Raises on any failure, with
+    the stored text and the superseded folder untouched."""
+    if b"<body" not in xml:
+        raise ValueError("the NCBI copy has no body")
+    stored = path.read_text(encoding="utf-8")
+    present, total = coverage(stored, xml)
+    images = image_tables(xml)
+    row.update(tokens_total=total, tokens_present=present, share=f"{present / total:.4f}" if total else "",
+               image_tables=images)
+    if not is_incomplete(stored, xml, threshold):
+        if total:
+            row["action"] = "ok"
+            row["share_after"] = row["share"] if was_repaired else ""  # measured now, on the repaired text
+        else:
+            row["action"] = "image_tables_unreadable" if images else (
+                "inapplicable_no_numbers" if table_bodies(xml) else "inapplicable_no_table")
+        return
+    text = repair_text(xml)
+    if len(text) <= MIN_CHARS:
+        raise ValueError(f"the text extracted from the NCBI copy is {MIN_CHARS} characters or fewer")
+    after, after_total = coverage(text, xml)
+    if is_incomplete(text, xml, ACCEPT):
+        raise ValueError(f"the replacement text would hold only {after} of {after_total} table numbers (under {ACCEPT:.0%})")
+    target = superseded / path.name
+    if target.exists():
+        raise FileExistsError(f"{target} already exists; a superseded text is never overwritten")
+    superseded.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(path, target)
+    path.write_text(text, encoding="utf-8", newline="\n")
+    row["share_after"] = f"{after / after_total:.4f}"
+    row["action"] = "repaired"
+
+
 def run(get, root=ROOT, sleep=time.sleep, clock=time.monotonic, threshold=0.10):
     """Check every candidate and repair the incomplete ones. `get(url)` returns the NCBI reply as bytes. Returns
     (rows, failed): the report rows and the keys that got no verdict. Writes the report even when some fetches failed."""
@@ -74,39 +115,23 @@ def run(get, root=ROOT, sleep=time.sleep, clock=time.monotonic, threshold=0.10):
     rows, failed, last = [], [], None
     for key, pmcid, source, path in candidates(root):
         row = {"key": key, "pmcid": pmcid, "source": source, "tokens_total": "", "tokens_present": "", "share": "",
-               "action": "fetch_failed"}
+               "share_after": "", "image_tables": "", "action": "fetch_failed"}
         rows.append(row)
         if last is not None and clock() - last < MIN_INTERVAL:
             sleep(MIN_INTERVAL - (clock() - last))
         last = clock()
         try:
-            xml = get(PMC_XML.format(pmcid.removeprefix("PMC")))
-            if b"<body" not in xml:
-                raise ValueError("the NCBI copy has no body")
-            stored = path.read_text(encoding="utf-8")
-            present, total = coverage(stored, xml)
-            row.update(tokens_total=total, tokens_present=present, share=f"{present / total:.4f}" if total else "")
-            if not is_incomplete(stored, xml, threshold):
-                row["action"] = "ok" if total else "inapplicable"
-                if key in repaired_before and row["action"] == "ok":
-                    row.update(repaired_before[key])
-                continue
-            text = repair_text(xml)
-            if len(text) <= 200:
-                raise ValueError("the text extracted from the NCBI copy is under 200 characters")
-            if is_incomplete(text, xml, threshold):
-                raise ValueError("the replacement text would itself be incomplete")
-            target = superseded / path.name
-            if target.exists():
-                raise FileExistsError(f"{target} already exists; a superseded text is never overwritten")
-            superseded.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(path, target)
-            path.write_text(text, encoding="utf-8", newline="\n")
-            row["action"] = "repaired"
+            check(row, key, path, get(PMC_XML.format(pmcid.removeprefix("PMC"))), superseded, threshold, key in repaired_before)
         except Exception as error:  # noqa: BLE001 - one record's failure must not stop the others; it is named at the end
             LOG.warning("%s (%s): %s: %s", key, pmcid, type(error).__name__, error)
             row["action"] = "fetch_failed"
             failed.append(key)
+        if key in repaired_before and row["action"] != "repaired":
+            # keep what the repair found and did; a failure this time is still named and still makes the run exit 1
+            earlier_row = {k: v for k, v in repaired_before[key].items() if k in COLUMNS}
+            measured = {k: row[k] for k in ("share_after", "image_tables") if row[k] != ""}
+            row.update(earlier_row)
+            row.update(measured)
     report.parent.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(rows, columns=COLUMNS, dtype=str).to_csv(report, index=False, encoding="utf-8", lineterminator="\n")
     return rows, failed
@@ -117,7 +142,7 @@ def main(argv):
     if argv:
         sys.exit("usage: python src/06b_fulltext_repair.py  (no arguments; safe to re-run)")
     rows, failed = run(lambda url: http_get(url, raw=True))
-    for action in ("ok", "inapplicable", "repaired", "fetch_failed"):
+    for action in ("ok", "repaired", "image_tables_unreadable", "inapplicable_no_table", "inapplicable_no_numbers", "fetch_failed"):
         print(f"{sum(r['action'] == action for r in rows):5d}  {action}")
     for r in rows:
         if r["action"] == "repaired":

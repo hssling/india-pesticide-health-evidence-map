@@ -4,7 +4,8 @@ import importlib
 import pandas as pd
 import pytest
 
-from pem.completeness import coverage, floats_text, is_incomplete, numeric_tokens, repair_text, table_numbers
+from pem.completeness import (coverage, floats_text, image_tables, is_incomplete, numeric_tokens, repair_text, table_bodies,
+                              table_numbers)
 from pem.fulltext import sections
 
 repair = importlib.import_module("06b_fulltext_repair")
@@ -145,8 +146,9 @@ def test_an_incomplete_text_is_replaced_and_the_original_is_kept(tmp_path):
     new = (root / "data_raw/fulltext/text/pmid_1.txt").read_text(encoding="utf-8")
     assert "2.566" in new and "1.683" in new and new.startswith("TITLE: A study")
     report = pd.read_csv(root / "outputs/fulltext_completeness.csv", dtype=str, keep_default_na=False)
-    assert list(report.columns) == ["key", "pmcid", "source", "tokens_total", "tokens_present", "share", "action"]
-    assert report.at[0, "action"] == "repaired" and report.at[0, "share"] == "0.0000"
+    assert list(report.columns) == ["key", "pmcid", "source", "tokens_total", "tokens_present", "share", "share_after", "image_tables",
+                                      "action"]
+    assert report.at[0, "action"] == "repaired" and report.at[0, "share"] == "0.0000" and report.at[0, "share_after"] == "1.0000"
 
 
 def test_a_floats_group_record_is_repaired(tmp_path):
@@ -161,7 +163,7 @@ def test_every_record_checked_is_in_the_report_and_only_the_incomplete_one_is_to
                                 ("pmid:3", "full", "epmc_oa", "PMC33", LOST)])
     no_numbers = jats("<table-wrap><table><tr><td>Dieldrin</td></tr></table></table-wrap>")
     rows, _, _, _ = go(root, {"11": jats(), "22": jats(), "33": no_numbers})
-    assert [r["action"] for r in rows] == ["ok", "repaired", "inapplicable"]
+    assert [r["action"] for r in rows] == ["ok", "repaired", "inapplicable_no_numbers"]
     assert [r["tokens_total"] for r in rows] == [6, 6, 0]
     assert (root / "data_raw/fulltext/text/pmid_1.txt").read_text(encoding="utf-8") == ALL
     assert (root / "data_raw/fulltext/text/pmid_3.txt").read_text(encoding="utf-8") == LOST
@@ -226,3 +228,115 @@ def test_requests_are_spaced_by_at_least_a_second(tmp_path):
     ncbi, naps = Ncbi({"11": jats(), "22": jats()}), []
     repair.run(ncbi, root, sleep=naps.append, clock=lambda: 0.0)
     assert naps == [1.0]  # none before the first request, one second before the second
+
+
+# ---- review round 1 (R1 to R4) ------------------------------------------------------------------------------------
+
+def many(n, shown):
+    """A document with n distinct table tokens, and a stored text that holds `shown` of them."""
+    tokens = [f"{i}.5{i}" for i in range(1, n + 1)]
+    cells = "".join(f"<tr><td>{t}</td></tr>" for t in tokens)
+    return jats(f"<table-wrap><table>{cells}</table></table-wrap>"), " ".join(tokens[:shown])
+
+
+def test_six_percent_is_incomplete_under_the_default_threshold():
+    xml, stored = many(100, 6)  # pmid:27688820 was at 5.8% and pmid:29576811 at 5.3%: a 5% line would have missed both
+    assert coverage(stored, xml) == (6, 100) and is_incomplete(stored, xml)
+    assert not is_incomplete(stored, xml, threshold=0.05)  # what the lower line would have said
+
+
+def test_images_and_bodies_are_counted_apart():
+    xml = jats("<table-wrap id='A'><graphic xlink:href='a'/></table-wrap><table-wrap id='B'><graphic/></table-wrap>"
+               "<table-wrap id='C'><table><tr><td>1</td></tr></table></table-wrap>").replace(b"<article>", b"<article xmlns:xlink='x'>")
+    assert image_tables(xml) == 2 and table_bodies(xml) == 1
+
+
+def test_image_only_tables_are_named_not_called_inapplicable(tmp_path):
+    root = make_repo(tmp_path, [("pmid:1", "full", "epmc_oa", "PMC11", LOST), ("pmid:2", "full", "epmc_oa", "PMC22", LOST),
+                                ("pmid:3", "full", "epmc_oa", "PMC33", LOST)])
+    images = jats("<table-wrap><graphic/></table-wrap><table-wrap><graphic/></table-wrap>")
+    rows, failed, _, _ = go(root, {"11": images, "22": jats(tables=""), "33": jats()})
+    assert [r["action"] for r in rows] == ["image_tables_unreadable", "inapplicable_no_table", "repaired"]
+    assert [r["image_tables"] for r in rows] == [2, 0, 0]
+    assert failed == [] and (root / "data_raw/fulltext/text/pmid_1.txt").read_text(encoding="utf-8") == LOST
+
+
+def test_image_tables_are_counted_on_ok_records_too(tmp_path):
+    root = make_repo(tmp_path, [("pmid:1", "full", "epmc_oa", "PMC11", ALL)])
+    rows, _, _, _ = go(root, {"11": jats(TABLE + "<table-wrap><graphic/></table-wrap>")})
+    assert rows[0]["action"] == "ok" and rows[0]["image_tables"] == 1
+
+
+def test_a_failed_rerun_keeps_the_repaired_row(tmp_path):
+    root = make_repo(tmp_path, [("pmid:1", "full", "epmc_oa", "PMC11", LOST)])
+    go(root, {"11": jats()})
+    rows, failed, _, _ = go(root, {"11": OSError("down")})
+    assert failed == ["pmid:1"]  # the failure is still named, and the run would exit 1
+    assert rows[0]["action"] == "repaired" and (rows[0]["tokens_present"], rows[0]["tokens_total"]) == ("0", "6")
+    assert rows[0]["share_after"] == "1.0000"
+    report = pd.read_csv(root / "outputs/fulltext_completeness.csv", dtype=str, keep_default_na=False)
+    assert report.at[0, "action"] == "repaired"
+
+
+def test_a_changed_copy_that_makes_the_repaired_text_incomplete_again_keeps_the_repaired_row(tmp_path):
+    root = make_repo(tmp_path, [("pmid:1", "full", "epmc_oa", "PMC11", LOST)])
+    go(root, {"11": jats()})
+    other = jats("<table-wrap><table><tr><td>9.876</td><td>8.765</td></tr></table></table-wrap>")
+    rows, failed, _, _ = go(root, {"11": other})  # superseded already exists: refused, row survives
+    assert failed == ["pmid:1"] and rows[0]["action"] == "repaired"
+
+
+def test_a_table_in_both_body_and_floats_group_is_emitted_once():
+    both = jats(TABLE.replace("<table-wrap>", "<table-wrap id='T1'>", 1))
+    both = both.replace(b"</article>", ("<floats-group>" + TABLE.replace("<table-wrap>", "<table-wrap id='T1'>", 1) +
+                                        "</floats-group></article>").encode())
+    assert floats_text(both) == "" and repair_text(both).count("2.566") == 1
+
+
+def test_a_figure_inside_a_floats_table_wrap_is_emitted_once():
+    xml = jats(tables="").replace(b"</article>", b"<floats-group><table-wrap id='T9'><table><tr><td>4.321</td></tr></table>"
+                                                  b"<fig id='F9'><caption><p>Inner caption</p></caption></fig></table-wrap>"
+                                                  b"</floats-group></article>")
+    assert floats_text(xml).count("Inner caption") == 1
+
+
+def test_a_floats_item_without_an_id_is_kept():
+    xml = jats(tables="").replace(b"</article>", b"<floats-group><table-wrap><table><tr><td>4.321</td></tr></table></table-wrap>"
+                                                  b"</floats-group></article>")
+    assert "4.321" in floats_text(xml)
+
+
+def test_a_replacement_holding_under_ninety_percent_of_the_table_numbers_is_refused(tmp_path, monkeypatch):
+    root = make_repo(tmp_path, [("pmid:1", "full", "epmc_oa", "PMC11", LOST)])
+    xml, partial = many(100, 50)
+    monkeypatch.setattr(repair, "repair_text", lambda x: "Body text. " * 30 + partial)  # 50% of the numbers: above 10%, below 90%
+    rows, failed, _, _ = go(root, {"11": xml})
+    assert failed == ["pmid:1"] and rows[0]["action"] == "fetch_failed"
+    assert (root / "data_raw/fulltext/text/pmid_1.txt").read_text(encoding="utf-8") == LOST
+    assert not (root / "data_raw/fulltext/text_superseded").exists()
+
+
+def test_a_replacement_at_ninety_percent_is_accepted(tmp_path, monkeypatch):
+    root = make_repo(tmp_path, [("pmid:1", "full", "epmc_oa", "PMC11", LOST)])
+    xml, partial = many(100, 90)
+    monkeypatch.setattr(repair, "repair_text", lambda x: "Body text. " * 30 + partial)
+    rows, failed, _, _ = go(root, {"11": xml})
+    assert failed == [] and rows[0]["action"] == "repaired" and rows[0]["share_after"] == "0.9000"
+
+
+def test_a_replacement_of_two_hundred_characters_or_fewer_is_refused(tmp_path, monkeypatch):
+    root = make_repo(tmp_path, [("pmid:1", "full", "epmc_oa", "PMC11", LOST)])
+    xml, short = many(3, 3)
+    monkeypatch.setattr(repair, "repair_text", lambda x: short.ljust(200, "x"))  # exactly 200, every number present
+    rows, failed, _, _ = go(root, {"11": xml})
+    assert failed == ["pmid:1"] and (root / "data_raw/fulltext/text/pmid_1.txt").read_text(encoding="utf-8") == LOST
+    monkeypatch.setattr(repair, "repair_text", lambda x: short.ljust(201, "x"))
+    rows, failed, _, _ = go(root, {"11": xml})
+    assert failed == [] and rows[0]["action"] == "repaired"
+
+
+def test_the_runner_repairs_a_record_at_six_percent(tmp_path):
+    root = make_repo(tmp_path, [("pmid:1", "full", "epmc_oa", "PMC11", "Results text. 1.51 2.52 3.53 4.54 5.55 6.56")])
+    xml, _ = many(100, 6)
+    rows, failed, _, _ = go(root, {"11": xml})
+    assert failed == [] and rows[0]["action"] == "repaired" and rows[0]["tokens_present"] == 6
