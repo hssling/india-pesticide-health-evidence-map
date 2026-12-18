@@ -1,5 +1,7 @@
 """Phase 2, Task 15, step 6: the retraction check on the backward arm, through the code path 05_retractions.py uses.
-A record with neither a PMID nor a DOI cannot be checked: it is `not_checked`, listed and counted, never `not_retracted`."""
+A record with neither a PMID nor a DOI cannot be checked: it is `unreachable` with source `no_identifier` (the word the deposited
+outputs/retractions.csv uses, and the only one 09_reconcile and pem.prisma count), listed, counted apart in the log, never
+`not_retracted`."""
 import importlib
 import json
 import urllib.error
@@ -47,14 +49,14 @@ def _out(root):
     return pd.read_csv(root / "outputs" / "retractions_backward.csv", dtype=str, keep_default_na=False).set_index("key")
 
 
-def test_records_with_neither_identifier_are_not_checked_and_never_not_retracted(tmp_path):
+def test_records_with_neither_identifier_are_unreachable_with_source_no_identifier_and_never_not_retracted(tmp_path):
     root = _world(tmp_path)
     table = check.run(get_factory(), TODAY, root)
     out = _out(root)
     assert out.loc["pmid:1", "verdict"] == "not_retracted" and out.loc["pmid:2", "verdict"] == "retracted"
     assert out.loc["doi:10.1/c", "verdict"] == "not_retracted"
     for key in ("title:x", "title::"):
-        assert out.loc[key, "verdict"] == "not_checked" and out.loc[key, "source"] == "no_identifier"
+        assert out.loc[key, "verdict"] == "unreachable" and out.loc[key, "source"] == "no_identifier"
     assert list(table["key"]) == list(out.index)  # every record has a row, in the arm's order
 
 
@@ -66,16 +68,46 @@ def test_an_unreachable_service_is_unreachable_not_clean_and_a_retry_resolves_on
     check.run(get_factory(), TODAY, root, retry_unreachable=True)
     out = _out(root)
     assert out.loc["pmid:1", "verdict"] == out.loc["doi:10.1/d", "verdict"] == "not_retracted"
-    assert out.loc["title:x", "verdict"] == "not_checked" and out.loc["pmid:2", "verdict"] == "retracted"
+    assert out.loc["title:x", "verdict"] == "unreachable" and out.loc["pmid:2", "verdict"] == "retracted"
     assert out.loc["pmid:1", "retry_round"] == "1" and out.loc["pmid:2", "retry_round"] == "0"
 
 
-def test_the_counts_go_into_the_log_with_the_not_checked_records_counted(tmp_path):
+def test_the_counts_go_into_the_log_and_split_nothing_to_ask_from_service_failed(tmp_path):
+    root = _world(tmp_path)
+    check.run(get_factory(down=("1",)), TODAY, root)
+    log = pd.read_csv(root / "outputs" / "backward_log.csv", dtype=str).set_index("stage")["count"].to_dict()
+    assert log == {"retraction_retracted": "1", "retraction_not_retracted": "2", "retraction_unreachable": "3",
+                   "retraction_unreachable_no_identifier": "2", "retraction_unreachable_service_failed": "1"}
+
+
+def test_a_stale_retraction_row_from_an_earlier_vocabulary_is_dropped_from_the_log(tmp_path):
+    root = _world(tmp_path)
+    (root / "outputs").mkdir()
+    (root / "outputs" / "backward_log.csv").write_text("stage,count,dev14_figure\nkept,178,178\nretraction_not_checked,16,\n")
+    check.run(get_factory(), TODAY, root)
+    log = pd.read_csv(root / "outputs" / "backward_log.csv", dtype=str)
+    assert "retraction_not_checked" not in set(log["stage"]) and log["stage"].iloc[0] == "kept"
+
+
+def test_the_arm_and_the_deposited_pool_file_use_one_verdict_vocabulary(tmp_path):
+    """The same record, with no identifier, through 05_retractions.run (the registered pool's file) and through the arm's runner
+    gets the same verdict and source, and the arm file's columns and verdict words are 05's, so counts by verdict agree."""
     root = _world(tmp_path)
     check.run(get_factory(), TODAY, root)
-    log = pd.read_csv(root / "outputs" / "backward_log.csv", dtype=str).set_index("stage")["count"].to_dict()
-    assert log == {"retraction_retracted": "1", "retraction_not_retracted": "3", "retraction_unreachable": "0",
-                   "retraction_not_checked": "2"}
+    arm_file = _out(root)
+    pool_root = tmp_path / "pool"
+    for sub in ("data/screening", "data/search", "outputs"):
+        (pool_root / sub).mkdir(parents=True)
+    pd.DataFrame([{**dict.fromkeys(COLUMNS, ""), "key": "title:x", "title": "No ids", "sources": "pubmed"}]).to_csv(
+        pool_root / "data" / "search" / "records.csv", index=False)
+    pd.DataFrame({"key": ["title:x"]}).to_csv(pool_root / "data" / "screening" / "ta_kept.csv", index=False)
+    importlib.import_module("05_retractions").run(get_factory(), TODAY, pool_root)
+    deposited = pd.read_csv(pool_root / "outputs" / "retractions.csv", dtype=str, keep_default_na=False).set_index("key")
+    assert list(pd.read_csv(root / "outputs" / "retractions_backward.csv", nrows=0).columns) == list(
+        pd.read_csv(pool_root / "outputs" / "retractions.csv", nrows=0).columns)
+    assert tuple(arm_file.loc["title:x", ["verdict", "source"]]) == tuple(deposited.loc["title:x", ["verdict", "source"]]) \
+        == ("unreachable", "no_identifier")
+    assert set(arm_file["verdict"]) <= {"retracted", "not_retracted", "unreachable"}
 
 
 def test_the_registered_pools_retraction_file_is_never_touched_and_a_second_run_does_nothing(tmp_path):

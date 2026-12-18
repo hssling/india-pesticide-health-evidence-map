@@ -167,10 +167,13 @@ def assert_disjoint(arm, pool):
                                "Nothing was written")
 
 
-def update_log(root, rows):
-    """Replace or add `rows` ({stage: (count, dev14_figure)}) in outputs/backward_log.csv; other rows are kept, in order."""
+def update_log(root, rows, drop_prefix=None):
+    """Replace or add `rows` ({stage: (count, dev14_figure)}) in outputs/backward_log.csv; other rows are kept, in order. With
+    `drop_prefix`, a row whose stage starts with it and is not in `rows` is removed first (a stage a later run no longer writes)."""
     path = Path(root) / "outputs" / "backward_log.csv"
     log = _read(path) if path.exists() else pd.DataFrame(columns=LOG_COLUMNS, dtype=str)
+    if drop_prefix:
+        log = log[~(log["stage"].str.startswith(drop_prefix) & ~log["stage"].isin(rows))].reset_index(drop=True)
     for stage, (count, figure) in rows.items():
         row = {"stage": stage, "count": str(count), "dev14_figure": "" if figure is None else str(figure)}
         if (log["stage"] == stage).any():
