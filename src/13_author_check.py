@@ -103,7 +103,9 @@ INSTRUCTIONS = [
     "(p,p'-DDE and p,p'-DDT are both ddt); lindane is its own. Write n/a where the item names only a class or no pesticide. The printed name "
     "is shown, which gives most of this answer away: the real question is whether the name was mapped to the right parent.",
     "class: the chemical class of the pesticide, from the list; n/a where the item names no pesticide (a bare 'pesticides' or 'agrochemicals').",
-    "outcome_group: choose from the list. The item numbers hide the record id so that this is a real check.",
+    "outcome_group: choose from the list. The item numbers hide the internal record id, but the outcome text shown on the same row gives most of "
+    "this answer away: this field checks the mapping from the outcome text to its group, not an unaided reading, as molecule checks the "
+    "mapping from the printed name.",
     "design: the study's design GROUP (cohort, case_control, cross_sectional, ecological), not the paper's own words. comparison: yes if the "
     "study has an unexposed group, an exposure gradient or controls; no if it has none; unclear only if the abstract is silent.",
     "effect_measure: as printed; write none if the paper prints no estimate for this item. effect_estimate, ci_low, ci_high: the numbers as "

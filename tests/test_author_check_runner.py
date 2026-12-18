@@ -370,8 +370,11 @@ def test_the_instructions_state_the_conventions_the_key_follows(tmp_path):
     book = load_workbook(root / WORKBOOK)
     assert book.sheetnames[0] == "instructions"
     text = " ".join(r[0].value for r in book["instructions"].iter_rows() if r[0].value)
+    assert "real check" not in text                           # an overstated claim about a check: the author calibrates effort by it
+    assert "the outcome text shown on the same row gives most of this answer away" in text
+    assert "checks the mapping from the outcome text to its group" in text
     for phrase in ("ddt", "checklist", "not_assessable", "write none", "ONLY field whose extracted value is shown", "yes if that text",
-                   "not text", "OHAT tier", "n/a", "duplicate text", "title and abstract", "hide the record id", "gives most of this answer away"):
+                   "not text", "OHAT tier", "n/a", "duplicate text", "title and abstract", "hide the internal record id", "gives most of this answer away"):
         assert phrase in text, phrase
 
 
