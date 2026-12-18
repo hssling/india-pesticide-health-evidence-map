@@ -186,3 +186,49 @@ def test_the_arithmetic_check_fails_when_any_line_it_uses_is_off_by_one(line):
     t.loc[t["line"] == line, "n"] += 1
     with pytest.raises(ValueError, match="does not add up"):
         _check_arithmetic(t)
+
+
+# ---- fix round 1: unequal groups, and the two guards that no test reached ---------------------------------------------------
+
+def _three_included_papers():
+    """The fixture plus a third included paper k10 (full text, study S3, its own record): included papers 3, of which abstract only 1
+    and open full text 2, so a line that counts the wrong group cannot hide behind the fixture's 1 and 1."""
+    pool = pd.concat([POOL, pd.DataFrame({"key": ["k10"], "language": ["eng"], "title": ["title 10"], "year": ["2010"], "journal": ["J"],
+                                          "sources": ["pubmed"]})], ignore_index=True)
+    routes = pd.concat([ROUTES, pd.DataFrame({"key": ["k10"], "route": ["full_text"], "route_note": [""], "reason1": [""], "reason2": [""],
+                                              "adjudication_decision": [""], "no_abstract": ["no"]})], ignore_index=True)
+    fulltext = pd.concat([FULLTEXT, pd.DataFrame({"key": ["k10"], "fulltext_status": ["full"]})], ignore_index=True)
+    status = pd.concat([PAPER_STATUS, pd.DataFrame({"paper": ["k10"], "status": ["included"], "reason": ["include"], "decided_by": ["rule"],
+                                                    "matched_phrase": [""], "study_id": ["S3"]})], ignore_index=True)
+    from p12_fixtures import rec, records_frame
+    records = pd.concat([RECORDS, records_frame([rec("S3", "k10", "molecule", "ddt", group="breast_cancer")])], ignore_index=True)
+    retractions = pd.concat([RETRACTIONS, pd.DataFrame({"key": ["k10"], "verdict": ["not_retracted"], "checked_on": ["2026-12-18"],
+                                                        "retry_round": ["0"]})], ignore_index=True)
+    return dict(pool=pool, ta_routes=routes, fulltext=fulltext, paper_status=status, records=records, retractions=retractions)
+
+
+def test_the_included_split_is_right_when_the_groups_are_not_the_same_size():
+    t = _flow(**_three_included_papers())
+    n = lambda name: int(_line(t, name)["n"])  # noqa: E731
+    assert (n("included_papers"), n("included_papers_abstract_only"), n("full_text_open"), n("abstract_only")) == (3, 1, 4, 2)
+    assert n("included_papers") - n("included_papers_abstract_only") == 2           # the full-text included papers, not 1
+    assert (n("included_studies"), n("sent_to_readers"), n("full_text_sought")) == (3, 6, 7)
+
+
+def test_a_flow_that_claims_more_studies_than_papers_is_refused_by_that_guard_alone():
+    from pem.prisma import _check_arithmetic
+    t = _flow()
+    t.loc[t["line"] == "included_studies", "n"] = 3                                   # papers: 2
+    t.loc[t["line"] == "included_studies_main_layer", "n"] = 3                        # keep the layer equation true: both = 3 + 1 - 3
+    with pytest.raises(ValueError, match="more studies than included papers") as err:
+        _check_arithmetic(t)
+    assert "!=" not in str(err.value)                                                  # no other equation fails: this guard is what raised
+
+
+def test_a_line_whose_language_counts_exceed_its_records_is_refused():
+    from pem.prisma import _check_arithmetic
+    t = _flow()
+    _check_arithmetic(t)
+    t.loc[t["line"] == "retracted", ["non_english", "language_unknown"]] = [1, 1]       # n is 1: 2 > 1
+    with pytest.raises(ValueError, match="retracted: language counts exceed n"):
+        _check_arithmetic(t)

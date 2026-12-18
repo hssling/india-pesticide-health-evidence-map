@@ -65,7 +65,7 @@ def test_table3_has_the_counts_the_hazard_and_the_abstract_only_column():
     assert t.loc["mancozeb", ["n_molecule_studies", "n_class_only_studies", "n_biomarker_studies"]].tolist() == [0, 0, 0]
     assert t.loc["ddt", "iarc_group"] == "2A" and "who_class" in t.columns
     assert "n_ecological_studies" not in t.columns                               # the supplement's column, not the main table's
-    assert t["n_molecule_studies_abstract_only"].tolist() == [0, 0, 0]
+    assert t["n_studies_abstract_only_for_molecule"].tolist() == [0, 0, 0]
 
 
 def test_table3_supplement_for_tier_2_carries_the_ecological_column():
@@ -78,8 +78,8 @@ def test_table3_supplement_for_tier_2_carries_the_ecological_column():
 def test_table3_abstract_only_column_counts_studies_whose_only_reports_are_abstracts():
     r = pd.concat([RECORDS, records_frame([rec("S2", "k5", "molecule", "mancozeb", fulltext="abstract_only", rob="not_assessable")])])
     t = table3(r, TARGETS, hazard=_stub_hazard).set_index("active")
-    assert t.loc["mancozeb", ["n_molecule_studies", "n_molecule_studies_abstract_only"]].tolist() == [1, 1]
-    assert t.loc["ddt", "n_molecule_studies_abstract_only"] == 0
+    assert t.loc["mancozeb", ["n_molecule_studies", "n_studies_abstract_only_for_molecule"]].tolist() == [1, 1]
+    assert t.loc["ddt", "n_studies_abstract_only_for_molecule"] == 0
 
 
 def test_table3_summary_is_the_primary_measure_and_its_three_sensitivity_analyses_out_of_n():
@@ -153,8 +153,8 @@ def test_table2_splits_studies_and_records_by_outcome_group_and_marks_abstract_o
     r = pd.concat([RECORDS, records_frame([rec("S2", "k5", "molecule", "ddt", group="parkinson", fulltext="abstract_only", rob="not_assessable")])])
     t = table2(r, census, hazard=_stub_hazard).set_index("active")
     assert t.loc["ddt", "outcome_groups"] == "haem_cancer: 1 studies (1 records); parkinson: 1 studies (1 records)"
-    assert t.loc["ddt", ["n_studies", "n_records", "n_studies_abstract_only"]].tolist() == [2, 2, 1]
-    assert t.loc["chlorpyrifos", "n_studies_abstract_only"] == 0
+    assert t.loc["ddt", ["n_studies", "n_records", "n_studies_abstract_only_for_molecule"]].tolist() == [2, 2, 1]
+    assert t.loc["chlorpyrifos", "n_studies_abstract_only_for_molecule"] == 0
 
 
 def test_headline_record_puts_the_abstract_only_share_beside_the_headline_with_its_denominator():
@@ -180,3 +180,91 @@ def test_table4_refuses_an_unknown_marker_family_and_abstract_only_counts_refuse
         table4(bad)
     with pytest.raises(ValueError, match="different studies"):
         abstract_only_counts(RECORDS[RECORDS["study_id"] != "S2"], PAPER_STATUS, FULLTEXT, TARGETS)
+
+
+# ---- I3: one definition of abstract-only across headline.json ---------------------------------------------------------------
+
+def _mixed_study_case():
+    """Study S2 has an abstract-only report (k5, names mancozeb) AND a full-text report (k8, no rows of its own): at study level it is
+    not abstract-only, and at record level its only mancozeb record is from an abstract."""
+    r = pd.concat([RECORDS, records_frame([rec("S2", "k5", "molecule", "mancozeb", fulltext="abstract_only", rob="not_assessable")])],
+                  ignore_index=True)
+    ps = pd.concat([PAPER_STATUS, pd.DataFrame({"paper": ["k8"], "status": ["included"], "reason": ["include"], "decided_by": ["rule"],
+                                                "matched_phrase": [""], "study_id": ["S2"]})])
+    ft = FULLTEXT.assign(fulltext_status=["full", "abstract_only", "full", "abstract_only", "full", "full"])
+    return r, ps, ft
+
+
+def test_headline_json_uses_one_rule_for_abstract_only_a_study_with_a_full_text_report_is_not_abstract_only_anywhere():
+    r, ps, ft = _mixed_study_case()
+    w = headline_record(r, TARGETS, ps, ft)
+    assert w["abstract_only_share"] == [0, 2] and w["n_abstract_only"] == 0
+    assert (w["n_with_study_only_via_abstract_only"], w["n_with_study_only_via_abstract_only_of"]) == (0, 3)   # was 1 under the record rule
+    assert w["n_abstract_only_naming_tier3_target"] == 0
+
+
+@pytest.mark.parametrize("case", ["mixed", "abstract_only_study", "two_studies_one_full", "two_abstract_only_studies"])
+def test_a_target_rests_only_on_abstract_only_studies_when_every_study_of_it_is_one_and_never_otherwise(case):
+    r, ps, ft = _mixed_study_case()
+    if case == "abstract_only_study":
+        r, ps, ft = RECORDS, PAPER_STATUS, FULLTEXT
+        r = pd.concat([r, records_frame([rec("S2", "k5", "molecule", "mancozeb", fulltext="abstract_only", rob="not_assessable")])], ignore_index=True)
+    if case == "two_studies_one_full":      # mancozeb is studied by S1 (full text) and by S2 (abstract only): not only via abstracts
+        r = pd.concat([RECORDS, records_frame([rec("S1", "k4", "molecule", "mancozeb"),
+                                               rec("S2", "k5", "molecule", "mancozeb", fulltext="abstract_only", rob="not_assessable")])], ignore_index=True)
+        ps, ft = PAPER_STATUS, FULLTEXT
+    if case == "two_abstract_only_studies":
+        r = pd.concat([RECORDS, records_frame([rec("S2", "k5", "molecule", "mancozeb", fulltext="abstract_only", rob="not_assessable"),
+                                               rec("S2", "k5", "molecule", "ddt", fulltext="abstract_only", rob="not_assessable")])], ignore_index=True)
+        ps, ft = PAPER_STATUS, FULLTEXT
+    w = headline_record(r, TARGETS, ps, ft)
+    n, of = w["abstract_only_share"]
+    if n == 0:
+        assert w["n_with_study_only_via_abstract_only"] == 0 and w["n_abstract_only_naming_tier3_target"] == 0
+    expected = {"mixed": 0, "abstract_only_study": 1, "two_studies_one_full": 0, "two_abstract_only_studies": 1}[case]
+    assert w["n_with_study_only_via_abstract_only"] == expected
+
+
+def test_the_table_columns_name_their_own_unit_so_they_are_not_read_as_the_headline_share():
+    r, ps, ft = _mixed_study_case()
+    t = table3(r, TARGETS, hazard=_stub_hazard).set_index("active")
+    assert "n_studies_abstract_only_for_molecule" in t.columns and "n_molecule_studies_abstract_only" not in t.columns
+    assert t.loc["mancozeb", "n_studies_abstract_only_for_molecule"] == 1      # record level: its only mancozeb record is from an abstract
+    assert headline_record(r, TARGETS, ps, ft)["abstract_only_share"] == [0, 2]  # study level: S2 has a full-text report
+
+
+# ---- I5: ecological studies are not in any abstract-only count ---------------------------------------------------------------
+
+def _eco_abstract_only_case():
+    eco = [rec("E1", "k8", "molecule", "mancozeb", design="ecological", fulltext="abstract_only", rob="not_assessable"),
+           rec("E1", "k8", "molecule", "ddt", design="ecological", fulltext="abstract_only", rob="not_assessable")]
+    r = pd.concat([RECORDS, records_frame(eco)], ignore_index=True)
+    ps = pd.concat([PAPER_STATUS, pd.DataFrame({"paper": ["k8"], "status": ["included"], "reason": ["include"], "decided_by": ["rule"],
+                                                "matched_phrase": [""], "study_id": ["E1"]})])
+    ft = FULLTEXT.assign(fulltext_status=["full", "abstract_only", "full", "abstract_only", "abstract_only", "full"])
+    return r, ps, ft
+
+
+def test_an_ecological_abstract_only_study_is_counted_as_a_study_but_never_as_naming_a_molecule():
+    r, ps, ft = _eco_abstract_only_case()
+    w = headline_record(r, TARGETS, ps, ft)
+    assert w["abstract_only_share"] == [2, 3]                                  # S2 and E1 are abstract-only studies; there are three studies
+    assert w["n_abstract_only_naming_tier3_target"] == 0 and w["n_abstract_only_naming_gap_target"] == 0
+    assert (w["n_with_study_only_via_abstract_only"], w["n_with_study_only_via_abstract_only_of"]) == (0, 2)   # ddt and chlorpyrifos; not mancozeb
+
+
+def test_an_ecological_abstract_only_study_is_not_in_a_table_s_abstract_only_column():
+    r, _, _ = _eco_abstract_only_case()
+    t3 = table3(r, TARGETS, hazard=_stub_hazard).set_index("active")
+    assert t3["n_studies_abstract_only_for_molecule"].tolist() == [0, 0, 0]
+    census = pd.DataFrame([("ddt", "rice", "registered_no_mrl", "field_crop")], columns=["pesticide_key", "crop_key", "category", "stratum"])
+    assert table2(r, census, hazard=_stub_hazard).set_index("active").loc["ddt", "n_studies_abstract_only_for_molecule"] == 0
+
+
+def test_the_molecule_column_needs_every_record_of_the_study_on_the_molecule_to_be_abstract_only():
+    # S2 names mancozeb in an abstract-only report and again, as a separate record, in a full-text report: not abstract-only for mancozeb
+    both = pd.concat([RECORDS, records_frame([rec("S2", "k5", "molecule", "mancozeb", fulltext="abstract_only", rob="not_assessable"),
+                                              rec("S2", "k8", "molecule", "mancozeb", fulltext="full", name="mancozeb (full text)",
+                                                  primary_paper="k5")])], ignore_index=True)
+    t = table3(both, TARGETS, hazard=_stub_hazard).set_index("active")
+    assert t.loc["mancozeb", ["n_molecule_studies", "n_studies_abstract_only_for_molecule"]].tolist() == [1, 0]

@@ -120,3 +120,25 @@ def test_the_figures_script_writes_three_pngs_and_builds_nothing_on_a_bad_input(
     with pytest.raises(ValueError, match="no main-layer"):
         f12.build(bad)
     assert not (bad / "outputs" / "figures").exists()
+
+
+def test_retrieval_failed_stops_the_figures_too_and_nothing_is_drawn(tmp_path):
+    ft = FULLTEXT.assign(fulltext_status=["full", "abstract_only", "full", "abstract_only", "retrieval_failed", "full"])
+    root = make_root(tmp_path, **{"data/fulltext/status.csv": ft})
+    with pytest.raises(RuntimeError, match="not finished"):
+        f12.build(root)
+    assert not (root / "outputs" / "figures").exists()
+
+
+def test_the_figures_script_stops_on_an_empty_record_table_and_draws_nothing(tmp_path):
+    root = make_root(tmp_path, **{"data/extraction/records.csv": RECORDS.iloc[0:0]})
+    with pytest.raises(RuntimeError, match="no records"):
+        f12.build(root)
+    assert not (root / "outputs" / "figures").exists()
+
+
+def test_headline_json_records_the_retraction_checks(tmp_path):
+    root = make_root(tmp_path)
+    t11.build(root, hazard=_stub_hazard)
+    written = json.loads((root / "outputs" / "headline.json").read_text())
+    assert written["retraction_check_dates"] == ["2026-12-18"] and written["n_retractions_found"] == 1      # k7 is the one retracted record
