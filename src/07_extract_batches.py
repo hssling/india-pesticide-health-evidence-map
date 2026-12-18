@@ -3,6 +3,8 @@
 Run (NOT with -I: isolated mode ignores PYTHONPATH and drops the script folder from sys.path, so `import pem` fails):
   PYTHONPATH=src python src/07_extract_batches.py            write one prompt file per paper, for each pass
   PYTHONPATH=src python src/07_extract_batches.py collect    read both passes back, reconcile, write the four tables
+  PYTHONPATH=src python src/07_extract_batches.py --arm              the same for the backward-citation arm (Task 18)
+  PYTHONPATH=src python src/07_extract_batches.py collect --arm
 
 WHAT IS SENT. Every record of data/screening/ta_kept.csv (route full_text) goes to both readers, whether or not the retraction
 check has flagged it: a retraction is applied in code and checked again on the day the tables are fixed, so extraction does
@@ -51,6 +53,24 @@ decides its eligibility. rule_unrunnable.csv lists every such paper, routed or n
   rule_unrunnable.csv    the papers the rule cannot run on in either pass, with the errors and the coded eligibility and reason
   disagreements.csv      key, paper, pesticide_as_named, outcome_group, row_type, field, pass1, pass2: one line per differing field,
                          or field `row` (present / absent) where only one reader wrote the row, or `rule_verdict` / `rule:<part>` for the rule check: the input of docs/prompts/adjudicate.md
+
+THE BACKWARD ARM (`--arm`, Task 18) is read by the same two passes, with the same strictness, into files of its own that are never shared
+with the registered round (a reader cannot tell which arm it is reading; the pack is byte-for-byte the same shape):
+  packs        data_raw/extraction/batches_backward/pass1|pass2/      returned  data_raw/extraction/returned_backward/pass1|pass2/
+  manifest     data/extraction/manifest_backward.csv                  not obtained  data/extraction/not_obtained_backward.csv
+  collected    data/extraction/{pass1,pass2,agreed,disagreements,rule_unrunnable}_backward.csv
+What is read is data/search/records_backward.csv (every row is kept by construction: no ta_kept.csv, no route), the status of
+data/fulltext/status_backward.csv and the abstracts of data_raw/backward/abstracts.jsonl (records_backward.csv has no abstract column).
+The two-vocabulary rule above applies unchanged, and every refusal listed there applies to the arm, with `status_backward.csv` for `status.csv`.
+THE ARM IS DISJOINT FROM THE REGISTERED ROUND, and a build that finds otherwise stops before it writes anything: an arm record that shares
+a key, a PMID or a DOI with data/search/records.csv (`14_backward_arm.assert_disjoint`), or a key with the registered round's
+data/extraction/manifest.csv, raises. The arm writes only into its own folders and never deletes a file of the registered round's.
+OWED TOP-UP. `pem.armgate.read_arm_status` refuses while any arm record is owed a Europe PMC top-up (source `*_unavailable`). That refusal
+protects a SETTLED-ABSENCE claim (a record counted as having no open copy); it does not forbid extracting from an abstract that is on disk.
+So the arm is read with `carry_forward=True` and the flag is carried, as that module requires: `owed_top_up` (yes/no) is a column of
+manifest_backward.csv and of not_obtained_backward.csv. An owed `abstract_only` record is extracted now, from its abstract; if the top-up
+later finds a full text, the record's pack is stale and it must be read again. An owed `not_obtained_text` record is listed as not obtained
+but is NOT a settled absence (owed_top_up = yes). Retrieval_failed is still a pipeline fault, raised.
 """
 import csv
 import math
@@ -61,6 +81,7 @@ from pathlib import Path
 import pandas as pd
 
 from import_guard import assert_pem_is_local
+from pem.armgate import read_arm_status
 from pem.evidence import ASSOCIATION_COLUMNS, EXTRACT_COLUMNS, PAPER_COLUMNS, screen
 from pem.fulltext import _file_name
 from pem.review import reconcile
@@ -71,8 +92,11 @@ SENT_STATUSES = ("full", "abstract_only")                      # what `pem.evide
 KNOWN_STATUSES = SENT_STATUSES + ("not_obtained_text", "retrieval_failed")
 KEYS = ["paper", "pesticide_as_named", "outcome_group"]
 MANIFEST_COLUMNS = ["key", "file", "fulltext_status"]
+ARM_MANIFEST_COLUMNS = MANIFEST_COLUMNS + ["owed_top_up"]
+COLLECTED = ("pass1", "pass2", "agreed", "disagreements", "rule_unrunnable")
 DISAGREEMENT_COLUMNS = ["key", "paper", "pesticide_as_named", "outcome_group", "row_type", "field", "pass1", "pass2"]
-USAGE = "usage: PYTHONPATH=src python src/07_extract_batches.py  |  PYTHONPATH=src python src/07_extract_batches.py collect"
+USAGE = ("usage: PYTHONPATH=src python src/07_extract_batches.py [collect] [--arm]  (no `collect`: write the packs; `--arm`: the "
+         "backward-citation arm instead of the registered round)")
 
 PAPER_FIELDS = ["language", "report_type", "india", "diaspora", "human", "review", "multi_country", "india_separable",
                 "design_group", "comparison", "state", "period", "n_total", "exposure_route", "exposure_method", "layer",
@@ -133,46 +157,75 @@ def prompt_for(paper: dict) -> str:
 
 # ---- what is sent ----------------------------------------------------------------------------------------------------
 
-def _paths(root):
+def _paths(root, arm=False):
+    """Every path of one round. The arm's are parallel to the registered round's and share none of them (`_backward` suffix)."""
     root = Path(root)
-    return {"kept": root / "data" / "screening" / "ta_kept.csv", "status": root / "data" / "fulltext" / "status.csv",
-            "table": root / "data" / "search" / "records.csv", "raw": root / "data_raw" / "search" / "records.jsonl",
-            "out": root / "data" / "extraction", "manifest": root / "data" / "extraction" / "manifest.csv",
-            "not_obtained": root / "data" / "extraction" / "not_obtained.csv",
-            "batches": {n: root / "data_raw" / "extraction" / "batches" / f"pass{n}" for n in PASSES},
-            "returned": {n: root / "data_raw" / "extraction" / "returned" / f"pass{n}" for n in PASSES}}
+    sfx = "_backward" if arm else ""
+    out = root / "data" / "extraction"
+    paths = {"kept": root / "data" / "screening" / "ta_kept.csv", "status": root / "data" / "fulltext" / "status.csv",
+             "table": root / "data" / "search" / "records.csv", "raw": root / "data_raw" / "search" / "records.jsonl",
+             "out": out, "manifest": out / f"manifest{sfx}.csv", "not_obtained": out / f"not_obtained{sfx}.csv",
+             "collected": {name: out / f"{name}{sfx}.csv" for name in COLLECTED},
+             "batches": {n: root / "data_raw" / "extraction" / f"batches{sfx}" / f"pass{n}" for n in PASSES},
+             "returned": {n: root / "data_raw" / "extraction" / f"returned{sfx}" / f"pass{n}" for n in PASSES}}
+    if arm:   # the arm has no ta_kept.csv: all of records_backward.csv is kept
+        paths.update(kept=root / "data" / "search" / "records_backward.csv", table=root / "data" / "search" / "records_backward.csv",
+                     status=root / "data" / "fulltext" / "status_backward.csv", raw=root / "data_raw" / "backward" / "abstracts.jsonl")
+    return paths
 
 
 def _read(path):
     return pd.read_csv(path, dtype=str, keep_default_na=False)
 
 
-def load_papers(root):
-    """(papers, not_obtained): the papers to send, in ta_kept order, each {key, fulltext_status, text, abstract, title}
-    with fulltext_status `full` or `abstract_only` only, and the keys that have neither text nor abstract (excluded before
-    extraction as `not_obtained_text`). RuntimeError, naming the records, on anything inconsistent (see the module docstring)."""
+def _assert_arm_disjoint(root, arm_table):
+    """Raise RuntimeError unless the arm shares no key, PMID or DOI with the registered pool (data/search/records.csv, which
+    `14_backward_arm.assert_disjoint` compares) and no key with the registered round's manifest (what was actually sent)."""
+    import importlib
+    registered = _paths(root)
+    if not registered["table"].exists():
+        raise RuntimeError(f"{registered['table']} is missing: the arm cannot be checked against the registered pool. Nothing was written")
+    importlib.import_module("14_backward_arm").assert_disjoint(arm_table, _read(registered["table"]))
+    if registered["manifest"].exists():
+        shared = sorted(set(arm_table["key"]) & set(_read(registered["manifest"])["key"]))
+        if shared:
+            raise RuntimeError(f"{len(shared)} arm record(s) are already in the registered round's manifest, e.g. {shared[:3]}: the arm "
+                               "is disjoint from the registered round. Nothing was written")
+
+
+def _load(root, arm=False):
+    """(papers, not_obtained, owed): see `load_papers`; `owed` is the set of keys owed a Europe PMC top-up (arm only; empty otherwise)."""
     import json
-    paths = _paths(root)
+    paths = _paths(root, arm)
     root = Path(root)
     for name in ("kept", "status", "table", "raw"):
         if not paths[name].exists():
             raise RuntimeError(f"{paths[name]} is missing; the earlier steps must finish first. Nothing was written")
-    kept, status = _read(paths["kept"]), _read(paths["status"])
-    bad_route = kept[kept["route"] != "full_text"]
-    if len(bad_route):
-        raise RuntimeError("records kept but not routed full_text (the adjudication is unresolved): "
-                           + ", ".join(f"{k} ({r})" for k, r in zip(bad_route["key"], bad_route["route"])))
+    kept = _read(paths["kept"])
+    owed = set()
+    if arm:
+        if kept["key"].duplicated().any():
+            raise RuntimeError(f"{paths['kept'].name} lists a record twice: {sorted(kept[kept['key'].duplicated()]['key'])[:5]}")
+        _assert_arm_disjoint(root, kept)
+        status = read_arm_status(root, carry_forward=True)       # carry_forward: see THE BACKWARD ARM, OWED TOP-UP, in the docstring
+        owed = set(status.loc[status["owed_top_up"], "key"])
+    else:
+        status = _read(paths["status"])
+        bad_route = kept[kept["route"] != "full_text"]
+        if len(bad_route):
+            raise RuntimeError("records kept but not routed full_text (the adjudication is unresolved): "
+                               + ", ".join(f"{k} ({r})" for k, r in zip(bad_route["key"], bad_route["route"])))
     if status["key"].duplicated().any():
-        raise RuntimeError(f"data/fulltext/status.csv lists a record twice: {sorted(status[status['key'].duplicated()]['key'])[:5]}")
+        raise RuntimeError(f"{paths['status'].name} lists a record twice: {sorted(status[status['key'].duplicated()]['key'])[:5]}")
     by_key = status.set_index("key").to_dict("index")
     absent = [k for k in kept["key"] if k not in by_key]
     if absent:
-        raise RuntimeError(f"{len(absent)} kept records have no row in data/fulltext/status.csv (full-text retrieval is not "
+        raise RuntimeError(f"{len(absent)} kept records have no row in {paths['status'].name} (full-text retrieval is not "
                            f"finished), for example {absent[:10]}. Nothing was written")
     failed = [k for k in kept["key"] if by_key[k]["fulltext_status"] == "retrieval_failed"]
     if failed:
         raise RuntimeError(f"PIPELINE FAULT: retrieval_failed for {len(failed)} records, {', '.join(failed)}. 06_fulltext.py "
-                           "exits 1 while any record holds it: run it again until none does. They are not sent and not "
+                           f"{'--arm ' if arm else ''}exits 1 while any record holds it: run it again until none does. They are not sent and not "
                            "given another status. Nothing was written")
     unknown = [(k, by_key[k]["fulltext_status"]) for k in kept["key"] if by_key[k]["fulltext_status"] not in KNOWN_STATUSES]
     if unknown:
@@ -203,6 +256,16 @@ def load_papers(root):
         papers.append({"key": key, "fulltext_status": state, "text": text, "abstract": abstract, "title": titles.get(key, "")})
     if faults:
         raise RuntimeError("; ".join(faults) + ". Nothing was written")
+    return papers, not_obtained, owed
+
+
+def load_papers(root, arm=False):
+    """(papers, not_obtained): the papers to send, in ta_kept order (the arm: records_backward.csv order), each {key,
+    fulltext_status, text, abstract, title} with fulltext_status `full` or `abstract_only` only, and the keys that have neither text
+    nor abstract (excluded before extraction as `not_obtained_text`). RuntimeError, naming the records, on anything inconsistent
+    (see the module docstring); `arm=True` reads the backward-citation arm instead and refuses an arm that is not disjoint from the
+    registered round."""
+    papers, not_obtained, _ = _load(root, arm)
     return papers, not_obtained
 
 
@@ -210,12 +273,13 @@ def _returned_files(paths):
     return sorted(p for folder in paths["returned"].values() if folder.exists() for p in folder.glob("*.csv"))
 
 
-def write_batches(root=ROOT):
+def write_batches(root=ROOT, arm=False):
     """Write one prompt file per paper for each pass, the manifest (key, file, fulltext_status: what each reader was given,
     no text) and not_obtained.csv; return the manifest. RuntimeError, nothing written, if a reader's rows already exist (writing
-    again would orphan them) or load_papers finds a fault."""
-    paths = _paths(root)
-    papers, not_obtained = load_papers(root)
+    again would orphan them) or load_papers finds a fault. `arm=True` writes the backward-citation arm's files (the `_backward`
+    paths), whose manifest and not_obtained.csv also carry `owed_top_up` (yes/no, see the module docstring)."""
+    paths = _paths(root, arm)
+    papers, not_obtained, owed = _load(root, arm)
     returned = _returned_files(paths)
     if returned:
         raise RuntimeError(f"reader rows already exist ({len(returned)} files, for example {returned[0]}); writing the batches "
@@ -224,7 +288,12 @@ def write_batches(root=ROOT):
     if len(set(files.values())) != len(files):
         raise RuntimeError("two record keys give one file name; nothing was written")
     prompts = {p["key"]: prompt_for(p) for p in papers}
-    manifest = pd.DataFrame([(p["key"], files[p["key"]], p["fulltext_status"]) for p in papers], columns=MANIFEST_COLUMNS)
+    flag = lambda key: "yes" if key in owed else "no"  # noqa: E731
+    if arm:
+        manifest = pd.DataFrame([(p["key"], files[p["key"]], p["fulltext_status"], flag(p["key"])) for p in papers],
+                                columns=ARM_MANIFEST_COLUMNS)
+    else:
+        manifest = pd.DataFrame([(p["key"], files[p["key"]], p["fulltext_status"]) for p in papers], columns=MANIFEST_COLUMNS)
     for folder in paths["batches"].values():
         folder.mkdir(parents=True, exist_ok=True)
         for old in folder.glob("*.txt"):
@@ -233,8 +302,10 @@ def write_batches(root=ROOT):
             (folder / name).write_text(prompts[key], encoding="utf-8", newline="\n")
     paths["out"].mkdir(parents=True, exist_ok=True)
     manifest.to_csv(paths["manifest"], index=False, encoding="utf-8", lineterminator="\n")
-    pd.DataFrame({"key": not_obtained, "reason": "not_obtained_text"}, columns=["key", "reason"]).to_csv(
-        paths["not_obtained"], index=False, encoding="utf-8", lineterminator="\n")
+    missing = pd.DataFrame({"key": not_obtained, "reason": "not_obtained_text"}, columns=["key", "reason"])
+    if arm:
+        missing["owed_top_up"] = [flag(k) for k in not_obtained]
+    missing.to_csv(paths["not_obtained"], index=False, encoding="utf-8", lineterminator="\n")
     return manifest
 
 
@@ -462,11 +533,12 @@ def reconcile_passes(pass1, pass2):
     return pass1.iloc[keep].reset_index(drop=True), pd.DataFrame(lines, columns=DISAGREEMENT_COLUMNS)
 
 
-def collect_passes(root=ROOT):
+def collect_passes(root=ROOT, arm=False):
     """Read both passes strictly against the manifest, reconcile, and write data/extraction/pass1.csv, pass2.csv, agreed.csv and
-    disagreements.csv. Nothing is written unless both passes are complete and well formed (ValueError naming the pass).
-    Returns the counts."""
-    paths = _paths(root)
+    disagreements.csv (and rule_unrunnable.csv). Nothing is written unless both passes are complete and well formed (ValueError
+    naming the pass). Returns the counts. `arm=True` does the same for the backward-citation arm: its returned folders, its
+    manifest_backward.csv, and outputs named `<name>_backward.csv` (the registered round's files are never touched)."""
+    paths = _paths(root, arm)
     if not paths["manifest"].exists():
         raise ValueError(f"the batch manifest {paths['manifest']} does not exist; write the batches first")
     manifest = _read(paths["manifest"])
@@ -480,9 +552,9 @@ def collect_passes(root=ROOT):
     agreed, disagreements = reconcile_passes(frames[1], frames[2])
     unrunnable = unrunnable_papers(frames[1], frames[2])
     paths["out"].mkdir(parents=True, exist_ok=True)
-    for name, frame in (("pass1.csv", frames[1]), ("pass2.csv", frames[2]), ("agreed.csv", agreed),
-                        ("disagreements.csv", disagreements), ("rule_unrunnable.csv", unrunnable)):
-        frame.to_csv(paths["out"] / name, index=False, encoding="utf-8", lineterminator="\n")
+    for name, frame in (("pass1", frames[1]), ("pass2", frames[2]), ("agreed", agreed),
+                        ("disagreements", disagreements), ("rule_unrunnable", unrunnable)):
+        frame.to_csv(paths["collected"][name], index=False, encoding="utf-8", lineterminator="\n")
     disputed_rows = len(disagreements.drop_duplicates(["key", "row_type"]))
     return {"papers": len(manifest), "rows": {n: len(f) for n, f in frames.items()}, "agreed": len(agreed),
             "disputed_rows": disputed_rows, "rule_disputed_papers": int((disagreements["field"] == "rule_verdict").sum()), "rule_unrunnable": len(unrunnable), "disagreement_lines": len(disagreements),
@@ -491,19 +563,25 @@ def collect_passes(root=ROOT):
 
 def main(argv):
     assert_pem_is_local()
-    if argv not in ([], ["collect"]):
+    if sorted(argv) not in ([], ["collect"], ["--arm"], ["--arm", "collect"]):
         sys.exit(USAGE)
+    arm, collect = "--arm" in argv, "collect" in argv
     try:
-        if argv:
-            summary = collect_passes(ROOT)
+        if collect:
+            summary = collect_passes(ROOT, arm=arm)
             print(f"{summary['papers']} papers; rows pass1 {summary['rows'][1]}, pass2 {summary['rows'][2]}; agreed {summary['agreed']}; "
-                  f"{summary['disputed_rows']} rows disputed ({summary['disagreement_lines']} lines) {summary['by_field']}; rule could not run on {summary['rule_unrunnable']} (data/extraction/rule_unrunnable.csv)")
+                  f"{summary['disputed_rows']} rows disputed ({summary['disagreement_lines']} lines) {summary['by_field']}; rule could not run on "
+                  f"{summary['rule_unrunnable']} ({_paths(ROOT, arm)['collected']['rule_unrunnable'].relative_to(ROOT).as_posix()})")
         else:
-            manifest = write_batches(ROOT)
-            not_obtained = pd.read_csv(_paths(ROOT)["not_obtained"], dtype=str, keep_default_na=False)
+            paths = _paths(ROOT, arm)
+            manifest = write_batches(ROOT, arm=arm)
+            not_obtained = pd.read_csv(paths["not_obtained"], dtype=str, keep_default_na=False)
             counts = manifest["fulltext_status"].value_counts().to_dict()
             print(f"{len(manifest)} papers sent to each pass ({counts}); {len(not_obtained)} not obtained (neither text nor "
-                  "abstract), excluded before extraction: data/extraction/not_obtained.csv")
+                  f"abstract), excluded before extraction: {paths['not_obtained'].relative_to(ROOT).as_posix()}")
+            if arm:
+                print(f"{int((manifest['owed_top_up'] == 'yes').sum())} sent and {int((not_obtained['owed_top_up'] == 'yes').sum())} "
+                      "not obtained are owed a Europe PMC top-up (owed_top_up = yes): not settled absences")
     except (ValueError, RuntimeError) as err:
         sys.exit(f"stopped, nothing was written: {err}")
 
