@@ -272,6 +272,14 @@ def _more_exclusions(real, included, excluded, path, kw):
     real(included, pd.concat([excluded, excluded.assign(item=[2000 + i for i in range(len(excluded))], paper="Xextra")], ignore_index=True), path, **kw)
 
 
+def _a_record_swapped_for_another_paper(real, included, excluded, path, kw):
+    real(included.assign(paper=["Pswapped"] + list(included["paper"][1:])), excluded, path, **kw)
+
+
+def _an_exclusion_swapped_for_another_paper(real, included, excluded, path, kw):
+    real(included, excluded.assign(paper=["Xswapped"] + list(excluded["paper"][1:])), path, **kw)
+
+
 def _a_third_kind_of_row(real, included, excluded, path, kw):
     real(included, excluded, path, **kw)
     book = load_workbook(path)
@@ -294,7 +302,8 @@ def _audit_sheet_counts_lie(real, included, excluded, path, kw):
     book.save(path)
 
 
-@pytest.mark.parametrize("fault", [_more_records, _fewer_records, _more_exclusions, _a_third_kind_of_row, _audit_sheet_lies,
+@pytest.mark.parametrize("fault", [_more_records, _fewer_records, _more_exclusions, _a_record_swapped_for_another_paper,
+                                   _an_exclusion_swapped_for_another_paper, _a_third_kind_of_row, _audit_sheet_lies,
                                    _audit_sheet_counts_lie],
                          ids=lambda f: f.__name__.strip("_"))
 def test_a_workbook_that_is_not_what_was_drawn_is_removed_and_no_key_is_written(tmp_path, monkeypatch, fault):
@@ -537,6 +546,16 @@ def test_the_excluded_papers_in_the_returned_workbook_must_be_the_ones_drawn(tmp
     for edit in (swap, twice):
         with pytest.raises(ValueError, match="not the ones drawn|not drawn|changed"):
             ac.score(root, answered(root, tmp_path, edit))
+
+
+def test_a_returned_workbook_missing_a_drawn_exclusion_is_refused(tmp_path):
+    root = make_root(tmp_path)
+    ac.draw(root)
+
+    def drop(sample, key):
+        sample.drop(index=_rows_of(sample, "full_text_exclusion")[0], inplace=True)
+    with pytest.raises(ValueError, match="not the ones drawn"):
+        ac.score(root, answered(root, tmp_path, drop))
 
 
 def test_a_returned_workbook_with_an_item_not_drawn_a_changed_paper_or_a_missing_record_is_refused(tmp_path):
