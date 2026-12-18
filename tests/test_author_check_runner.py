@@ -313,6 +313,13 @@ def test_the_excluded_papers_in_the_returned_workbook_must_be_the_ones_drawn(tmp
             ac.score(root, answered(root, tmp_path, edit))
 
 
+def test_a_returned_workbook_that_does_not_exist_is_refused_with_a_message(tmp_path):
+    root = make_root(tmp_path)
+    ac.draw(root)
+    with pytest.raises(ValueError, match="is missing"):
+        ac.score(root, tmp_path / "nothing.xlsx")
+
+
 def test_an_unanswered_record_is_refused_not_scored_as_twelve_errors(tmp_path):
     root = make_root(tmp_path)
     ac.draw(root)

@@ -148,7 +148,7 @@ def draw(root=None, out=None) -> dict:
     paths = _paths(root, out)
     present = [str(p) for k, p in paths.items() if k in ("workbook", "key") and p.exists()]
     if present:
-        raise RuntimeError(f"{present} already exists: the draw is a deposited fact and is never repeated (the author may hold the workbook)")
+        raise RuntimeError(f"{' and '.join(present)} already exists: the draw is a deposited fact and is never repeated (the author may hold the workbook)")
     records, exclusions = load_pools(root)
     included, excluded, drawn, dropped = sample_frames(records, exclusions)
     key = author_key(drawn).assign(check_set=RECORD)
@@ -178,6 +178,8 @@ def score(root, returned, out=None) -> pd.DataFrame:
     root = Path(ROOT if root is None else root)
     paths = _paths(root, out)
     key = _read(paths["key"])
+    if not Path(returned).exists():
+        raise ValueError(f"{returned} is missing")
     sample = pd.read_excel(returned, sheet_name="sample", dtype=str, keep_default_na=False)
     missing = [c for c in ("record_id", "check_set", *AUTHOR_CHECK_FIELDS, VERDICT) if c not in sample.columns]
     if missing:
