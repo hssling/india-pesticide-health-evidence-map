@@ -333,13 +333,49 @@ def test_fig1_the_kept_boxes_are_drawn_on_the_left_and_the_removed_boxes_on_the_
 
 
 def test_fig1_every_text_is_drawn_inside_the_box_of_its_own_side_at_the_top_left_of_it(fig1):
+    """Exact x (the box's left edge plus the 0.1 in padding), left-aligned and top-anchored, so the text grows right and down from the
+    box's top-left corner: a right-aligned or bottom-anchored text, or one shifted along, runs out of its box and fails here."""
     _, patches, _ = _fig1_parts(fig1)
     for gid, box in (("fig1-text-left", "fig1-box-left"), ("fig1-text-right", "fig1-box-right")):
         for t in _texts(fig1, gid):
             x, y = t.get_position()
-            inside = [p for p in patches if p.get_gid() == box and p.get_x() < x < p.get_x() + 0.5 and p.get_y() < y <= p.get_y() + p.get_height()]
-            assert len(inside) == 1, (gid, t.get_text()[:30])
+            inside = [p for p in patches if p.get_gid() == box and p.get_y() < y <= p.get_y() + p.get_height() and abs(p.get_x() + 0.1 - x) < 1e-9]
+            assert len(inside) == 1, (gid, t.get_text()[:30], x)
+            assert t.get_ha() == "left" and t.get_va() == "top", (gid, t.get_ha(), t.get_va())
             assert y > inside[0].get_y() + inside[0].get_height() - 0.3                         # hangs from the top of its box
+
+
+def test_fig1_each_stage_name_is_drawn_upright_beside_its_own_row_left_of_every_box(fig1):
+    _, patches, _ = _fig1_parts(fig1)
+    lefts = sorted((p for p in patches if p.get_gid() == "fig1-box-left"), key=lambda p: -p.get_y())
+    sections = sorted(_texts(fig1, "fig1-section"), key=lambda t: -t.get_position()[1])
+    assert len(sections) == len(lefts) == 5
+    for t, box in zip(sections, lefts):
+        x, y = t.get_position()
+        assert x == pytest.approx(0.35) and x < min(p.get_x() for p in patches)               # the same strip at the far left, outside both columns
+        assert y == pytest.approx(box.get_y() + box.get_height() / 2)                           # level with the middle of its own row's kept box
+        assert (t.get_ha(), t.get_va(), t.get_rotation()) == ("center", "center", 90)
+
+
+def _assert_arrowhead_at_xy(a):
+    """matplotlib draws the head of an annotation arrow by its `arrowstyle`, not by which end is `xy`: `-|>` has the head at the `xy`
+    end, `<|-` at the `xytext` end, `-` has none, `<|-|>` has two. Only a style that starts with a plain stem and ends in a head qualifies."""
+    style = a.arrowprops["arrowstyle"]
+    assert isinstance(style, str) and style.startswith("-") and style.endswith(">"), (a.get_gid(), style)
+
+
+@pytest.mark.parametrize("style", ["-|>", "->", "-"])
+def test_the_arrowhead_helper_accepts_only_a_head_at_the_xy_end(style):
+    """The assertion the two arrow tests use, run against the styles it exists to separate."""
+    arrow = Annotation("", xy=(1, 0), xytext=(0, 0), arrowprops={"arrowstyle": style})
+    if style == "-":
+        with pytest.raises(AssertionError):
+            _assert_arrowhead_at_xy(arrow)
+    else:
+        _assert_arrowhead_at_xy(arrow)
+    for bad in ("<|-", "<-", "<|-|>", "<->"):
+        with pytest.raises(AssertionError):
+            _assert_arrowhead_at_xy(Annotation("", xy=(1, 0), xytext=(0, 0), arrowprops={"arrowstyle": bad}))
 
 
 def test_fig1_each_removal_arrow_runs_from_the_kept_box_to_the_removed_box_of_its_own_row(fig1):
@@ -349,6 +385,7 @@ def test_fig1_each_removal_arrow_runs_from_the_kept_box_to_the_removed_box_of_it
     rights = {round(p.get_y(), 6): p for p in patches if p.get_gid() == "fig1-box-right"}
     assert len(removal) == 4 == len(rights)
     for a in removal:
+        _assert_arrowhead_at_xy(a)                                              # and the head is drawn at xy, not at the tail
         (hx, hy), (tx, ty) = a.xy, a.xyann                                     # xy is the arrow head, xyann its tail
         assert hx > tx and hy == ty                                             # to the right, level
         row = next(k for k, p in rights.items() if p.get_y() < hy < p.get_y() + p.get_height())
@@ -363,6 +400,7 @@ def test_fig1_the_flow_arrows_run_down_the_kept_column_from_each_box_to_the_next
     lefts = sorted((p for p in patches if p.get_gid() == "fig1-box-left"), key=lambda p: -p.get_y())
     assert len(flow_arrows) == 4 == len(lefts) - 1
     for a, upper, lower in zip(flow_arrows, lefts, lefts[1:]):
+        _assert_arrowhead_at_xy(a)
         (hx, hy), (tx, ty) = a.xy, a.xyann
         assert hy < ty and hx == tx                                             # downwards, vertical
         assert tx == pytest.approx(upper.get_x() + upper.get_width() / 2)       # in the middle of the kept column

@@ -64,7 +64,7 @@ def test_the_runner_writes_every_output_and_the_tables_say_records_not_studies(t
 
 
 def test_the_runner_gives_tables_1_to_3_the_same_study_level_abstract_only_set_as_the_headline(tmp_path):
-    """S2 (k5, abstract only) is the only study of the first tier 3 target, so Tables 1, 2 and 3 and the headline must all say so; a runner that
+    """S2 (k5, abstract only) is the only study of the first tier 3 target, so Tables 1, 2, 3 (both tiers) and the headline must all say so; a runner that
     passed Table 1, 2 or 3 an empty set would write zeros here and every table-level test on the functions would still pass."""
     from p12_fixtures import rec, records_frame
     from pem.linkage import gap_targets
@@ -72,7 +72,10 @@ def test_the_runner_gives_tables_1_to_3_the_same_study_level_abstract_only_set_a
     census = pd.read_csv(REAL / "data/pinned/census_pairs.csv", dtype=str, keep_default_na=False)
     targets = gap_targets(hazard, census)
     target = targets[targets["tier"].astype(str).eq("3")]["active"].iloc[0]
-    records = pd.concat([RECORDS, records_frame([rec("S2", "k5", "molecule", target, fulltext="abstract_only", rob="not_assessable")])],
+    target2 = targets[targets["tier"].astype(str).eq("2")]["active"].iloc[0]                  # the same study also names a tier 2 molecule
+    assert target != target2
+    records = pd.concat([RECORDS, records_frame([rec("S2", "k5", "molecule", target, fulltext="abstract_only", rob="not_assessable"),
+                                                 rec("S2", "k5", "molecule", target2, fulltext="abstract_only", rob="not_assessable")])],
                         ignore_index=True)
     root = make_root(tmp_path, **{"data/extraction/records.csv": records})
     headline = t11.build(root, hazard=_stub_hazard)
@@ -82,6 +85,8 @@ def test_the_runner_gives_tables_1_to_3_the_same_study_level_abstract_only_set_a
     for name in ("table2", "table3"):
         t = pd.read_csv(out / f"{name}.csv", dtype=str, keep_default_na=False).set_index("active")
         assert t.loc[target, "n_studies_abstract_only_for_molecule"] == "1", name
+    t3b = pd.read_csv(out / "table3_tier2.csv", dtype=str, keep_default_na=False).set_index("active")        # the fourth call that takes the set
+    assert t3b.loc[target2, "n_studies_abstract_only_for_molecule"] == "1", "table3_tier2"
     assert headline["n_with_study_only_via_abstract_only"] == 1 and headline["abstract_only_share"] == [1, 2]
 
 
