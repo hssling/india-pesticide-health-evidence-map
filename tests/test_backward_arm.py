@@ -167,3 +167,28 @@ def test_rebuilding_keeps_metadata_already_filled_and_refuses_a_changed_arm(tmp_
 def test_the_script_needs_its_scratch_root_argument(tmp_path):
     with pytest.raises(SystemExit):
         arm.main([])
+
+
+def _arm_overlapping_the_pool(root, scratch, field, value):
+    """Make the screened arm record R0001 share `field` with the registered pool record (key pmid:1, PMID 1, DOI 10.1/a-or-b).
+    The funnel is not touched, so only the disjointness guard in `build` can catch it."""
+    path = scratch / "data" / "search" / "records.csv"
+    records = pd.read_csv(path, dtype=str, keep_default_na=False)
+    old_key = records.loc[0, "key"]
+    records.loc[0, field] = value
+    records.to_csv(path, index=False)
+    if field == "key":  # the batch index must follow the key, or the union would not find the record
+        index_path = scratch / "data" / "screening" / "batch_index.csv"
+        index = pd.read_csv(index_path, dtype=str, keep_default_na=False)
+        index.loc[index["key"] == old_key, "key"] = value
+        index.to_csv(index_path, index=False)
+
+
+@pytest.mark.parametrize("field,value", [("key", "pmid:1"), ("pmid", "1"), ("doi", "10.1/B"), ("doi", "10.1/a")])
+def test_build_refuses_an_arm_record_that_is_in_the_registered_pool_and_writes_nothing(tmp_path, field, value):
+    root, scratch, expected = _full(tmp_path)
+    _arm_overlapping_the_pool(root, scratch, field, value)
+    with pytest.raises(RuntimeError, match=rf"share a {field} with the registered pool"):
+        arm.build(scratch, root, expected=expected)
+    assert not (root / "data" / "search" / "records_backward.csv").exists()
+    assert not (root / "outputs" / "backward_log.csv").exists()
