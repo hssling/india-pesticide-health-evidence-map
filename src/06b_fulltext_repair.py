@@ -24,7 +24,8 @@ source there and the report is where the repair is recorded.
 
 Requests to NCBI: one a second at most, User-Agent nexus-studies-search/1.0, no contact details. The script exits 1, naming
 the records, if any fetch failed, so a partial run can never read as a clean one. Re-running is safe: a repaired text is
-complete, so the second pass finds it `ok`.
+complete, so the second pass finds it `ok`, and the report then keeps the earlier `repaired` row (the counts found BEFORE the
+repair and the source it had) instead of overwriting the record of what was done.
 """
 import logging
 import shutil
@@ -65,6 +66,11 @@ def run(get, root=ROOT, sleep=time.sleep, clock=time.monotonic, threshold=0.10):
     (rows, failed): the report rows and the keys that got no verdict. Writes the report even when some fetches failed."""
     root = Path(root)
     superseded = root / "data_raw" / "fulltext" / "text_superseded"
+    report = root / "outputs" / "fulltext_completeness.csv"
+    repaired_before = {}  # a re-run finds a repaired text complete; the report keeps what the repair found and did
+    if report.exists():
+        earlier = pd.read_csv(report, dtype=str, keep_default_na=False)
+        repaired_before = {r["key"]: r for r in earlier.to_dict("records") if r["action"] == "repaired"}
     rows, failed, last = [], [], None
     for key, pmcid, source, path in candidates(root):
         row = {"key": key, "pmcid": pmcid, "source": source, "tokens_total": "", "tokens_present": "", "share": "",
@@ -82,6 +88,8 @@ def run(get, root=ROOT, sleep=time.sleep, clock=time.monotonic, threshold=0.10):
             row.update(tokens_total=total, tokens_present=present, share=f"{present / total:.4f}" if total else "")
             if not is_incomplete(stored, xml, threshold):
                 row["action"] = "ok" if total else "inapplicable"
+                if key in repaired_before and row["action"] == "ok":
+                    row.update(repaired_before[key])
                 continue
             text = repair_text(xml)
             if len(text) <= 200:
@@ -99,9 +107,8 @@ def run(get, root=ROOT, sleep=time.sleep, clock=time.monotonic, threshold=0.10):
             LOG.warning("%s (%s): %s: %s", key, pmcid, type(error).__name__, error)
             row["action"] = "fetch_failed"
             failed.append(key)
-    out = root / "outputs" / "fulltext_completeness.csv"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame(rows, columns=COLUMNS, dtype=str).to_csv(out, index=False, encoding="utf-8", lineterminator="\n")
+    report.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(rows, columns=COLUMNS, dtype=str).to_csv(report, index=False, encoding="utf-8", lineterminator="\n")
     return rows, failed
 
 

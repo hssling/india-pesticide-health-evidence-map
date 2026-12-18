@@ -212,11 +212,13 @@ def test_an_existing_superseded_text_is_never_overwritten(tmp_path):
     assert (root / "data_raw/fulltext/text/pmid_1.txt").read_text(encoding="utf-8") == LOST
 
 
-def test_a_second_run_finds_the_repaired_text_complete(tmp_path):
+def test_a_second_run_does_not_erase_the_record_of_the_repair(tmp_path):
     root = make_repo(tmp_path, [("pmid:1", "full", "epmc_oa", "PMC11", LOST)])
     go(root, {"11": jats()})
     rows, failed, _, _ = go(root, {"11": jats()})
-    assert failed == [] and rows[0]["action"] == "ok"
+    assert failed == [] and rows[0]["action"] == "repaired"  # the report keeps what the repair did, with the counts before it
+    assert (rows[0]["tokens_present"], rows[0]["tokens_total"]) == ("0", "6")
+    assert len(list((root / "data_raw/fulltext/text_superseded").iterdir())) == 1  # nothing superseded twice
 
 
 def test_requests_are_spaced_by_at_least_a_second(tmp_path):
