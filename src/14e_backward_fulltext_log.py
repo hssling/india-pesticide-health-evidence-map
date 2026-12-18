@@ -38,6 +38,8 @@ def counts(root=ROOT):
     if control.exists():  # the verdict of the one control request made at the start of the run (timestamp is in that file)
         verdict = pd.read_csv(control, dtype=str, keep_default_na=False).iloc[-1]
         rows["fulltext_epmc_control_healthy"] = (int(verdict["healthy"] == "True"), None)
+        if "forced" in verdict.index:  # the run was declared Europe-PMC-down by the operator (--epmc-down), whatever the control said
+            rows["fulltext_epmc_declared_down"] = (int(verdict["forced"] == "True"), None)
         rows["fulltext_epmc_control_http_status"] = (int(verdict["http_status"]), None)
         rows["fulltext_epmc_control_bytes"] = (int(verdict["bytes"]), None)
     return rows
