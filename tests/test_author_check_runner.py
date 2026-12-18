@@ -468,6 +468,36 @@ def test_the_overall_rate_is_over_the_eleven_compared_fields_so_the_verdict_cann
     assert not fields.loc["outcome", "redo"] and fields["n_applicable"].max() < MIN_APPLICABLE
 
 
+def test_when_the_overall_rate_fires_every_field_with_a_disagreement_is_redone_outcome_included(tmp_path):
+    """The plan: "every field with at least one disagreement is redone" is all twelve. The overall rate is computed on eleven (the verdict would
+    dilute it) but the remedy is not: an author who answered no on an outcome has registered a real disagreement."""
+    root = make_root(tmp_path, records=_records().iloc[:19])
+    ac.draw(root)
+
+    def edit(sample, key):
+        rows = _rows_of(sample, "association_record")
+        for j, f in enumerate(ELEVEN):
+            sample.at[rows[j], f] = "something else"
+        sample.at[rows[12], "outcome"] = "no"                     # one verdict disagreement, in 19 records: under the floor of 20 on its own
+    result = ac.score(root, answered(root, tmp_path, edit))
+    overall = result[result["scope"] == "overall"].iloc[0]
+    assert (overall["n_disagree"], overall["redo"]) == (11, True)                      # the eleven drive it; the verdict is not in it
+    fields = result[result["scope"] == "field"].set_index("name")
+    assert fields.loc["outcome", "n_applicable"] < MIN_APPLICABLE and fields.loc["outcome", "n_disagree"] == 1
+    assert sorted(fields.index[fields["redo"]]) == sorted(AUTHOR_CHECK_FIELDS)         # all twelve, outcome included
+    assert result.loc[result["scope"] == "outcome_verdict", "redo"].iloc[0]
+
+
+def test_an_outcome_disagreement_alone_does_not_fire_the_overall_fallback(tmp_path):
+    root = make_root(tmp_path, records=_records().iloc[:19])
+    ac.draw(root)
+
+    def edit(sample, key):
+        sample.at[_rows_of(sample, "association_record")[0], "outcome"] = "no"
+    result = ac.score(root, answered(root, tmp_path, edit))
+    assert not result["redo"].any()                      # one verdict in 19 records: no field qualifies, the overall (eleven fields) is 0
+
+
 def test_a_field_that_applies_to_fewer_than_20_sampled_records_is_reported_but_does_not_trigger_a_redo(tmp_path):
     rec = _records()
     rec["level"] = ["molecule" if i % 10 == 0 else "class" for i in range(len(rec))]

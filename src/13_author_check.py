@@ -40,10 +40,11 @@ outputs/author_check_disagreements.csv (every cell on which the author and the k
 outputs/author_check_wrong_exclusions.csv (the papers the author says should not have been excluded, with the reason code: the plan corrects
 each one and looks for the same code across all exclusions). Per field it gives the three denominators (records checked, blank in both, `n/a`
 in both, so the records where the field applies) and the rate over the records where it applies; `redo` is `pem.check.fields_to_redo`: a field
-whose rate is strictly above 5% with at least 20 applicable records, or, if none qualifies and the overall rate is above 5%, every compared
-field with a disagreement. The OVERALL rate is over the ELEVEN compared fields, not twelve: the `outcome` verdict is `yes` in the key for every
-record and would dilute a rate the plan uses as a decision (DEV-12). `outcome` has its own `outcome_verdict` row, labelled a verdict rate, and
-still redoes on its own per-field rule. The exclusions row COUNTS the papers judged wrongly excluded: it carries no rate (the plan says it is not one), enters no field
+whose rate is strictly above 5% with at least 20 applicable records, or, if none qualifies and the overall rate is above 5%, every field
+with a disagreement. The OVERALL rate is over the ELEVEN compared fields, not twelve: the `outcome` verdict is `yes` in the key for every
+record and would dilute a rate the plan uses as a decision (DEV-12). The REMEDY is not: when the overall rate fires, all twelve fields with a
+disagreement are redone, `outcome` included. `outcome` has its own `outcome_verdict` row, labelled a verdict rate, and also redoes on its own
+per-field rule. The exclusions row COUNTS the papers judged wrongly excluded: it carries no rate (the plan says it is not one), enters no field
 rate and no redo. Nothing is written unless the whole workbook can be scored. REFUSED: an answer cell that is not text (Excel turns a typed
 date or number into one; it would be scored as a disagreement with nothing flagged), a record with no answer in any field (it would score as
 twelve errors), an exclusion not answered yes or no, an item that was not drawn or whose paper is not the drawn one, a drawn item missing.
@@ -382,10 +383,13 @@ def score(root, returned, out=None) -> pd.DataFrame:
     rate, _ = error_rate(key_records, answers, fields=COMPARED)
     n_compared = int((bad_all["field"] != "outcome").sum())
     by_field = error_rate_by_field(key_records, answers)
-    redo = set(fields_to_redo(key_records, answers, fields=COMPARED))
     verdict = by_field.loc["outcome"]
-    if verdict["rate_applicable"] > THRESHOLD and verdict["n_applicable"] >= MIN_APPLICABLE:
-        redo.add("outcome")
+    # the redo, as pem.check.fields_to_redo but with the remedy over all twelve fields: every field that clears both gates on its own (outcome too),
+    # and, if none of the compared fields does and the overall rate over the eleven is above the threshold, every one of the twelve with a disagreement
+    qualifying = set(by_field.index[(by_field["rate_applicable"] > THRESHOLD) & (by_field["n_applicable"] >= MIN_APPLICABLE)])
+    redo = set(qualifying)
+    if not qualifying & set(COMPARED) and needs_redo(rate, THRESHOLD):
+        redo |= set(by_field.index[by_field["n_disagree"] > 0])
     verdicts = sample[sample["check_set"] == EXCLUSION]
     expected = set(key.loc[key["check_set"] == EXCLUSION, "item"])
     if len(verdicts) != len(set(verdicts["item"])) or set(verdicts["item"]) != expected:
