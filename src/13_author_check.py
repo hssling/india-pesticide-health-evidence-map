@@ -362,7 +362,7 @@ def score(root, returned, out=None) -> pd.DataFrame:
     not_drawn = sorted(set(sample["item"]) - set(drawn.index), key=int)
     if not_drawn:
         raise ValueError(f"items {not_drawn} were not drawn (not in the key)")
-    moved = sorted(i for i, p in zip(sample["item"], sample["paper"]) if drawn.at[i, "paper"] != p)
+    moved = sorted(i for i, p in zip(sample["item"], sample["paper"]) if i in drawn.index and drawn.at[i, "paper"] != p)
     if moved:
         raise ValueError(f"items {moved} are not the papers that were drawn for them: an item number or a paper was changed")
     answers = sample[sample["check_set"] == RECORD][["item", *fields]].rename(columns={"item": "record_id"})
