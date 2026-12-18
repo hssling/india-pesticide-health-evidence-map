@@ -334,6 +334,18 @@ def test_a_settled_correction_replaces_the_value_and_the_interval_rule_is_checke
     assert "interval" in text
 
 
+def test_a_correction_decision_none_blanks_a_number_but_is_the_value_of_effect_measure_and_no_value_of_direction():
+    # `none` is "the paper prints no value" for the numbers, and the controlled value of a paper that reports no measure (extract.md)
+    rows = [paper_row("P001"), assoc_row("P001", "DDT", direction="not_reported", direction_rule="not_applicable", ci_low="", ci_high="")]
+    blanked = one_study(rows, corrections=pd.DataFrame([correction(RID, "estimate", "2.1", "none")]))
+    assert blanked.loc[0, "estimate"] == ""
+    kept = one_study(rows, corrections=pd.DataFrame([correction(RID, "effect_measure", "OR", "None")]))
+    assert kept.loc[0, "effect_measure"] == "none"                      # kept as the value, not blanked
+    assert one_study(rows, corrections=pd.DataFrame([correction(RID, "effect_measure", "OR", "RR")])).loc[0, "effect_measure"] == "RR"
+    text = problems_of(rows, corrections=pd.DataFrame([correction(RID, "direction", "not_reported", "none")]))
+    assert "direction" in text and "none" in text
+
+
 def test_a_correction_with_no_decision_is_refused_and_so_is_a_stale_or_unknown_one():
     rows = [paper_row("P001"), assoc_row("P001", "DDT")]
     rid = RID
@@ -513,16 +525,36 @@ def test_rows_that_share_a_study_a_resolved_molecule_and_an_outcome_group_are_ma
 
 
 def test_what_the_extra_records_change_and_what_they_do_not():
-    """DEV-7, checked: two rows that resolve to ddt in one paper change the counts of RECORDS and nothing counted as studies."""
+    """DEV-7, checked: rows of one paper that resolve to one molecule or class change the counts of RECORDS and nothing counted as studies.
+
+    Five kinds of twin, each in its own paper so that every arm of the linkage code is exercised: main-layer molecule twin (p,p'-DDE and
+    p,p'-DDT), a twin whose two rows differ in direction (lindane positive, gamma-HCH null), a class twin (organochlorines and OCPs), a
+    biomarker twin (chlorpyrifos and its metabolite TCPy on genotoxicity) and an ecological twin (TCPy and chlorpyriphos, a design the
+    main counts leave out)."""
     twin = [paper_row("P001"), assoc_row("P001", "p,p'-DDE", estimate="1.5"), assoc_row("P001", "p,p'-DDT", estimate="2.5"),
-            paper_row("P002", exposure_route="residential"), assoc_row("P002", "chlorpyrifos", "parkinson", outcome_text="PD"),
-            assoc_row("P002", "chlorpyrifos", "genotoxicity", outcome_text="micronuclei")]
-    one = [r for r in twin if r.get("pesticide_as_named") != "p,p'-DDE"]
+            paper_row("P002", exposure_route="residential"), assoc_row("P002", "chlorpyrifos", "genotoxicity", outcome_text="micronuclei"),
+            assoc_row("P002", "TCPy", "genotoxicity", outcome_text="comet assay"),
+            paper_row("P003", design_group="ecological", design="ecological", comparison="yes"),
+            assoc_row("P003", "TCPy", "parkinson", outcome_text="PD"), assoc_row("P003", "chlorpyriphos", "parkinson", outcome_text="PD"),
+            paper_row("P004", design_group="cohort", design="cohort"),
+            assoc_row("P004", "lindane", "parkinson", outcome_text="PD"),
+            assoc_row("P004", "gamma-HCH", "parkinson", outcome_text="PD", estimate="1.0", ci_low="0.8", ci_high="1.3", direction="null"),
+            paper_row("P005", design_group="cross_sectional", design="cross-sectional"),
+            assoc_row("P005", "organochlorines", "breast_cancer", outcome_text="breast"), assoc_row("P005", "OCPs", "breast_cancer", outcome_text="breast")]
+    second_of_each_twin = {("P001", "p,p'-DDE"), ("P002", "TCPy"), ("P003", "chlorpyriphos"), ("P004", "gamma-HCH"), ("P005", "OCPs")}
+    one = [r for r in twin if (r["paper"], r["pesticide_as_named"]) not in second_of_each_twin]
     with_twin, collapsed = one_study(twin), one_study(one)
-    assert len(with_twin) == len(collapsed) + 1
-    targets = pd.DataFrame({"active": ["ddt", "chlorpyrifos", "malathion"], "tier": ["3", "3", "3"],
-                            "cls": ["organochlorine", "organophosphate", "organophosphate"]})
+    assert len(with_twin) == len(collapsed) + len(second_of_each_twin)          # every twin really is an extra record
+    assert set(with_twin["key_group_size"]) == {"2"} and set(collapsed["key_group_size"]) == {"1"}
+    targets = pd.DataFrame({"active": ["ddt", "chlorpyrifos", "malathion", "lindane"], "tier": ["3", "3", "3", "3"],
+                            "cls": ["organochlorine", "organophosphate", "organophosphate", "organochlorine"]})
     from pem import linkage
+    # the fixture is not vacuous on the ecological, biomarker and class arms: each arm sees a study the others do not
+    eco = linkage.ecological_coverage(with_twin, targets).set_index("active")["n_ecological_studies"]
+    assert eco["chlorpyrifos"] == 1 and eco.sum() == 1                               # one ecological study, two rows for it
+    head = linkage.headline(with_twin, targets)
+    assert head["sensitivity_ecological"] < head["n_no_study"] and head["sensitivity_biomarker"] < head["n_no_study"]
+    assert linkage.layer_overlap(with_twin) == 0 and linkage.status_shares(with_twin).shape[0] > 0
     for name in ("register_to_studies", "ecological_coverage"):
         pd.testing.assert_frame_equal(getattr(linkage, name)(with_twin, targets), getattr(linkage, name)(collapsed, targets))
     pd.testing.assert_frame_equal(linkage.status_shares(with_twin), linkage.status_shares(collapsed))
@@ -530,14 +562,18 @@ def test_what_the_extra_records_change_and_what_they_do_not():
     assert linkage.no_study_share(with_twin, targets, "3") == linkage.no_study_share(collapsed, targets, "3")
     assert linkage.layer_overlap(with_twin) == linkage.layer_overlap(collapsed)
     assert with_twin["study_id"].nunique() == collapsed["study_id"].nunique()
-    census = pd.DataFrame([("ddt", "rice", "registered_with_mrl", "field_crop")], columns=["pesticide_key", "crop_key", "category", "stratum"])
+    census = pd.DataFrame([("ddt", "rice", "registered_with_mrl", "field_crop"), ("lindane", "rice", "registered_with_mrl", "field_crop")],
+                          columns=["pesticide_key", "crop_key", "category", "stratum"])
     stub = lambda active: {"tier": "3", "basis": "x", "iarc_group": "", "epa_descriptor": "", "clp_carc": "", "clp_stot_re_ns": "",  # noqa: E731
                            "who_class": "", "ache_inhibitor": False}
     a = linkage.studies_to_register(with_twin, census, hazard=stub).set_index("active")
     b = linkage.studies_to_register(collapsed, census, hazard=stub).set_index("active")
     assert a.loc["ddt", "n_studies"] == b.loc["ddt", "n_studies"] == 1
+    assert a.loc["lindane", "n_studies"] == b.loc["lindane", "n_studies"] == 1
     assert (a.loc["ddt", "n_records"], b.loc["ddt", "n_records"]) == (2, 1)                       # what changes: records, and the direction tallies
     assert a.loc["ddt", "directions"] == "positive 2" and b.loc["ddt", "directions"] == "positive 1"
+    assert a.loc["lindane", "directions"] == "positive 1; null 1"                                  # a twin that differs in direction shows in the tally
+    assert b.loc["lindane", "directions"] == "positive 1"
 
 
 def test_the_unrunnable_list_must_agree_with_where_the_paper_went(tmp_path):
@@ -593,7 +629,7 @@ def test_the_two_documented_extra_log_fields_are_kept_and_counted(tmp_path):
     log = [{"key": "pmid:1", "field": "report_type", "pass1": "x", "pass2": "y", "decision": "full_paper", "reason": "r"},
            {"key": "pmid:1 | Brand | haem_cancer", "field": "pesticide_as_named_alias", "pass1": "", "pass2": "", "decision": "endosulfan", "reason": "label"},
            {"key": "pmid:1 | DDT | haem_cancer", "field": "agreed:estimate", "pass1": "2.1", "pass2": "2.1", "decision": "2.4", "reason": "Table 2"}]
-    root = make_root(tmp_path, adjudicated=[paper, assoc_row("pmid:1")], disagreements=disputes, log=log)
+    root = make_root(tmp_path, adjudicated=[paper, assoc_row("pmid:1", estimate="2.4")], disagreements=disputes, log=log)   # the row carries the change the log records
     rec.build(root)
     kept = pd.read_csv(root / "data" / "extraction" / "adjudication_log.csv", dtype=str, keep_default_na=False)
     assert set(kept["kind"]) == {"disagreement", "alias", "agreed_changed"}
@@ -725,3 +761,201 @@ def test_the_map_run_lists_the_included_papers_only_and_the_second_run_writes_th
     written = pd.read_csv(root / "data" / "extraction" / "population_map.csv", dtype=str, keep_default_na=False)
     assert list(written.columns) == ["label", "population_id", "reason"] and set(written["population_id"]) == {"G1"}
     assert len(table) == 2
+
+
+# ---- the adjudication log is compared with the rows that are analysed (fix round 1, I1) -------------------------------
+
+ROUTED = dict(exposure="chronic pesticide poisoning in sprayers")      # the rule routes this paper to the adjudicator
+
+
+def log_row(key, field, decision, reason="Table 2"):
+    return {"key": key, "field": field, "pass1": "x", "pass2": "y", "decision": decision, "reason": reason}
+
+
+def routed_root(tmp_path, log, adjudicated):
+    """A routed paper that is in agreed.csv and in the adjudicator's rows, with the given log."""
+    return make_root(tmp_path, agreed=[paper_row("pmid:1", **ROUTED), assoc_row("pmid:1")], adjudicated=adjudicated, log=log)
+
+
+def test_a_log_that_excludes_a_routed_paper_the_rows_include_stops_the_run_and_names_both_values(tmp_path):
+    root = routed_root(tmp_path, [log_row("pmid:1", "eligibility", "exclude acute_poisoning")],
+                       [paper_row("pmid:1", **ROUTED, eligibility="include", reason="include"), assoc_row("pmid:1")])
+    text = build_failure(root)
+    assert "pmid:1" in text and "eligibility" in text and "exclude acute_poisoning" in text and "include" in text
+    assert not (root / "data" / "extraction" / "records.csv").exists()
+
+
+def test_a_log_that_includes_a_routed_paper_the_rows_exclude_stops_the_run(tmp_path):
+    root = routed_root(tmp_path, [log_row("pmid:1", "eligibility", "include")],
+                       [paper_row("pmid:1", **ROUTED, eligibility="exclude", reason="acute_poisoning"), assoc_row("pmid:1")])
+    text = build_failure(root)
+    assert "pmid:1" in text and "eligibility" in text
+
+
+def test_a_log_that_names_one_exclusion_code_the_rows_give_another_stops_the_run(tmp_path):
+    root = routed_root(tmp_path, [log_row("pmid:1", "eligibility", "exclude acute_poisoning")],
+                       [paper_row("pmid:1", **ROUTED, eligibility="exclude", reason="poisoning_sequelae"), assoc_row("pmid:1")])
+    text = build_failure(root)
+    assert "acute_poisoning" in text and "poisoning_sequelae" in text
+
+
+def test_a_log_and_rows_that_agree_on_a_routed_paper_build(tmp_path):
+    excluded = routed_root(tmp_path / "x", [log_row("pmid:1", "eligibility", "exclude acute_poisoning")],
+                           [paper_row("pmid:1", **ROUTED, eligibility="exclude", reason="acute_poisoning"), assoc_row("pmid:1")])
+    rec.build(excluded)
+    status = pd.read_csv(excluded / "data" / "extraction" / "paper_status.csv", dtype=str, keep_default_na=False)
+    assert list(status["status"]) == ["excluded"]
+    included = routed_root(tmp_path / "i", [log_row("pmid:1", "eligibility", "Include")],
+                           [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1")])
+    rec.build(included)
+
+
+def test_a_log_decision_that_is_not_include_or_exclude_with_a_code_is_refused_for_eligibility(tmp_path):
+    # each decision is malformed on its own: the rows say what the decision nearly says, so only the form of the decision is wrong
+    excluded = paper_row("pmid:1", **ROUTED, eligibility="exclude", reason="acute_poisoning")
+    included = paper_row("pmid:1", **ROUTED)
+    cases = {"because": ("exclude acute_poisoning because it is acute", excluded), "keep": ("keep", included),
+             "madeup": ("exclude made_up_code", paper_row("pmid:1", **ROUTED, eligibility="exclude", reason="made_up_code")),
+             "none": ("none", included), "inccode": ("include acute_poisoning", included)}
+    for name, (bad, row) in cases.items():
+        root = routed_root(tmp_path / name, [log_row("pmid:1", "eligibility", bad)], [row, assoc_row("pmid:1")])
+        text = build_failure(root)
+        assert "eligibility" in text and "is not `include` or `exclude`" in text, (bad, text)
+
+
+def test_a_log_estimate_that_differs_from_the_adjudicated_row_stops_the_run_and_names_both(tmp_path):
+    key = "pmid:1 | DDT | haem_cancer"
+    root = make_root(tmp_path, adjudicated=[paper_row("pmid:1"), assoc_row("pmid:1", "DDT", estimate="2.1")],
+                     disagreements=[dispute("pmid:1", "estimate", "DDT", "haem_cancer", "association", "1.8", "2.1")],
+                     log=[log_row(key, "estimate", "1.8")])
+    text = build_failure(root)
+    assert key in text and "estimate" in text and "'1.8'" in text and "'2.1'" in text
+    assert not (root / "data" / "extraction" / "records.csv").exists()
+
+
+def test_log_numbers_are_compared_as_printed_numbers_1_8_is_1_80_and_not_1_83(tmp_path):
+    key = "pmid:1 | DDT | haem_cancer"
+    disputes = [dispute("pmid:1", "estimate", "DDT", "haem_cancer", "association", "1.8", "1.83")]
+    same = make_root(tmp_path / "same", adjudicated=[paper_row("pmid:1"), assoc_row("pmid:1", "DDT", estimate="1.80")],
+                     disagreements=disputes, log=[log_row(key, "estimate", "1.8")])
+    rec.build(same)
+    close = make_root(tmp_path / "close", adjudicated=[paper_row("pmid:1"), assoc_row("pmid:1", "DDT", estimate="1.83")],
+                      disagreements=disputes, log=[log_row(key, "estimate", "1.8")])
+    assert "1.83" in build_failure(close)
+
+
+def test_an_agreed_changed_log_row_is_compared_with_the_row_it_says_it_changed(tmp_path):
+    key = "pmid:1 | DDT | haem_cancer"
+    disputes = [dispute("pmid:1", "report_type", p1="full_paper", p2="short_report")]
+    base = [log_row("pmid:1", "report_type", "full_paper"), log_row(key, "agreed:estimate", "2.4")]
+    ok = make_root(tmp_path / "ok", adjudicated=[paper_row("pmid:1"), assoc_row("pmid:1", "DDT", estimate="2.4")], disagreements=disputes, log=base)
+    rec.build(ok)
+    stale = make_root(tmp_path / "stale", adjudicated=[paper_row("pmid:1"), assoc_row("pmid:1", "DDT", estimate="2.1")], disagreements=disputes, log=base)
+    text = build_failure(stale)
+    assert "agreed:estimate" in text and "'2.4'" in text and "'2.1'" in text
+
+
+def test_a_decision_none_means_a_blank_row_except_for_effect_measure_where_none_is_a_value(tmp_path):
+    key = "pmid:1 | DDT | haem_cancer"
+    disputes = [dispute("pmid:1", "ci_low", "DDT", "haem_cancer", "association", "1.1", ""),
+                dispute("pmid:1", "ci_high", "DDT", "haem_cancer", "association", "3.4", "")]
+    log = [log_row(key, "ci_low", "none"), log_row(key, "ci_high", "none")]
+    blank = assoc_row("pmid:1", "DDT", ci_low="", ci_high="", direction_rule="authors")
+    rec.build(make_root(tmp_path / "a", adjudicated=[paper_row("pmid:1"), blank], disagreements=disputes, log=log))
+    text = build_failure(make_root(tmp_path / "b", adjudicated=[paper_row("pmid:1"), assoc_row("pmid:1", "DDT")], disagreements=disputes, log=log))
+    assert "ci_low" in text and "ci_high" in text                      # the log says no interval, the row still prints one
+    em = [dispute("pmid:1", "effect_measure", "DDT", "haem_cancer", "association", "OR", "none")]
+    em_log = [log_row(key, "effect_measure", "none")]
+    none_row = assoc_row("pmid:1", "DDT", effect_measure="none", estimate="", ci_low="", ci_high="", direction="not_reported", direction_rule="not_applicable")
+    rec.build(make_root(tmp_path / "c", adjudicated=[paper_row("pmid:1"), none_row], disagreements=em, log=em_log))
+    blank_em = assoc_row("pmid:1", "DDT", effect_measure="", estimate="", ci_low="", ci_high="", direction="not_reported", direction_rule="not_applicable")
+    assert "effect_measure" in build_failure(make_root(tmp_path / "d", adjudicated=[paper_row("pmid:1"), blank_em], disagreements=em, log=em_log))
+
+
+def test_log_text_is_compared_without_case_or_spacing_as_verify_compare_does(tmp_path):
+    key = "pmid:1 | DDT | haem_cancer"
+    disputes = [dispute("pmid:1", "effect_measure", "DDT", "haem_cancer", "association", "OR", "RR")]
+    rec.build(make_root(tmp_path, adjudicated=[paper_row("pmid:1"), assoc_row("pmid:1", "DDT", effect_measure="OR")], disagreements=disputes,
+                        log=[log_row(key, "effect_measure", " or ")]))
+
+
+def test_a_state_list_in_the_log_is_compared_without_order_and_a_paper_field_by_the_paper_row(tmp_path):
+    disputes = [dispute("pmid:1", "state", p1="Kerala; Punjab", p2="Kerala")]
+    ok = make_root(tmp_path / "ok", adjudicated=[paper_row("pmid:1", state="Punjab, Kerala"), assoc_row("pmid:1")], disagreements=disputes,
+                   log=[log_row("pmid:1", "state", "Kerala; Punjab")])
+    rec.build(ok)
+    off = make_root(tmp_path / "off", adjudicated=[paper_row("pmid:1", state="Kerala"), assoc_row("pmid:1")], disagreements=disputes,
+                    log=[log_row("pmid:1", "state", "Kerala; Punjab")])
+    assert "state" in build_failure(off)
+
+
+def test_a_disagreement_on_a_row_the_adjudicator_dropped_is_not_a_mismatch_but_an_agreed_change_to_one_is(tmp_path):
+    key = "pmid:1 | endosulfan | parkinson"
+    disputes = [dispute("pmid:1", "estimate", "endosulfan", "parkinson", "association", "1.8", "2.1")]
+    rows = [paper_row("pmid:1"), assoc_row("pmid:1", "DDT")]            # the adjudicator wrote no endosulfan row: the rows settle it
+    rec.build(make_root(tmp_path / "a", adjudicated=rows, disagreements=disputes, log=[log_row(key, "estimate", "1.8")]))
+    text = build_failure(make_root(tmp_path / "b", adjudicated=rows, disagreements=[dispute("pmid:1", "report_type", p1="a", p2="b")],
+                                   log=[log_row("pmid:1", "report_type", "full_paper"), log_row(key, "agreed:estimate", "1.8")]))
+    assert key in text and "agreed:estimate" in text
+
+
+def test_a_log_row_for_an_association_column_needs_a_key_that_names_the_row(tmp_path):
+    disputes = [dispute("pmid:1", "report_type", p1="full_paper", p2="short_report")]
+    log = [log_row("pmid:1", "report_type", "full_paper"), log_row("pmid:1", "agreed:estimate", "2.1")]
+    text = build_failure(make_root(tmp_path, adjudicated=[paper_row("pmid:1"), assoc_row("pmid:1")], disagreements=disputes, log=log))
+    assert "agreed:estimate" in text and "key must be" in text
+
+
+# ---- guards on the records path whose removal used to leave the suite green (fix round 1, I3) --------------------------
+
+def test_the_linkage_codes_own_checks_run_on_the_resolved_records_at_build_time():
+    # `increased` is not a direction; nothing else in 09 reads the value, so only linkage._records can refuse it here
+    rows = [paper_row("P001"), assoc_row("P001", "DDT", direction="increased", direction_rule="interval")]
+    text = problems_of(rows)
+    assert "direction" in text and "increased" in text
+
+
+def test_an_unresolved_record_that_holds_a_class_is_refused_by_the_record_check():
+    unresolved = one_study([paper_row("P001"), assoc_row("P001", "Fictional Trade Name XZ-9")])
+    rec.check_records(unresolved)
+    with pytest.raises(ValueError, match="unresolved"):
+        rec.check_records(unresolved.assign(cls="organophosphate"))      # unresolved means no class yet: a class here would be a guess
+
+
+def test_a_retraction_removes_a_paper_the_rule_had_already_excluded_and_it_is_then_not_a_full_text_exclusion():
+    rows = [paper_row("P001", human="no", eligibility="include"), assoc_row("P001"), paper_row("P002"), assoc_row("P002", "endosulfan")]
+    tables = rec.build_tables(frame(rows), pmap("Pop P001", "Pop P002"), retracted={"P001": "pubmed_type:Retracted Publication"})
+    status = tables.status.set_index("paper")
+    assert status.loc["P001", "status"] == "retracted"                  # its own PRISMA line, not `excluded` for animal_or_in_vitro
+    assert tables.exclusions.empty
+    assert (tables.counts["retracted"], tables.counts["excluded"]) == (1, 0)
+
+
+def test_an_unresolved_name_named_in_two_reports_of_one_study_is_one_record_and_two_different_ones_are_two():
+    unresolved = "Fictional Trade Name XZ-9"
+    rows = [paper_row("P001", population="A"), assoc_row("P001", unresolved, estimate="2.1"),
+            paper_row("P002", population="B", report_type="short_report"), assoc_row("P002", unresolved, estimate="9.9")]
+    shared = pd.DataFrame({"label": ["A", "B"], "population_id": ["G1", "G1"], "reason": "x"})
+    records = rec.reconcile_studies(frame(rows), shared)
+    assert len(records) == 1 and records.loc[0, "paper"] == "P001" and records.loc[0, "estimate"] == "2.1"   # the same name: the primary's record
+    # two different unresolved names in two reports of one study are two records: the key holds the name as printed
+    rows[3] = assoc_row("P002", "Other Brand 7", estimate="9.9")
+    both = rec.reconcile_studies(frame(rows), shared)
+    assert set(both["record_id"]) == {f"P001 | {unresolved.lower()} | haem_cancer", "P002 | other brand 7 | haem_cancer"}
+
+
+def test_the_later_report_supplies_a_record_when_non_primary_reports_tie_on_type_and_text():
+    rows = frame([paper_row("P001", population="A"), assoc_row("P001", "DDT"),
+                  paper_row("P002", population="B", report_type="short_report"), assoc_row("P002", "endosulfan", estimate="3.0"),
+                  paper_row("P003", population="C", report_type="short_report"), assoc_row("P003", "endosulfan", estimate="4.0")])
+    rows["year"] = [{"P001": "2010", "P002": "2012", "P003": "2018"}[p] if t == "paper" else "" for p, t in zip(rows["paper"], rows["row_type"])]
+    shared = pd.DataFrame({"label": ["A", "B", "C"], "population_id": ["G1"] * 3, "reason": "x"})
+    records = rec.reconcile_studies(rows, shared).set_index("active")
+    assert records.loc["endosulfan", "paper"] == "P003"                  # the 2018 short report, not the 2012 one
+
+
+def test_an_eligibility_log_row_for_a_paper_nobody_routed_is_refused(tmp_path):
+    agreed = [paper_row("pmid:2"), assoc_row("pmid:2")]
+    root = make_root(tmp_path, agreed=agreed, log=[log_row("pmid:2", "eligibility", "include")])
+    text = build_failure(root)
+    assert "pmid:2" in text and "eligibility" in text and "routed paper's eligibility" in text

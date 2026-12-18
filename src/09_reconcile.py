@@ -26,6 +26,9 @@ adjudicator reads those too), never any other. For every paper with adjudicated 
 rows are taken wholesale (paper-level replacement, not row-level precedence): an agreed row the adjudicator left out stays out. rule_unrunnable.csv must say the same as disagreements.csv about
 where each paper went. Every disagreement on a real extraction column must have a log row with a decision; the informational
 `rule_verdict` and `rule:<part>` lines are not log rows and are dropped from the log kept here.
+The log is also COMPARED with the rows that are analysed (`check_log_against_rows`): the decision a log row records must equal the value of that field
+in the adjudicated row (numbers as `pem.check.verify_compare` reads them), and a routed paper's eligibility decision must match its eligibility and
+reason; a difference stops the run, naming the paper, the field and both values.
 
 WHICH PAPERS ARE STUDIES. The rule (`pem.evidence.screen`) decides, on the paper row as it stands, with three exceptions that name
 what the rule cannot see: a reader's `duplicate_text` or `not_obtained_text` stands without it; a paper the rule cannot run on stands
@@ -55,6 +58,7 @@ everything is consistent: every problem found is raised together.
 """
 import csv
 import importlib
+import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -63,9 +67,9 @@ import pandas as pd
 
 from import_guard import assert_pem_is_local
 from pem import linkage
-from pem.check import VERIFY_FIELDS, _cell
-from pem.evidence import (_FULLTEXT_RANK, _REPORT_RANK, BIOMARKER_GROUPS, EXTRACT_COLUMNS, OUTCOME_GROUPS, ROUTING_CODES,
-                          direction_rule_problem, link_reports, ohat_tier, record_layer, screen)
+from pem.check import VERIFY_FIELDS, _cell, verify_compare
+from pem.evidence import (_FULLTEXT_RANK, _REPORT_RANK, ASSOCIATION_COLUMNS, BIOMARKER_GROUPS, EXTRACT_COLUMNS, OUTCOME_GROUPS,
+                          PAPER_COLUMNS, ROUTING_CODES, direction_rule_problem, link_reports, ohat_tier, record_layer, screen)
 from pem.linkage import RECORD_COLUMNS
 from pem.names import class_can_host_a_study, known_classes, resolve
 
@@ -90,6 +94,9 @@ UNRESOLVED_COLUMNS = ["record_id", "paper", "pesticide_as_named", "outcome_group
 LOG_COLUMNS = ["key", "field", "pass1", "pass2", "decision", "reason"]
 CORRECTION_COLUMNS = ["record_id", "field", "primary", "verifier", "decision", "reason"]
 SETTLEMENT_COLUMNS = ["paper", "pesticide_as_named", "level", "cls", "reason"]
+# the verified fields on which a decision of `none` means "no value": blank the field. For effect_measure `none` is itself the
+# value (docs/prompts/extract.md); for direction it is no value at all and is refused.
+BLANK_WHEN_NONE = ("estimate", "ci_low", "ci_high")
 
 
 def _n(value) -> str:
@@ -208,7 +215,14 @@ def _apply_corrections(assoc, corrections, problems):
                             f"{assoc.at[index[rid], name]!r}")
         else:
             decision = c["decision"].strip()
-            assoc.at[index[rid], name] = "" if decision.lower() == "none" else decision
+            if decision.lower() != "none":
+                assoc.at[index[rid], name] = decision
+            elif name in BLANK_WHEN_NONE:
+                assoc.at[index[rid], name] = ""          # `none` means "the paper prints no value"
+            elif name == "effect_measure":
+                assoc.at[index[rid], name] = "none"       # `none` IS the controlled value of a paper that reports no measure
+            else:
+                problems.append(f"corrections: {rid} / {name}: `none` is not a value of {name}; give the direction the paper reports")
     return assoc
 
 
@@ -503,6 +517,63 @@ def clean_log(log, disagreements, routed_papers_set, adjudicated_rows=None) -> t
     return pd.DataFrame(rows, columns=LOG_COLUMNS + ["kind"]), problems
 
 
+def _eligibility_problem(decision, row) -> str | None:
+    """Why an adjudicator's eligibility decision (`include`, or `exclude` followed by one exclusion code) is not what the paper row says."""
+    tokens = [t for t in re.split(r"[\s:;,]+", str(decision).strip().lower()) if t]
+    verb, code = (tokens[0] if tokens else ""), (tokens[1:] or [""])
+    if verb not in ("include", "exclude") or len(code) > 1 or (verb == "include" and code[0]) or (code[0] and code[0] not in EXCLUSION_CODES):
+        return f"the log decision {decision!r} is not `include` or `exclude` followed by one of the codes {EXCLUSION_CODES}"
+    if _n(row["eligibility"]) != verb or (code[0] and _n(row["reason"]) != code[0]):
+        return f"the log says {decision!r} but the paper row says eligibility {row['eligibility']!r}, reason {row['reason']!r}"
+    return None
+
+
+def check_log_against_rows(kept_log, rows) -> list:
+    """Problems where the adjudicator's log and the rows that will be analysed disagree. The log is what the adjudicator says they
+    decided, the rows are what is counted: if they differ one of them is wrong and nothing computed from either can be trusted.
+
+    Compared, for every `disagreement`, `routing` and `agreed_changed` line, the log `decision` with the same field of the row it names
+    (a paper's row for a paper column, the association row `paper | pesticide | outcome group` for an association column), numbers as
+    `pem.check.verify_compare` compares them (1.8 is 1.80; 1.83 is not 1.8), a State list without order (as 07 does), text without
+    case or spacing; a decision `none` means a blank row except for effect_measure, where `none` is the value. An eligibility
+    decision is `include`, or `exclude` and one code, and is compared with the row's eligibility and reason. `alias` lines name no
+    row. A `disagreement` line about an association row the adjudicator did not write is settled by the rows, as a `row` line is, and
+    is not a mismatch; an `agreed:` change to a row that is not there is."""
+    problems, left, right = [], [], []
+    papers = {r["paper"]: r for r in rows[rows["row_type"] == "paper"].to_dict("records")}
+    assoc = {row_id(r["paper"], r["pesticide_as_named"], r["outcome_group"]): r
+             for r in rows[rows["row_type"] == "association"].to_dict("records")}
+    for r in kept_log[kept_log["kind"] != "alias"].to_dict("records"):
+        key, name = " ".join(r["key"].split()), r["field"].strip()
+        column = name[len("agreed:"):] if r["kind"] == "agreed_changed" else name
+        parts = [p.strip() for p in key.split(" | ")]
+        where = f"adjudication.csv: {key!r} / {name!r}"
+        if column in PAPER_COLUMNS:
+            row = papers.get(parts[0])
+        elif len(parts) == 3:
+            row = assoc.get(row_id(*parts))
+        else:
+            problems.append(f"{where}: {column} is an association column, so the key must be `paper | pesticide | outcome group`")
+            continue
+        if row is None:
+            if r["kind"] != "disagreement":
+                problems.append(f"{where}: the rows to be analysed have no such row")
+            continue
+        if column == "eligibility":
+            why = _eligibility_problem(r["decision"], row)
+            if why:
+                problems.append(f"{where}: {why}")
+            continue
+        decision = "" if r["decision"].strip().lower() == "none" and column != "effect_measure" else r["decision"]
+        left.append({"record_id": str(len(left)), "value": eb._canonical(column, decision), "_where": where, "_log": r["decision"]})
+        right.append({"record_id": str(len(right)), "value": eb._canonical(column, row[column]), "_row": row[column]})
+    if left:
+        for diff in verify_compare(pd.DataFrame(left), pd.DataFrame(right), fields=("value",)).to_dict("records"):
+            i = int(diff["record_id"])
+            problems.append(f"{left[i]['_where']}: the log decides {left[i]['_log']!r} but the row to be analysed says {right[i]['_row']!r}")
+    return problems
+
+
 def read_retractions(path, keys):
     """(retracted: paper -> signal, number of papers whose latest check was `unreachable`, date of the latest block, problems). A retraction
     in ANY block stands: the check is sensitive on purpose, and a later clean answer does not undo an earlier retraction."""
@@ -550,7 +621,7 @@ def load_inputs(root=None, with_corrections=True, need_map=True):
     log = _read(paths["log"]) if paths["log"].exists() else pd.DataFrame(columns=LOG_COLUMNS)
     kept_log, log_problems = clean_log(log, disagreements, routed_agreed | set(disagreements["paper"]))
     retracted, unreachable, checked, retraction_problems = read_retractions(paths["retractions"], manifest["key"])
-    problems = log_problems + retraction_problems
+    problems = log_problems + check_log_against_rows(kept_log, rows) + retraction_problems
     if problems:
         raise ValueError("; ".join(problems))
     kwargs = {"rows": rows, "adjudicated": set(adjudicated["paper"]), "retracted": retracted,
