@@ -129,7 +129,7 @@ def test_a_backward_record_is_never_written_into_the_registered_pool(tmp_path):
     assert set(written["sources"]) == {"backward"}
     assert not set(written["key"]) & set(pd.read_csv(pool, dtype=str, keep_default_na=False)["key"])
     assert dict(zip(log["stage"], log["count"])) == expected
-    assert list(pd.read_csv(root / "outputs" / "backward_log.csv", dtype=str)["stage"]) == list(expected)
+    assert list(pd.read_csv(root / "outputs" / "backward_log.csv", dtype=str)["stage"]) == list(expected) + ["kept_without_any_metadata", "kept_no_identifier_with_title"]
 
 
 def test_the_funnel_is_computed_from_the_data_and_a_wrong_figure_stops_the_build(tmp_path):

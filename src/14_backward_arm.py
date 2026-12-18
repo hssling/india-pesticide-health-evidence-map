@@ -35,6 +35,7 @@ from pathlib import Path
 import pandas as pd
 
 from import_guard import assert_pem_is_local
+from pem.backward import has_no_metadata
 
 ROOT = Path(__file__).resolve().parents[1]
 COLUMNS = ["key", "pmid", "doi", "title", "year", "journal", "language", "pmcid", "pub_types", "sources"]
@@ -147,6 +148,15 @@ def _funnel(scratch, root, kept):
             "kept_by_pass2_only": split["pass2_only"]}
 
 
+def identifier_split(table):
+    """The kept records with no PMID and no DOI, split by what retrieval can still use: one wholly empty (no title or year
+    either; `pem.backward` refuses it by name) and the rest title-only, which a title search can find. Computed from the table."""
+    rows = table.to_dict("records")
+    bare = [r for r in rows if not r["pmid"].strip() and not r["doi"].strip()]
+    return {"kept_without_any_metadata": sum(has_no_metadata(r) for r in bare),
+            "kept_no_identifier_with_title": sum(not has_no_metadata(r) for r in bare)}
+
+
 def assert_disjoint(arm, pool):
     """Raise if any arm record shares a key, a PMID or a DOI with the registered pool."""
     for field, norm in (("key", str), ("pmid", str), ("doi", _doi)):
@@ -201,6 +211,7 @@ def build(scratch, root=ROOT, expected=None):
     log = pd.DataFrame({"stage": list(expected), "count": [computed[s] for s in expected],
                         "dev14_figure": [expected[s] for s in expected]})
     update_log(root, {s: (computed[s], expected[s]) for s in expected})
+    update_log(root, {k: (v, None) for k, v in identifier_split(table).items()})
     return table, log
 
 

@@ -64,6 +64,7 @@ from pathlib import Path
 import pandas as pd
 
 from import_guard import assert_pem_is_local
+from pem.backward import UnretrievableRecord, refuse_if_unretrievable
 from pem.fetch import http_get
 from pem.fulltext import EPMC_XML, PMC_XML, _file_name, fetch
 
@@ -233,6 +234,15 @@ def run(get, get_bytes, root=ROOT, clock=time.monotonic):
                 rows[record["key"]] = {"key": record["key"], "fulltext_status": "full",
                                        "source": source if source not in ("", "not_obtained", "fetch_failed") else "resumed",
                                        "path": relative}
+                write()
+                continue
+            try:
+                refuse_if_unretrievable(record)  # a record with nothing to search or join on: refused by name, never searched
+            except UnretrievableRecord as refusal:
+                LOG.warning("%s", refusal)
+                status = status_of({"text": None, "abstract": record["abstract"]})
+                counts[status] += 1
+                rows[record["key"]] = {"key": record["key"], "fulltext_status": status, "source": "refused_no_metadata", "path": ""}
                 write()
                 continue
             watcher.start_record()
