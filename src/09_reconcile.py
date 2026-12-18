@@ -604,18 +604,24 @@ def check_rows_against_log(kept_log, agreed, adjudicated) -> list:
         compares it with the row);
       - an association row the adjudicator ADDED (its id is not among the readers' rows of that paper) must be named by an
         `agreed:<column>` line or a `pesticide_as_named_alias` line with its own key (the only kinds of line a three-part key can carry here), AND
-        every compared value it carries must be accounted for: equal to that column of a row the adjudicator dropped from the same paper
-        and outcome group (a rename carries its numbers over), or given its own `agreed:<column>` line for the new row. A line for one
+        every compared value it carries must be accounted for, by its own `agreed:<column>` line for the new row or by ONE source row:
+        a row the adjudicator dropped from the same paper and outcome group, which `pem.names.resolve` could not place (`unresolved`, the
+        only case `adjudicate.md` offers an alias for: a trade name, a local name, an unusual spelling) and which the new row's
+        `pesticide_as_named_alias` line renames. The source is the same row for every carried value (never a column from one dropped row and a
+        column from another), is never a row the adjudicator kept, and is never a molecule or class the code had already placed: renaming
+        one of those carries nothing over, so every populated value of the new row needs its own `agreed:<column>` line. A line for one
         column therefore never licenses another. A RENAMED row is a dropped row and an added row, and is judged as an added row.
         A row the adjudicator DROPPED stays dropped without a line (documented: the paper's rows are replaced wholesale).
     NOT covered, by construction: a paper the readers disputed has no agreed rows, so a row the adjudicator adds there has nothing to be
     compared with in this table (07's pass1.csv and pass2.csv hold the readers' rows; they are not read here)."""
-    problems, declared, named = [], set(), set()
+    problems, declared, named, aliased = [], set(), set(), set()
     for r in kept_log.to_dict("records"):
         key, name = " ".join(r["key"].split()), r["field"].strip()
         parts = [p.strip() for p in key.split(" | ")]
         if len(parts) == 3:
             named.add(row_id(*parts))
+            if r["kind"] == "alias":
+                aliased.add(row_id(*parts))
         if r["kind"] == "routing":
             declared.update({(parts[0], "eligibility"), (parts[0], "reason")})
         elif r["kind"] == "agreed_changed":
@@ -647,13 +653,17 @@ def check_rows_against_log(kept_log, agreed, adjudicated) -> list:
                 if rid not in named:
                     problems.append(f"adjudication.csv: {shown!r}: the adjudicator added this row (or renamed one: the readers' rows of {paper} "
                                     "do not include it) and the log has no `agreed:<column>` or alias line naming it")
-                carried = [r for r in dropped if _n(r["outcome_group"]) == _n(now["outcome_group"])]
-                for column in eb.ASSOCIATION_FIELDS:
-                    if _n(eb._canonical(column, now[column])) and (rid, column) not in declared \
-                            and not any(same(column, r[column], now[column]) for r in carried):
-                        problems.append(f"adjudication.csv: {shown!r} / {column}: the adjudicator added this row (or renamed one) with "
-                                        f"{column} {now[column]!r}, which no row it dropped from this paper and outcome group has, and the log "
-                                        f"has no `agreed:{column}` line for the new row")
+                # a value is accounted for by its own `agreed:` line, or carried over from ONE dropped row that the alias line licenses
+                sources = [r for r in dropped if rid in aliased and _n(r["outcome_group"]) == _n(now["outcome_group"])
+                           and resolve(r["pesticide_as_named"]).level == UNRESOLVED]
+                owing = [[c for c in eb.ASSOCIATION_FIELDS if _n(eb._canonical(c, now[c])) and (rid, c) not in declared
+                          and not same(c, src[c], now[c])] for src in sources] or [[c for c in eb.ASSOCIATION_FIELDS
+                          if _n(eb._canonical(c, now[c])) and (rid, c) not in declared]]
+                for column in min(owing, key=len):
+                    problems.append(f"adjudication.csv: {shown!r} / {column}: the adjudicator added this row (or renamed one) with "
+                                    f"{column} {now[column]!r}, which is not carried over from the one dropped row (same paper and outcome group, a name the "
+                                    f"code could not place) that this row's alias line renames, and the log has no `agreed:{column}` line "
+                                    "for the new row")
                 continue
             for column in eb.ASSOCIATION_FIELDS:
                 if not same(column, was[column], now[column]) and (rid, column) not in declared:

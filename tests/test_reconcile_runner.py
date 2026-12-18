@@ -1022,7 +1022,7 @@ def test_a_renamed_or_added_row_on_an_agreed_paper_stops_the_run_unless_the_log_
     silent = build_failure(routed_root(tmp_path / "b", [], renamed))
     assert "p,p'-DDT" in silent and "added" in silent
     new_key = "pmid:1 | p,p'-DDT | haem_cancer"
-    rec.build(routed_root(tmp_path / "c", [agreed_changed(new_key, "estimate", "9.9")], renamed))      # the rename is logged
+    rec.build(routed_root(tmp_path / "c", [agreed_changed(new_key, c, v) for c, v in {**NUMBERS, "estimate": "9.9"}.items()], renamed))   # logged
     extra = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1"), assoc_row("pmid:1", "endosulfan", "parkinson")]
     assert "endosulfan" in build_failure(routed_root(tmp_path / "d", [], extra))                         # a plain addition is the same
 
@@ -1049,44 +1049,113 @@ def test_a_paper_column_log_row_is_compared_with_the_row_of_the_paper_it_names_a
 
 # ---- fix round 3: the new row's own numbers need their own lines (F5), and the reverse loop sees every routed paper (F6) -----
 
+U1, U2 = "Fictional Trade Name XZ-9", "Fictional Trade Name QQ-1"      # names the code cannot place: the case `adjudicate.md` offers an alias for
+NUMBERS = dict(effect_measure="OR", estimate="2.1", ci_low="1.1", ci_high="3.4", direction="positive", direction_rule="interval")
+
+
+def unresolved_root(tmp_path, agreed, adjudicated, log):
+    """A routed paper whose agreed rows are `agreed` and whose adjudicated rows are `adjudicated` (association rows only)."""
+    return make_root(tmp_path, agreed=[paper_row("pmid:1", **ROUTED)] + agreed, adjudicated=[paper_row("pmid:1", **ROUTED)] + adjudicated, log=log)
+
+
+def alias(name, group="haem_cancer", decision="chlorpyrifos"):
+    return log_row(f"pmid:1 | {name} | {group}", "pesticide_as_named_alias", decision)
+
+
+def own_lines(name, group="haem_cancer", **columns):
+    return [agreed_changed(f"pmid:1 | {name} | {group}", c, v) for c, v in columns.items()]
+
+
 def test_an_added_or_renamed_row_needs_a_line_for_each_number_it_carries_and_a_line_for_direction_does_not_cover_the_estimate(tmp_path):
+    from pem.names import resolve
+    assert resolve(U1).level == "unresolved" and resolve(U2).level == "unresolved" and resolve("DDT").level == "molecule"     # the premise
     # F5 / probe A: DDT renamed p,p'-DDT, estimate 2.1 -> 9.9, and the only line is `agreed:direction` for the new key
     new_key = "pmid:1 | p,p'-DDT | haem_cancer"
     renamed = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1", "p,p'-DDT", estimate="9.9")]
     probe = build_failure(routed_root(tmp_path / "a", [agreed_changed(new_key, "direction", "positive")], renamed))
     assert "p,p'-DDT" in probe and "estimate" in probe and "'9.9'" in probe and "no `agreed:estimate` line for the new row" in probe
     assert not (tmp_path / "a" / "data" / "extraction" / "records.csv").exists()
-    # a rename that carries every number over from the row it dropped needs only a line that names it ...
-    same_numbers = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1", "p,p'-DDT")]
-    rec.build(routed_root(tmp_path / "b", [log_row(new_key, "pesticide_as_named_alias", "DDT")], same_numbers))
-    assert "no `agreed:<column>` or alias line naming it" in build_failure(routed_root(tmp_path / "d", [], same_numbers))
-    # ... a number it does not carry over needs its own line, and a line for another column does not cover it
-    moved = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1", "p,p'-DDT", ci_high="9.9")]
-    other = build_failure(routed_root(tmp_path / "e", [agreed_changed(new_key, "estimate", "2.1")], moved))
+    # an unresolved name renamed to its active ingredient carries its own numbers over and needs only the alias line that names it ...
+    legit = unresolved_root(tmp_path / "b", [assoc_row("pmid:1", U1)], [assoc_row("pmid:1", "chlorpyrifos")], [alias("chlorpyrifos")])
+    rec.build(legit)
+    records = pd.read_csv(legit / "data" / "extraction" / "records.csv", dtype=str, keep_default_na=False)
+    assert list(records["estimate"]) == ["2.1"] and list(records["pesticide_as_named"]) == ["chlorpyrifos"]
+    # ... and without that line it is refused, with every number it carries named
+    no_line = build_failure(unresolved_root(tmp_path / "c", [assoc_row("pmid:1", U1)], [assoc_row("pmid:1", "chlorpyrifos")], []))
+    assert "no `agreed:<column>` or alias line naming it" in no_line
+    # a number it does not carry over needs its own line, and a line for another column does not cover it
+    moved = [assoc_row("pmid:1", "chlorpyrifos", ci_high="9.9")]
+    other = build_failure(unresolved_root(tmp_path / "e", [assoc_row("pmid:1", U1)], moved,
+                                          [alias("chlorpyrifos")] + own_lines("chlorpyrifos", estimate="2.1")))
     assert "ci_high" in other and "'9.9'" in other and "no `agreed:ci_high` line for the new row" in other
-    rec.build(routed_root(tmp_path / "f", [agreed_changed(new_key, "ci_high", "9.9")], moved))
+    rec.build(unresolved_root(tmp_path / "f", [assoc_row("pmid:1", U1)], moved, [alias("chlorpyrifos")] + own_lines("chlorpyrifos", ci_high="9.9")))
     # a plain addition in another outcome group has nothing to carry over: every populated number needs a line
     added = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1"), assoc_row("pmid:1", "endosulfan", "parkinson", estimate="3.3")]
     text = build_failure(routed_root(tmp_path / "g", [agreed_changed("pmid:1 | endosulfan | parkinson", "estimate", "3.3")], added))
     assert "endosulfan" in text and "ci_low" in text and "ci_high" in text and "direction" in text
     assert "no `agreed:estimate` line" not in text                                        # the one number it did log is not refused
-    every = [agreed_changed("pmid:1 | endosulfan | parkinson", c, v)
-             for c, v in (("effect_measure", "OR"), ("estimate", "3.3"), ("ci_low", "1.1"), ("ci_high", "3.4"),
-                          ("direction", "positive"), ("direction_rule", "interval"))]
+    every = own_lines("endosulfan", "parkinson", **{**NUMBERS, "estimate": "3.3"})
     rec.build(routed_root(tmp_path / "h", every, added))
-    # numbers carried over from a dropped row of ANOTHER outcome group are not a rename: the same estimate under a new group needs its line
-    regrouped = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1", "p,p'-DDT", "parkinson")]
-    text = build_failure(routed_root(tmp_path / "i", [agreed_changed("pmid:1 | p,p'-DDT | parkinson", "direction", "positive")], regrouped))
+    # numbers of a dropped row of ANOTHER outcome group are not carried over: the same estimate under a new group needs its line
+    regrouped = unresolved_root(tmp_path / "i", [assoc_row("pmid:1", U1)], [assoc_row("pmid:1", "chlorpyrifos", "parkinson")],
+                                [alias("chlorpyrifos", "parkinson")])
+    text = build_failure(regrouped)
     assert "parkinson" in text and "no `agreed:estimate` line for the new row" in text
-    # and with two dropped rows in the group, a number taken from the second one is carried over as well as one from the first
-    two = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1"), assoc_row("pmid:1", "endosulfan", estimate="3.3")]
-    renamed_two = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1", "p,p'-DDE", estimate="3.3")]
-    rec.build(make_root(tmp_path / "j", agreed=two, adjudicated=renamed_two,
-                        log=[log_row("pmid:1 | p,p'-DDE | haem_cancer", "pesticide_as_named_alias", "DDE")]))
+    # with two dropped rows in the group the source is whichever one the new row's numbers all come from, the second as well as the first
+    two = [assoc_row("pmid:1", U1), assoc_row("pmid:1", U2, estimate="3.3", ci_low="2.0", ci_high="5.0")]
+    second = [assoc_row("pmid:1", "chlorpyrifos", estimate="3.3", ci_low="2.0", ci_high="5.0")]
+    rec.build(unresolved_root(tmp_path / "j", two, second, [alias("chlorpyrifos")]))
     # a number carried over is the same number however it is printed (2.10 is 2.1), and a value the new row leaves blank is nothing to account for
-    printed = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1", "p,p'-DDT", estimate="2.10", ci_low="", ci_high="", direction_rule="authors")]
-    rec.build(routed_root(tmp_path / "k", [log_row(new_key, "pesticide_as_named_alias", "DDT"), agreed_changed(new_key, "direction_rule", "authors")],
-                          printed))
+    printed = [assoc_row("pmid:1", "chlorpyrifos", estimate="2.10", ci_low="", ci_high="", direction_rule="authors")]
+    rec.build(unresolved_root(tmp_path / "k", [assoc_row("pmid:1", U1)], printed,
+                              [alias("chlorpyrifos")] + own_lines("chlorpyrifos", direction_rule="authors")))
+
+
+def test_a_rename_carries_the_numbers_of_one_dropped_row_and_only_of_an_unresolved_one_F7(tmp_path):
+    # F7: `any()` per column across the dropped rows let a rename take a column from here and a column from there, and an alias line
+    # licensed the rename of a molecule the code had already placed. Setups of the re-review's Q1-Q3, with the controls beside them.
+    two_unresolved = [assoc_row("pmid:1", U1, estimate="2.1", ci_low="1.1", ci_high="3.4"),
+                      assoc_row("pmid:1", U2, estimate="9.9", ci_low="5.0", ci_high="12.0")]
+    # Q1: estimate 9.9 (the second row's) with the first row's interval 1.1-3.4
+    q1 = [assoc_row("pmid:1", "chlorpyrifos", estimate="9.9", ci_low="1.1", ci_high="3.4")]
+    text = build_failure(unresolved_root(tmp_path / "q1", two_unresolved, q1, [alias("chlorpyrifos")]))
+    assert "pmid:1 | chlorpyrifos | haem_cancer" in text and "/ estimate" in text and "'9.9'" in text
+    # Q3: the numbers mixed the other way, as much from each row, still refused
+    q3 = [assoc_row("pmid:1", "chlorpyrifos", estimate="2.1", ci_low="5.0", ci_high="12.0")]
+    text = build_failure(unresolved_root(tmp_path / "q3", two_unresolved, q3, [alias("chlorpyrifos")]))
+    assert "pmid:1 | chlorpyrifos | haem_cancer" in text and ("/ ci_low" in text or "/ estimate" in text)
+    # controls: all of one row's numbers builds (either row); an estimate no dropped row holds is refused
+    rec.build(unresolved_root(tmp_path / "ok1", two_unresolved, [assoc_row("pmid:1", "chlorpyrifos", estimate="2.1", ci_low="1.1", ci_high="3.4")],
+                              [alias("chlorpyrifos")]))
+    rec.build(unresolved_root(tmp_path / "ok2", two_unresolved, [assoc_row("pmid:1", "chlorpyrifos", estimate="9.9", ci_low="5.0", ci_high="12.0")],
+                              [alias("chlorpyrifos")]))
+    seven = [assoc_row("pmid:1", "chlorpyrifos", estimate="7.7", ci_low="1.1", ci_high="3.4")]
+    assert "/ estimate" in build_failure(unresolved_root(tmp_path / "c7", two_unresolved, seven, [alias("chlorpyrifos")]))
+    # Q2: DDT and lindane are placed by the code, so neither can be what an alias renames: all of lindane's numbers under another name is refused
+    placed = [assoc_row("pmid:1", "DDT"), assoc_row("pmid:1", "lindane", estimate="9.9", ci_low="5.0", ci_high="12.0")]
+    q2 = [assoc_row("pmid:1", "p,p'-DDT", estimate="9.9", ci_low="5.0", ci_high="12.0")]
+    text = build_failure(unresolved_root(tmp_path / "q2", placed, q2, [alias("p,p'-DDT", decision="DDT")]))
+    assert "pmid:1 | p,p'-DDT | haem_cancer" in text and "/ estimate" in text and "/ ci_low" in text
+    assert "no `agreed:estimate` line for the new row" in text
+    # ... unless every number is logged on its own
+    rec.build(unresolved_root(tmp_path / "q2ok", placed, q2, [alias("p,p'-DDT", decision="DDT")] + own_lines(
+        "p,p'-DDT", **{**NUMBERS, "estimate": "9.9", "ci_low": "5.0", "ci_high": "12.0"})))
+
+
+def test_a_row_the_adjudicator_kept_is_not_a_source_and_a_line_for_another_row_of_the_paper_does_not_name_a_new_one(tmp_path):
+    # X1: the readers' unresolved row stays; a new row with its numbers is not a rename of it
+    kept = [assoc_row("pmid:1", U1), assoc_row("pmid:1", "chlorpyrifos")]
+    text = build_failure(unresolved_root(tmp_path / "x1", [assoc_row("pmid:1", U1)], kept, [alias("chlorpyrifos")]))
+    assert "pmid:1 | chlorpyrifos | haem_cancer" in text and "/ estimate" in text
+    rec.build(unresolved_root(tmp_path / "x1ok", [assoc_row("pmid:1", U1)], [assoc_row("pmid:1", "chlorpyrifos")], [alias("chlorpyrifos")]))
+    # X3: the log has lines for the paper (a paper column, and another row's estimate) but none for the new row
+    agreed = [assoc_row("pmid:1", "DDT")]
+    adjudicated = [paper_row("pmid:1", **ROUTED, state="Punjab"), assoc_row("pmid:1", "DDT", estimate="9.9"), assoc_row("pmid:1", "endosulfan", "parkinson")]
+    log = [agreed_changed("pmid:1", "state", "Punjab"), agreed_changed(KEY, "estimate", "9.9")]
+    root = make_root(tmp_path / "x3", agreed=[paper_row("pmid:1", **ROUTED)] + agreed, adjudicated=adjudicated, log=log)
+    text = build_failure(root)
+    assert "pmid:1 | endosulfan | parkinson" in text and "no `agreed:<column>` or alias line naming it" in text
+    assert "pmid:1 | DDT | haem_cancer" not in text
 
 
 def routed_pair(tmp_path, log, adjudicated):
