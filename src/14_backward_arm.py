@@ -1,0 +1,218 @@
+"""Phase 2, Task 15, step 1: the backward-citation arm enters the pipeline as its OWN table.
+
+Run: PYTHONPATH=src python src/14_backward_arm.py <scratch root>   (NOT with -I, which ignores PYTHONPATH; see import_guard).
+There is no default for the scratch root: the round's screening data (abstracts, the readers' decision files) live outside the
+repository because third-party abstracts are never committed, and a missing argument must not be hidden by a guess.
+
+The scratch root holds the screened arm:
+  data/search/records.csv                       the 1,652 screened records (sources = backward), no abstracts
+  data/screening/batch_index.csv                batch_id (R####), key, batch_file, pass
+  data_raw/screening/decisions/pass1|pass2/*.csv  the two readers' decisions (id, decision, reason)
+  (data_raw/screening/decisions_void/ is the audit copy of a voided file and is never read)
+The repository holds the provenance in data_raw/backward/ (refs_included.csv, refs_reviews.csv, review_relevance.csv,
+candidates.csv; git-ignored) and the registered pool in data/search/records.csv.
+
+The plan (docs/ANALYSIS_PLAN.md line 194) says a record goes to full text if EITHER pass keeps it, so the arm is the UNION of
+the two passes. The passes are joined by record id through the batch index, never by batch file: ids are the same in both passes
+(the index maps every id to one key in both), while a record sits in a different batch file in each pass.
+
+Writes
+  data/search/records_backward.csv   the kept records, the same ten columns as the registered pool, sources = backward
+  outputs/backward_log.csv           stage, count, dev14_figure: one row per funnel stage (docs/DEVIATIONS.md DEV-14); later
+                                     steps add their own rows (metadata fill, retraction check) under their own stage names
+It NEVER writes into data/search/records.csv: that file is the 3,160 records of the four registered searches and the hand search,
+its count is pinned in tests and in Fig. 1, and appending would silently restate the registered-search accounting. An arm record
+that shares a key, a PMID or a DOI with the pool raises. Every funnel stage is computed from the data and compared with the figure
+DEV-14 records; a difference raises, naming both numbers, and nothing is written.
+Re-running is safe: if records_backward.csv exists and describes the same records it is left as it is (so fetched metadata
+survives); if it describes different records the run raises.
+"""
+import csv
+import re
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+from import_guard import assert_pem_is_local
+
+ROOT = Path(__file__).resolve().parents[1]
+COLUMNS = ["key", "pmid", "doi", "title", "year", "journal", "language", "pmcid", "pub_types", "sources"]
+IDENTITY = ["key", "pmid", "doi", "title", "year", "sources"]  # what a rebuild must reproduce; the rest is fetched later
+LOG_COLUMNS = ["stage", "count", "dev14_figure"]
+DECISIONS = ("include", "exclude")
+# The funnel as DEV-14 records it (docs/DEVIATIONS.md, "The funnel, in numbers"), in order.
+DEV14 = {"unique_references": 13107, "after_country_filter": 2361, "new_not_in_pool": 2057, "to_screen": 1684,
+         "after_key_dedup": 1652, "kept": 178, "kept_by_both": 111, "kept_by_pass1_only": 20, "kept_by_pass2_only": 47}
+
+
+def _read(path, **kw):
+    return pd.read_csv(path, dtype=str, keep_default_na=False, **kw)
+
+
+def check_stage(stage, computed, expected):
+    """Raise if the computed count of a funnel stage is not the figure DEV-14 records, naming both."""
+    if computed != expected:
+        raise RuntimeError(f"funnel stage {stage!r}: computed {computed:,} but DEV-14 records {expected:,}. Nothing was written")
+
+
+def _index(scratch):
+    """{pass number: {id: key}} from batch_index.csv; the two passes must hold the same ids and map each to the same key."""
+    table = _read(Path(scratch) / "data" / "screening" / "batch_index.csv")
+    by_pass = {n: dict(zip(g["batch_id"], g["key"])) for n, g in table.groupby("pass")}
+    if set(by_pass) != {"1", "2"}:
+        raise ValueError(f"batch_index.csv must hold passes 1 and 2, not {sorted(by_pass)}")
+    for number, g in table.groupby("pass"):
+        if g["batch_id"].duplicated().any():
+            raise ValueError(f"batch_index.csv lists an id twice in pass {number}")
+    if set(by_pass["1"]) != set(by_pass["2"]):
+        raise ValueError("the two passes do not cover the same record ids")
+    for i, key in by_pass["1"].items():
+        if by_pass["2"][i] != key:
+            raise ValueError(f"{i} is {key!r} in pass 1 but {by_pass['2'][i]!r} in pass 2: the passes must be joined on one key")
+    return by_pass
+
+
+def read_pass(folder, expected_ids):
+    """{id: decision} from every CSV in one pass folder: every expected id exactly once, nothing else, include or exclude."""
+    found = {}
+    for path in sorted(Path(folder).glob("*.csv")):
+        with open(path, encoding="utf-8-sig", newline="") as fh:
+            reader = csv.DictReader(fh)
+            if reader.fieldnames is None or not {"id", "decision"} <= set(reader.fieldnames):
+                raise ValueError(f"{path.name} needs the columns id and decision, not {reader.fieldnames}")
+            for row in reader:
+                i, decision = row["id"].strip(), row["decision"].strip().lower()
+                if decision not in DECISIONS:
+                    raise ValueError(f"{path.name} {i}: decision must be include or exclude, not {decision!r}")
+                if i in found:
+                    raise ValueError(f"{i} decided twice in {folder}")
+                found[i] = decision
+    missing, unknown = set(expected_ids) - set(found), set(found) - set(expected_ids)
+    if missing:
+        raise ValueError(f"{len(missing)} records missing from {folder}, for example {sorted(missing)[:5]}")
+    if unknown:
+        raise ValueError(f"unknown records in {folder}: {sorted(unknown)[:5]}")
+    return found
+
+
+def _decisions(scratch):
+    scratch = Path(scratch)
+    index = _index(scratch)
+    folders = scratch / "data_raw" / "screening" / "decisions"
+    return index["1"], read_pass(folders / "pass1", index["1"]), read_pass(folders / "pass2", index["2"])
+
+
+def backward_kept(scratch):
+    """The record ids either pass kept (the plan's rule: a record goes to full text if either pass keeps it), sorted."""
+    _, one, two = _decisions(scratch)
+    return sorted(i for i in one if "include" in (one[i], two[i]))
+
+
+def pass_split(scratch):
+    """How many of the kept records were kept by both passes, by pass 1 alone and by pass 2 alone."""
+    _, one, two = _decisions(scratch)
+    return {"both": sum(one[i] == two[i] == "include" for i in one),
+            "pass1_only": sum(one[i] == "include" and two[i] != "include" for i in one),
+            "pass2_only": sum(two[i] == "include" and one[i] != "include" for i in one)}
+
+
+def _doi(value):
+    return re.sub(r"^https?://(dx\.)?doi\.org/", "", str(value).strip().lower())
+
+
+def _funnel(scratch, root, kept):
+    """The computed count of every funnel stage, each from the data."""
+    back = Path(root) / "data_raw" / "backward"
+    relevance = _read(back / "review_relevance.csv")
+    relevant = set(relevance.loc[relevance["relevant"] == "yes", "key"])
+    reviews = _read(back / "refs_reviews.csv")
+    refs = pd.concat([_read(back / "refs_included.csv"), reviews[reviews["source_key"].isin(relevant)]])
+    refs = refs.drop_duplicates("ref_id")
+    domestic = refs[refs["india_signal"] != "foreign"]
+    pool = _read(Path(root) / "data" / "search" / "records.csv")
+    pmids, dois = set(pool["pmid"]) - {""}, {_doi(d) for d in pool["doi"]} - {""}
+    in_pool = domestic.apply(lambda r: (r["pmid"] != "" and r["pmid"] in pmids) or (r["doi"] != "" and _doi(r["doi"]) in dois),
+                             axis=1)
+    new = domestic[~in_pool]
+    candidates = _read(back / "candidates.csv")
+    if set(new["ref_id"]) != set(candidates["ref_id"]):
+        raise RuntimeError("the references not already in the registered pool are not the rows of candidates.csv. "
+                           "Nothing was written")
+    records = _read(Path(scratch) / "data" / "search" / "records.csv")
+    split = pass_split(scratch)
+    return {"unique_references": len(refs), "after_country_filter": len(domestic), "new_not_in_pool": len(new),
+            "to_screen": int((candidates["topical"] != "drop_not_topical").sum()), "after_key_dedup": len(records),
+            "kept": len(kept), "kept_by_both": split["both"], "kept_by_pass1_only": split["pass1_only"],
+            "kept_by_pass2_only": split["pass2_only"]}
+
+
+def assert_disjoint(arm, pool):
+    """Raise if any arm record shares a key, a PMID or a DOI with the registered pool."""
+    for field, norm in (("key", str), ("pmid", str), ("doi", _doi)):
+        shared = ({norm(v) for v in arm[field]} & {norm(v) for v in pool[field]}) - {""}
+        if shared:
+            raise RuntimeError(f"{len(shared)} backward record(s) share a {field} with the registered pool, e.g. "
+                               f"{sorted(shared)[:3]}: the arm is by construction disjoint from the registered pool. "
+                               "Nothing was written")
+
+
+def update_log(root, rows):
+    """Replace or add `rows` ({stage: (count, dev14_figure)}) in outputs/backward_log.csv; other rows are kept, in order."""
+    path = Path(root) / "outputs" / "backward_log.csv"
+    log = _read(path) if path.exists() else pd.DataFrame(columns=LOG_COLUMNS, dtype=str)
+    for stage, (count, figure) in rows.items():
+        row = {"stage": stage, "count": str(count), "dev14_figure": "" if figure is None else str(figure)}
+        if (log["stage"] == stage).any():
+            log.loc[log["stage"] == stage, ["count", "dev14_figure"]] = [row["count"], row["dev14_figure"]]
+        else:
+            log = pd.concat([log, pd.DataFrame([row])], ignore_index=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    log[LOG_COLUMNS].to_csv(path, index=False, encoding="utf-8", lineterminator="\n")
+
+
+def build(scratch, root=ROOT, expected=None):
+    """Compute the funnel, check it against DEV-14, write records_backward.csv and the funnel rows of backward_log.csv.
+    Returns (arm table, funnel log with integer counts). Nothing is written unless every check passes."""
+    expected = DEV14 if expected is None else expected
+    scratch, root = Path(scratch), Path(root)
+    keys, one, two = _decisions(scratch)
+    kept_ids = [i for i in one if "include" in (one[i], two[i])]
+    computed = _funnel(scratch, root, kept_ids)
+    for stage, figure in expected.items():
+        check_stage(stage, computed[stage], figure)
+    screened = _read(scratch / "data" / "search" / "records.csv")
+    if list(screened.columns) != COLUMNS or set(screened["sources"]) != {"backward"} or screened["key"].duplicated().any():
+        raise RuntimeError("the screened records must have the ten pool columns, one row per key, sources = backward")
+    kept_keys = {keys[i] for i in kept_ids}
+    if not kept_keys <= set(screened["key"]):
+        raise RuntimeError("a kept record is not in the screened records")
+    table = screened[screened["key"].isin(kept_keys)].reset_index(drop=True)
+    assert_disjoint(table, _read(root / "data" / "search" / "records.csv"))
+    path = root / "data" / "search" / "records_backward.csv"
+    if path.exists():
+        existing = _read(path)
+        if list(existing["key"]) != list(table["key"]) or not existing[IDENTITY].equals(table[IDENTITY]):
+            raise RuntimeError(f"{path} describes different records from the passes' union; it differs, so nothing was "
+                               "written. Remove it on purpose to rebuild")
+        table = existing
+    else:
+        table.to_csv(path, index=False, encoding="utf-8", lineterminator="\n")
+    log = pd.DataFrame({"stage": list(expected), "count": [computed[s] for s in expected],
+                        "dev14_figure": [expected[s] for s in expected]})
+    update_log(root, {s: (computed[s], expected[s]) for s in expected})
+    return table, log
+
+
+def main(argv):
+    assert_pem_is_local()
+    if len(argv) != 1:
+        sys.exit("usage: python src/14_backward_arm.py <scratch root holding data/ and data_raw/ of the screened backward round>")
+    table, log = build(argv[0])
+    for stage, count in zip(log["stage"], log["count"]):
+        print(f"{count:>7,}  {stage}")
+    print(f"wrote data/search/records_backward.csv ({len(table)} records) and outputs/backward_log.csv")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
