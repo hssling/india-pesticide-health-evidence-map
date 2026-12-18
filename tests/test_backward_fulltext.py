@@ -213,3 +213,85 @@ def test_the_abstract_builder_reads_the_screening_batches_through_the_index(tmp_
     (scratch / "data_raw/screening/batches/pass1/B01.txt").write_text("### R0001\nT: One\nA: x\n", encoding="utf-8")
     with pytest.raises(RuntimeError, match="pmid:2"):
         absbuild.build(scratch, root)
+
+
+def test_the_log_rows_are_computed_from_the_status_file_and_refuse_an_unsettled_one(tmp_path):
+    log = importlib.import_module("14e_backward_fulltext_log")
+    root = make_arm(tmp_path, [("pmid:5", "5", "", "Five", "2001", "", "a"), ("title::", "", "", "", "", "", ""),
+                               ("pmid:6", "6", "", "Six", "2002", "", "")])
+    pd.DataFrame({"key": ["pmid:5"], "fulltext_status": ["full"], "source": ["epmc_oa"], "path": ["x"]}).to_csv(
+        root / "data/fulltext/status_backward.csv", index=False)
+    with pytest.raises(RuntimeError, match="1 rows, not the arm's 3"):
+        log.counts(root)  # a run that stopped part-way is refused by count
+    pd.DataFrame({"key": ["pmid:5", "title::", "pmid:6"], "fulltext_status": ["abstract_only", "not_obtained_text", "full"],
+                  "source": ["not_obtained", "refused_no_metadata", "epmc_oa"], "path": ["", "", "x"]}).to_csv(
+        root / "data/fulltext/status_backward.csv", index=False)
+    rows = log.counts(root)
+    assert rows["fulltext_records"][0] == 3 and rows["fulltext_status_full"][0] == 1
+    assert rows["fulltext_source_refused_no_metadata"][0] == 1 and rows["fulltext_title_resolved"][0] == 0
+    pd.DataFrame({"key": ["pmid:5", "title::", "pmid:6"], "fulltext_status": ["retrieval_failed", "not_obtained_text", "full"],
+                  "source": ["fetch_failed", "refused_no_metadata", "epmc_oa"], "path": ["", "", "x"]}).to_csv(
+        root / "data/fulltext/status_backward.csv", index=False)
+    with pytest.raises(RuntimeError, match="retrieval_failed"):
+        log.counts(root)
+
+
+# ---- Europe PMC unavailable for a run (18-19 December 2026: fullTextXML answered 500 with an HTML page that contains "<body") --------
+
+HTML_500 = "<html><head><title>500</title></head><body><h1>Internal Server Error</h1></body></html>"
+
+
+def test_an_html_error_page_is_not_a_jats_body_even_though_it_contains_the_characters():
+    assert "<body" in HTML_500 and not fulltext.has_jats_body(HTML_500)
+    assert not fulltext.has_jats_body("<html><body>ok</body></html>")  # well-formed, but not a JATS article
+    assert not fulltext.has_jats_body("<article><front/></article>")  # an article with no body element
+    assert fulltext.has_jats_body(JATS)
+
+
+def test_the_control_reports_status_size_and_time_once_and_is_healthy_only_on_a_jats_body():
+    def down(url):
+        raise urllib.error.HTTPError(url, 500, "err", None, __import__("io").BytesIO(HTML_500.encode()))
+
+    verdict = fulltext.epmc_control(down)
+    assert (verdict["healthy"], verdict["http_status"], verdict["bytes"]) == (False, 500, len(HTML_500)) and verdict["timestamp"]
+    assert fulltext.epmc_control(lambda url: HTML_500)["healthy"] is False  # a 200 outage page is not health
+    assert fulltext.epmc_control(lambda url: JATS)["healthy"] is True
+
+
+def test_with_europe_pmc_unavailable_it_is_never_asked_and_no_absence_is_recorded_on_its_word(tmp_path):
+    root = make_arm(tmp_path, [("pmid:5", "5", "10.5/x", "Five", "2001", "PMC5", "An abstract."),
+                               ("pmid:6", "6", "", "Six", "2002", "", "An abstract.")])
+    calls = []
+
+    def get(url):
+        calls.append(url)
+        not_found(url)  # PubMed Central and OpenAlex answer: no such document
+
+    counts = fulltext.run(get, lambda u: b"", root, arm=True, epmc_available=False)
+    assert not any("europepmc" in u and "fullTextXML" in u for u in calls)
+    assert any("eutils" in u for u in calls) and any("openalex" in u for u in calls)  # the other two sources were asked
+    table = read_arm_status(root).set_index("key")
+    assert (table.at["pmid:5", "fulltext_status"], table.at["pmid:5", "source"]) == ("abstract_only", "epmc_unavailable")
+    assert table.at["pmid:6", "source"] == "not_obtained"  # no PMCID: Europe PMC's full text was never a route for it
+    assert counts["epmc_unavailable"] == 1 and counts["retrieval_failed"] == 0
+
+
+def test_an_unavailable_europe_pmc_does_not_stop_pubmed_central_from_serving_the_text(tmp_path):
+    root = make_arm(tmp_path, [("pmid:5", "5", "", "Five", "2001", "PMC5", "An abstract.")])
+
+    def get(url):
+        if "eutils" in url:
+            return JATS
+        not_found(url)
+
+    fulltext.run(get, lambda u: b"", root, arm=True, epmc_available=False)
+    row = read_arm_status(root).iloc[0]
+    assert (row["fulltext_status"], row["source"]) == ("full", "pmc")
+
+
+def test_a_later_run_with_europe_pmc_back_retries_the_record_the_first_run_could_not_ask(tmp_path):
+    root = make_arm(tmp_path, [("pmid:5", "5", "", "Five", "2001", "PMC5", "An abstract.")])
+    fulltext.run(lambda u: not_found(u), lambda u: b"", root, arm=True, epmc_available=False)
+    fulltext.run(lambda u: JATS if "europepmc" in u else not_found(u), lambda u: b"", root, arm=True)
+    row = read_arm_status(root).iloc[0]
+    assert (row["fulltext_status"], row["source"]) == ("full", "epmc_oa")

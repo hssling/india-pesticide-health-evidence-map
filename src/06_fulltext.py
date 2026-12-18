@@ -155,6 +155,44 @@ CONTROL_PMCIDS = ("PMC2927996", "PMC6618179")  # old, stable, open-access record
 CONTROL_TTL = 120  # seconds one control result is reused
 
 
+def has_jats_body(text):
+    """True if `text` parses as XML and holds a `<body>` ELEMENT. Not a search for the characters "<body": an HTML error page
+    contains them (Europe PMC's 500 page, about 19.6 kB, does), and a 200 page that happens to be well-formed XHTML has an `html`
+    root, not a JATS `article`."""
+    try:
+        root = ET.fromstring(text)
+    except (ET.ParseError, ValueError, TypeError):
+        return False
+    return root.tag.rsplit("}", 1)[-1] == "article" and any(el.tag.rsplit("}", 1)[-1] == "body" for el in root.iter())
+
+
+class EpmcSkipped(urllib.error.URLError):
+    """Europe PMC's full-text endpoint was not asked, because the control request at the start of the run failed."""
+
+
+def epmc_control(get=http_get, now=time.time):
+    """One control request per run. Returns {"timestamp", "pmcid", "http_status", "bytes", "healthy"} for the first control record
+    that serves a JATS article with a body, else for the last one tried (status 0 for a timeout or connection error)."""
+    verdict = {}
+    for pmcid in CONTROL_PMCIDS:
+        verdict = {"timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(now())), "pmcid": pmcid, "http_status": 200,
+                   "bytes": 0, "healthy": False}
+        try:
+            body = get(EPMC_XML.format(pmcid))
+            verdict["bytes"], verdict["healthy"] = len(body.encode("utf-8")), has_jats_body(body)
+        except urllib.error.HTTPError as error:
+            verdict["http_status"] = error.code
+            try:
+                verdict["bytes"] = len(error.read())
+            except Exception:  # noqa: BLE001 - the size of an error page is context, not evidence
+                verdict["bytes"] = 0
+        except Exception:  # noqa: BLE001 - a timeout or a refused connection is a failed control
+            verdict["http_status"] = 0
+        if verdict["healthy"]:
+            break
+    return verdict
+
+
 def _service_of(url):
     """'epmc' or 'pmc' for the two full-text URLs the 5xx rule covers, else None."""
     if url.startswith(EPMC_XML.split("{}")[0]) and url.endswith("/fullTextXML"):
@@ -186,9 +224,7 @@ class Watcher:
         ok = False
         for url in urls:
             try:
-                body = self.get(url)
-                ET.fromstring(body)
-                ok = "<body" in body
+                ok = has_jats_body(self.get(url))
             except Exception:  # noqa: BLE001 - a control that errors in any way says the service is not healthy
                 ok = False
             if ok:
@@ -227,7 +263,7 @@ def require_pdf_reader():
 TITLE_COLUMNS = ["key", "pmid", "pmcid", "doi", "via"]
 
 
-def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False):
+def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False, epmc_available=True):
     """Fetch what is not yet on disk. Returns {"already_on_disk", "fetched", "abstract_only", "not_obtained_text",
     "retrieval_failed"}: `already_on_disk` records were skipped, `fetched` got a text in this run, and the rest are the
     records still without one (retrieval_failed: a transport failure stopped the look, so the answer is not "no open copy").
@@ -238,7 +274,12 @@ def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False):
     data_raw/fulltext/backward/ (away from the registered pool's, whose sanitised file names could collide). The registered
     data/fulltext/status.csv is never written. The same fetch runs, with one addition: a record that has a title and no PMID, DOI
     or PMCID has its title searched (`pem.titlelookup`: Europe PMC, then OpenAlex, exact title only) to learn the identifiers,
-    which are written to data/fulltext/title_resolution_backward.csv; the count is returned as `title_resolved`."""
+    which are written to data/fulltext/title_resolution_backward.csv; the count is returned as `title_resolved`.
+
+    `epmc_available=False` (arm runs only; `main` sets it when the control request fails at the start of the run) means Europe PMC's
+    full-text endpoint is not asked at all. A record that then has no text from PubMed Central or OpenAlex is written with source
+    `epmc_unavailable`, never `not_obtained`: the Europe PMC leg did not run, so the record has not been found to lack an open
+    copy there. Such a record is retried by any later run (it has no text on disk), which is the top-up once the service is back."""
     require_pdf_reader()
     root = Path(root)
     records = load_kept(root, arm=arm)
@@ -257,6 +298,7 @@ def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False):
     resolved = {}  # key -> {pmid, pmcid, doi, via}: what a title search found (arm only)
     if arm:
         counts["title_resolved"] = 0
+        counts["epmc_unavailable"] = 0
         if title_path.exists():
             resolved = pd.read_csv(title_path, dtype=str, keep_default_na=False).set_index("key").to_dict("index")
         resolved = {k: v for k, v in resolved.items() if k in wanted}
@@ -292,17 +334,25 @@ def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False):
                 continue
             watcher.start_record()
             failures = watcher.failures
+            skipped = []
+
+            def getter(url, _watcher=watcher, _skipped=skipped):
+                if not epmc_available and _service_of(url) == "epmc":
+                    _skipped.append(url)
+                    raise EpmcSkipped("Europe PMC full text unavailable in this run (control failed)")
+                return _watcher(url)
+
             text, source, error_seen = None, "not_obtained", None
             try:
                 searched = record
                 has_author_pdf = (author_dir / f"{_file_name(record['key'])}.pdf").exists()
                 if arm and not has_author_pdf and not any((record.get(f) or "").strip() for f in ("pmid", "doi", "pmcid")):
-                    found, via = resolve_by_title(record, watcher)  # the refusal above lets only a titled record reach here
+                    found, via = resolve_by_title(record, getter)  # the refusal above lets only a titled record reach here
                     if found:
                         searched = {**record, **{f: v for f, v in found.items() if v}}
                         resolved[record["key"]] = {"pmid": found["pmid"], "pmcid": found["pmcid"], "doi": found["doi"], "via": via}
                         counts["title_resolved"] += 1
-                text, source = fetch(searched, watcher, author_dir, get_bytes=get_bytes, oa_dir=oa_dir)
+                text, source = fetch(searched, getter, author_dir, get_bytes=get_bytes, oa_dir=oa_dir)
             except Exception as error:  # noqa: BLE001 - one record's failure must not stop the run or lose the others
                 error_seen = error
                 LOG.warning("%s: fetch raised (%s: %s)", record["key"], type(error).__name__, error)
@@ -316,6 +366,9 @@ def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False):
                 source = "fetch_failed"
             if source == "not_obtained" and text is None and watcher.record_level:
                 source = f"{watcher.record_level[0][0]}_5xx_record_level"  # an absence, told apart from a plain no-open-copy
+            if source == "not_obtained" and text is None and skipped:
+                source = "epmc_unavailable"  # the Europe PMC leg did not run; PubMed Central and OpenAlex gave nothing
+                counts["epmc_unavailable"] += 1
             if source == "fetch_failed":
                 status = "retrieval_failed"
             else:
@@ -341,8 +394,16 @@ def main(argv):
     if argv not in ([], ["--arm"]):
         sys.exit("usage: python src/06_fulltext.py [--arm]  (safe to re-run: texts already on disk are skipped; --arm retrieves the "
                  "backward-citation arm into data/fulltext/status_backward.csv and leaves status.csv alone)")
-    counts = run(http_get, lambda url: http_get(url, raw=True), **({"arm": True} if argv else {}))
+    extra = {}
     if argv:
+        verdict = epmc_control()
+        print(f"Europe PMC control: {verdict}")
+        path = ROOT / "data" / "fulltext" / "epmc_control_backward.csv"
+        pd.DataFrame([verdict]).to_csv(path, index=False, encoding="utf-8", lineterminator="\n")
+        extra = {"arm": True, "epmc_available": verdict["healthy"]}
+    counts = run(http_get, lambda url: http_get(url, raw=True), **extra)
+    if argv:
+        print(f"{counts['epmc_unavailable']:5d}  without text with the Europe PMC leg not run (epmc_unavailable): a top-up run is owed")
         print(f"{counts['title_resolved']:5d}  identifiers found by an exact title search (data/fulltext/title_resolution_backward.csv)")
     print(f"{counts['already_on_disk']:5d}  already on disk (skipped)")
     print(f"{counts['fetched']:5d}  fetched in this run")
