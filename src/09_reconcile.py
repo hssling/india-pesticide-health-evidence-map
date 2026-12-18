@@ -32,13 +32,25 @@ reason; a difference stops the run, naming the paper, the field and both values.
 The other way round (`check_rows_against_log`): on a routed paper that has both agreed and adjudicated rows, a compared value the adjudicator
 changed, and a row the adjudicator added or renamed, must be accounted for by a log line (`agreed:<column>`, or the `routing` line for eligibility
 and reason); a row the adjudicator dropped stays dropped without one. A paper the readers disputed has no agreed rows to compare with.
-KNOWN LIMITS, disclosed and not closed (decision of 18 Dec 2026): (1) on a paper the readers DISPUTED, a change to anything they AGREED on
-is not checked against the log, because 07 withholds all of that paper's rows from agreed.csv and the readers' rows live only in
-pass1.csv/pass2.csv, which are not read here (probe G: on a paper disputed only on `direction`, an agreed `n_total` 200 -> 999 and an agreed
-`estimate` 2.1 -> 9.9 build with only the `direction` line logged); `adjudicate.md`'s `agreed:<column>` instruction is all that covers it, and
-`estimate`, the interval, `direction` and `effect_measure` are re-read against the source in Task 11's verification, so only the descriptive
-fields (`n_total`, `state`, `period`) rest on the author check alone. (2) A row the adjudicator drops from a routed paper leaves no trace in
-the log. (3) The log's own `pass1` and `pass2` columns are never compared with what the readers said.
+WHAT AN ADDED OR RENAMED ROW MUST SHOW (F7, enforced): a row the adjudicator adds to a routed paper must be named by an `agreed:<column>` or
+`pesticide_as_named_alias` line with its own key, and every populated compared value it has (`estimate`, `ci_low`, `ci_high`, `direction`,
+`direction_rule`, `effect_measure`) must have its own `agreed:<column>` line for that row, EXCEPT that a row renamed from ONE dropped row of the same
+paper and outcome group whose name `pem.names.resolve` could not place (level `unresolved`: the only case `adjudicate.md` offers an alias for) and
+which the new row's alias line renames carries that row's values over. The values come from that one row or from their own lines, never a
+column from one dropped row and a column from another, never from a row the adjudicator kept, and never from a molecule or class the code had
+already placed (the prompt nowhere authorises renaming one: its numbers all need their own lines).
+KNOWN LIMITS, disclosed and not closed (decisions of 18 Dec 2026):
+(1) A paper the readers DISPUTED: 07 withholds all of its rows from agreed.csv and the readers' rows live only in pass1.csv/pass2.csv, which are not
+read here, so nothing here checks what the adjudicator changed on it. A change to anything the readers agreed on (probe G: on a paper disputed only
+on `direction`, an agreed `n_total` 200 -> 999 and an agreed `estimate` 2.1 -> 9.9 build with only the `direction` line logged) and a row added or
+renamed there (probes H and H2) build unlogged; `adjudicate.md`'s `agreed:<column>` instruction is all that covers it. Task 11 (verification)
+re-reads the values of the records it is given, but it does not verify a molecule name or whether a row should exist, so an added or renamed row
+rests on the author check alone, and so do the descriptive fields (`n_total`, `state`, `period`); that a changed `estimate` or interval is caught
+downstream holds only for a record Task 11 is given.
+(2) A row the adjudicator drops leaves no trace in the log, on a routed paper (the documented paper-level replacement) and equally on a disputed one,
+and a dropped row silently leaves the analysed set.
+(3) The log's own `pass1` and `pass2` columns are never compared with what the readers said, and are copied as written into
+outputs/adjudication_log.csv, so the published log can misstate what the readers said.
 
 WHICH PAPERS ARE STUDIES. The rule (`pem.evidence.screen`) decides, on the paper row as it stands, with three exceptions that name
 what the rule cannot see: a reader's `duplicate_text` or `not_obtained_text` stands without it; a paper the rule cannot run on stands
