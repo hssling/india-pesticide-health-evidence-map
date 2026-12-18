@@ -1137,6 +1137,10 @@ def test_a_rename_carries_the_numbers_of_one_dropped_row_and_only_of_an_unresolv
     text = build_failure(unresolved_root(tmp_path / "q2", placed, q2, [alias("p,p'-DDT", decision="DDT")]))
     assert "pmid:1 | p,p'-DDT | haem_cancer" in text and "/ estimate" in text and "/ ci_low" in text
     assert "no `agreed:estimate` line for the new row" in text
+    # an `agreed:` line names the new row but is not the alias line that licenses a carry-over: an unresolved row's numbers do not follow it
+    unaliased = build_failure(unresolved_root(tmp_path / "noalias", [assoc_row("pmid:1", U1)], [assoc_row("pmid:1", "chlorpyrifos")],
+                                              own_lines("chlorpyrifos", direction="positive")))
+    assert "pmid:1 | chlorpyrifos | haem_cancer" in unaliased and "/ estimate" in unaliased and "/ direction:" not in unaliased
     # ... unless every number is logged on its own
     rec.build(unresolved_root(tmp_path / "q2ok", placed, q2, [alias("p,p'-DDT", decision="DDT")] + own_lines(
         "p,p'-DDT", **{**NUMBERS, "estimate": "9.9", "ci_low": "5.0", "ci_high": "12.0"})))
