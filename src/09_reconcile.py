@@ -29,6 +29,9 @@ where each paper went. Every disagreement on a real extraction column must have 
 The log is also COMPARED with the rows that are analysed (`check_log_against_rows`): the decision a log row records must equal the value of that field
 in the adjudicated row (numbers as `pem.check.verify_compare` reads them), and a routed paper's eligibility decision must match its eligibility and
 reason; a difference stops the run, naming the paper, the field and both values.
+The other way round (`check_rows_against_log`): on a routed paper that has both agreed and adjudicated rows, a compared value the adjudicator
+changed, and a row the adjudicator added or renamed, must be accounted for by a log line (`agreed:<column>`, or the `routing` line for eligibility
+and reason); a row the adjudicator dropped stays dropped without one. A paper the readers disputed has no agreed rows to compare with.
 
 WHICH PAPERS ARE STUDIES. The rule (`pem.evidence.screen`) decides, on the paper row as it stands, with three exceptions that name
 what the rule cannot see: a reader's `duplicate_text` or `not_obtained_text` stands without it; a paper the rule cannot run on stands
@@ -68,7 +71,7 @@ import pandas as pd
 from import_guard import assert_pem_is_local
 from pem import linkage
 from pem.check import VERIFY_FIELDS, _cell, verify_compare
-from pem.evidence import (_FULLTEXT_RANK, _REPORT_RANK, ASSOCIATION_COLUMNS, BIOMARKER_GROUPS, EXTRACT_COLUMNS, OUTCOME_GROUPS,
+from pem.evidence import (_FULLTEXT_RANK, _REPORT_RANK, BIOMARKER_GROUPS, EXTRACT_COLUMNS, OUTCOME_GROUPS,
                           PAPER_COLUMNS, ROUTING_CODES, direction_rule_problem, link_reports, ohat_tier, record_layer, screen)
 from pem.linkage import RECORD_COLUMNS
 from pem.names import class_can_host_a_study, known_classes, resolve
@@ -518,12 +521,12 @@ def clean_log(log, disagreements, routed_papers_set, adjudicated_rows=None) -> t
 
 
 def _eligibility_problem(decision, row) -> str | None:
-    """Why an adjudicator's eligibility decision (`include`, or `exclude` followed by one exclusion code) is not what the paper row says."""
+    """Why an adjudicator's eligibility decision (`include`, or `exclude` followed by exactly one exclusion code) is not what the paper row says."""
     tokens = [t for t in re.split(r"[\s:;,]+", str(decision).strip().lower()) if t]
-    verb, code = (tokens[0] if tokens else ""), (tokens[1:] or [""])
-    if verb not in ("include", "exclude") or len(code) > 1 or (verb == "include" and code[0]) or (code[0] and code[0] not in EXCLUSION_CODES):
+    verb, rest = (tokens[0] if tokens else ""), tokens[1:]
+    if not ((verb == "include" and not rest) or (verb == "exclude" and len(rest) == 1 and rest[0] in EXCLUSION_CODES)):
         return f"the log decision {decision!r} is not `include` or `exclude` followed by one of the codes {EXCLUSION_CODES}"
-    if _n(row["eligibility"]) != verb or (code[0] and _n(row["reason"]) != code[0]):
+    if _n(row["eligibility"]) != verb or (rest and _n(row["reason"]) != rest[0]):
         return f"the log says {decision!r} but the paper row says eligibility {row['eligibility']!r}, reason {row['reason']!r}"
     return None
 
@@ -538,7 +541,14 @@ def check_log_against_rows(kept_log, rows) -> list:
     case or spacing; a decision `none` means a blank row except for effect_measure, where `none` is the value. An eligibility
     decision is `include`, or `exclude` and one code, and is compared with the row's eligibility and reason. `alias` lines name no
     row. A `disagreement` line about an association row the adjudicator did not write is settled by the rows, as a `row` line is, and
-    is not a mismatch; an `agreed:` change to a row that is not there is."""
+    is not a mismatch; an `agreed:` change to a row that is not there is.
+
+    DELIBERATE, not gaps (do not raise them again): `active`, `level` and `cls` are written by `pem.names.resolve` whatever any reader or
+    log line says, so a log decision cannot override them and is compared only with the row as written; the check runs on the rows
+    BEFORE a verification correction, and a later correction overriding a logged value is the documented order (10_verify.py); a
+    `pesticide_as_named_alias` line names no row, is compared with nothing and is not applied (a name is placed by a data/literature_aliases.csv
+    edit with a DEV entry); and a routed paper's `include` stands only if the rule agrees (the rule decides, DEV-7 and above). The opposite
+    direction, rows that differ from the readers' agreement with no log line, is `check_rows_against_log`."""
     problems, left, right = [], [], []
     papers = {r["paper"]: r for r in rows[rows["row_type"] == "paper"].to_dict("records")}
     assoc = {row_id(r["paper"], r["pesticide_as_named"], r["outcome_group"]): r
@@ -571,6 +581,68 @@ def check_log_against_rows(kept_log, rows) -> list:
         for diff in verify_compare(pd.DataFrame(left), pd.DataFrame(right), fields=("value",)).to_dict("records"):
             i = int(diff["record_id"])
             problems.append(f"{left[i]['_where']}: the log decides {left[i]['_log']!r} but the row to be analysed says {right[i]['_row']!r}")
+    return problems
+
+
+def check_rows_against_log(kept_log, agreed, adjudicated) -> list:
+    """Problems where the adjudicator's rows differ from what the two readers AGREED on, and the log does not say so. The other
+    direction of `check_log_against_rows`: there the log is the claim and the rows are checked against it; here the rows have changed
+    and the log must account for it, because an unlogged change to a published number is worse than a logged one that is wrong.
+
+    Only a paper that has agreed rows AND adjudicated rows (a paper the rule routed that the readers did not dispute) has an agreement to
+    change. For each, on the fields 07 compared (`PAPER_FIELDS`, `ASSOCIATION_FIELDS`; the free-text and code-filled columns were never
+    agreed), compared as 07 compared them (numbers as numbers, a State list without order, case and spacing aside):
+      - a value that differs needs an `agreed:<column>` line for that row (a paper column: any key whose first part is the paper);
+        `eligibility` and `reason` need the `routing` line for the paper (one line settles both, and `check_log_against_rows` then
+        compares it with the row);
+      - an association row the adjudicator ADDED (its id is not among the readers' rows of that paper) must be named by some log line
+        (`agreed:<column>` or an alias) with its own key. A RENAMED row is a dropped row and an added row, so it is refused here unless
+        the log names the new row. A row the adjudicator DROPPED stays dropped without a line (documented: the paper's rows are replaced
+        wholesale), so a rename whose new row is logged is the only rename that builds.
+    NOT covered, by construction: a paper the readers disputed has no agreed rows, so a row the adjudicator adds there has nothing to be
+    compared with in this table (07's pass1.csv and pass2.csv hold the readers' rows; they are not read here)."""
+    problems, declared, named = [], set(), set()
+    for r in kept_log.to_dict("records"):
+        key, name = " ".join(r["key"].split()), r["field"].strip()
+        parts = [p.strip() for p in key.split(" | ")]
+        if len(parts) == 3:
+            named.add(row_id(*parts))
+        if r["kind"] == "routing":
+            declared.update({(parts[0], "eligibility"), (parts[0], "reason")})
+        elif r["kind"] == "agreed_changed":
+            column = name[len("agreed:"):]
+            declared.add((parts[0] if column in PAPER_COLUMNS else (row_id(*parts) if len(parts) == 3 else key), column))
+
+    def same(column, one, two):
+        return _n(eb._canonical(column, one)) == _n(eb._canonical(column, two))
+
+    for paper in sorted(set(agreed["paper"]) & set(adjudicated["paper"])):
+        kinds = {}
+        for name, frame in (("agreed", agreed), ("adjudicated", adjudicated)):
+            part = frame[frame["paper"] == paper]
+            kinds[name] = (part[part["row_type"] == "paper"].to_dict("records"),
+                           {row_id(r["paper"], r["pesticide_as_named"], r["outcome_group"]): r
+                            for r in part[part["row_type"] == "association"].to_dict("records")})
+        (agreed_paper, agreed_assoc), (new_paper, new_assoc) = kinds["agreed"], kinds["adjudicated"]
+        for was, now in zip(agreed_paper[:1], new_paper[:1]):
+            for column in eb.PAPER_FIELDS:
+                if not same(column, was[column], now[column]) and (paper, column) not in declared:
+                    line = "`routing` line (field eligibility)" if column in ("eligibility", "reason") else f"`agreed:{column}` line"
+                    problems.append(f"adjudication.csv: {paper!r} / {column}: the readers agreed on {was[column]!r}, the adjudicated row says "
+                                    f"{now[column]!r} and the log has no {line} for it")
+        for rid, now in new_assoc.items():
+            was = agreed_assoc.get(rid)
+            if was is None:
+                if rid not in named:
+                    shown = " | ".join((now["paper"], now["pesticide_as_named"], now["outcome_group"]))
+                    problems.append(f"adjudication.csv: {shown!r}: the adjudicator added this row (or renamed one: the readers' rows of {paper} "
+                                    "do not include it) and the log has no line naming it")
+                continue
+            for column in eb.ASSOCIATION_FIELDS:
+                if not same(column, was[column], now[column]) and (rid, column) not in declared:
+                    shown = " | ".join((now["paper"], now["pesticide_as_named"], now["outcome_group"]))
+                    problems.append(f"adjudication.csv: {shown!r} / {column}: the readers agreed on {was[column]!r}, the adjudicated row says "
+                                    f"{now[column]!r} and the log has no `agreed:{column}` line for it")
     return problems
 
 
@@ -621,7 +693,8 @@ def load_inputs(root=None, with_corrections=True, need_map=True):
     log = _read(paths["log"]) if paths["log"].exists() else pd.DataFrame(columns=LOG_COLUMNS)
     kept_log, log_problems = clean_log(log, disagreements, routed_agreed | set(disagreements["paper"]))
     retracted, unreachable, checked, retraction_problems = read_retractions(paths["retractions"], manifest["key"])
-    problems = log_problems + check_log_against_rows(kept_log, rows) + retraction_problems
+    problems = (log_problems + check_log_against_rows(kept_log, rows) + check_rows_against_log(kept_log, agreed, adjudicated)
+                + retraction_problems)
     if problems:
         raise ValueError("; ".join(problems))
     kwargs = {"rows": rows, "adjudicated": set(adjudicated["paper"]), "retracted": retracted,

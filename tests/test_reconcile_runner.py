@@ -476,7 +476,9 @@ def test_adjudicated_rows_for_a_paper_nobody_routed_would_silently_replace_an_ag
 def test_a_paper_the_rule_routed_may_be_in_both_and_the_adjudicated_rows_win(tmp_path):
     routed = dict(exposure="chronic pesticide poisoning in sprayers")
     root = make_root(tmp_path, agreed=[paper_row("pmid:1", **routed), assoc_row("pmid:1", estimate="2.1")],
-                     adjudicated=[paper_row("pmid:1", **routed), assoc_row("pmid:1", estimate="2.7")])
+                     adjudicated=[paper_row("pmid:1", **routed), assoc_row("pmid:1", estimate="2.7")],
+                     log=[{"key": "pmid:1 | DDT | haem_cancer", "field": "agreed:estimate", "pass1": "2.1", "pass2": "2.1", "decision": "2.7",
+                           "reason": "Table 2"}])               # the change to an agreed value is in the log (fix round 2, F2)
     rec.build(root)
     records = pd.read_csv(root / "data" / "extraction" / "records.csv", dtype=str, keep_default_na=False)
     assert list(records["estimate"]) == ["2.7"]
@@ -816,7 +818,8 @@ def test_a_log_decision_that_is_not_include_or_exclude_with_a_code_is_refused_fo
     included = paper_row("pmid:1", **ROUTED)
     cases = {"because": ("exclude acute_poisoning because it is acute", excluded), "keep": ("keep", included),
              "madeup": ("exclude made_up_code", paper_row("pmid:1", **ROUTED, eligibility="exclude", reason="made_up_code")),
-             "none": ("none", included), "inccode": ("include acute_poisoning", included)}
+             "none": ("none", included), "inccode": ("include acute_poisoning", included),
+             "bare": ("exclude", paper_row("pmid:1", **ROUTED, eligibility="exclude", reason="poisoning_sequelae"))}   # no code: the reason would go uncompared
     for name, (bad, row) in cases.items():
         root = routed_root(tmp_path / name, [log_row("pmid:1", "eligibility", bad)], [row, assoc_row("pmid:1")])
         text = build_failure(root)
@@ -959,3 +962,86 @@ def test_an_eligibility_log_row_for_a_paper_nobody_routed_is_refused(tmp_path):
     root = make_root(tmp_path, agreed=agreed, log=[log_row("pmid:2", "eligibility", "include")])
     text = build_failure(root)
     assert "pmid:2" in text and "eligibility" in text and "routed paper's eligibility" in text
+
+
+# ---- the other direction, and what the first direction still missed (fix round 2) ------------------------------------------
+
+KEY = "pmid:1 | DDT | haem_cancer"
+
+
+def agreed_changed(key, column, decision):
+    return log_row(key, f"agreed:{column}", decision)
+
+
+def test_a_value_the_adjudicator_changed_on_an_agreed_paper_stops_the_run_unless_the_log_says_so(tmp_path):
+    # F2 / probe P2: agreed 2.1, adjudicated 9.9, and the log said nothing
+    rows = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1", estimate="9.9")]
+    text = build_failure(routed_root(tmp_path / "silent", [], rows))
+    assert "pmid:1" in text and "estimate" in text and "'2.1'" in text and "'9.9'" in text and "no `agreed:estimate` line" in text
+    assert not (tmp_path / "silent" / "data" / "extraction" / "records.csv").exists()
+    rec.build(routed_root(tmp_path / "logged", [agreed_changed(KEY, "estimate", "9.9")], rows))
+    wrong = build_failure(routed_root(tmp_path / "wrong", [agreed_changed(KEY, "estimate", "1.8")], rows))     # logged, but not what the row says
+    assert "'1.8'" in wrong and "'9.9'" in wrong
+    other = build_failure(routed_root(tmp_path / "other", [agreed_changed(KEY, "ci_low", "1.1")], rows))     # a line for another column does not cover it
+    assert "estimate" in other and "no `agreed:estimate` line" in other
+
+
+def test_a_changed_paper_field_or_eligibility_needs_its_own_line_and_one_routing_line_settles_eligibility_and_reason(tmp_path):
+    base = dict(ROUTED)
+    state = [paper_row("pmid:1", **base, state="Punjab"), assoc_row("pmid:1")]
+    assert "no `agreed:state` line" in build_failure(routed_root(tmp_path / "s0", [], state))
+    rec.build(routed_root(tmp_path / "s1", [agreed_changed("pmid:1", "state", "Punjab")], state))
+    rec.build(routed_root(tmp_path / "s2", [agreed_changed(KEY, "state", "Punjab")], state))      # a paper column is found by the paper, as in the other direction
+    excl = [paper_row("pmid:1", **base, eligibility="exclude", reason="acute_poisoning"), assoc_row("pmid:1")]
+    text = build_failure(routed_root(tmp_path / "e0", [], excl))
+    assert "eligibility" in text and "routing" in text and "'include'" in text and "'exclude'" in text
+    rec.build(routed_root(tmp_path / "e1", [log_row("pmid:1", "eligibility", "exclude acute_poisoning")], excl))
+    agreed_excl = [paper_row("pmid:1", **base, eligibility="exclude", reason="acute_poisoning"), assoc_row("pmid:1")]
+    reason_only = [paper_row("pmid:1", **base, eligibility="exclude", reason="poisoning_sequelae"), assoc_row("pmid:1")]
+    silent = make_root(tmp_path / "r0", agreed=agreed_excl, adjudicated=reason_only)
+    assert "reason" in build_failure(silent)             # the verb is the same, only the code changed: still a change to say so
+    rec.build(make_root(tmp_path / "r1", agreed=agreed_excl, adjudicated=reason_only,
+                        log=[log_row("pmid:1", "eligibility", "exclude poisoning_sequelae")]))
+
+
+def test_a_value_that_is_only_printed_differently_or_free_text_or_a_dropped_row_is_not_an_unlogged_change(tmp_path):
+    agreed = [paper_row("pmid:1", **ROUTED, state="Kerala; Punjab", n_total="1,200"),
+              assoc_row("pmid:1", estimate="2.1", notes="pass 1 wording", outcome_text="blood cancer"),
+              assoc_row("pmid:1", "endosulfan", "parkinson")]
+    adjudicated = [paper_row("pmid:1", **ROUTED, state="punjab, kerala", n_total="1200"),
+                   assoc_row("pmid:1", estimate="2.10", notes="adjudicator wording", outcome_text="leukaemia")]
+    root = make_root(tmp_path, agreed=agreed, adjudicated=adjudicated)         # no log at all
+    rec.build(root)
+
+
+def test_a_renamed_or_added_row_on_an_agreed_paper_stops_the_run_unless_the_log_names_the_new_row(tmp_path):
+    # F2 / probe P6: the log says 1.8 about DDT, the adjudicator's row is called p,p'-DDT and says 9.9
+    renamed = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1", "p,p'-DDT", estimate="9.9")]
+    old_name = build_failure(routed_root(tmp_path / "a", [agreed_changed(KEY, "estimate", "1.8")], renamed))
+    assert "p,p'-DDT" in old_name and "added" in old_name and "no such row" in old_name        # both the new row and the stale log line
+    silent = build_failure(routed_root(tmp_path / "b", [], renamed))
+    assert "p,p'-DDT" in silent and "added" in silent
+    new_key = "pmid:1 | p,p'-DDT | haem_cancer"
+    rec.build(routed_root(tmp_path / "c", [agreed_changed(new_key, "estimate", "9.9")], renamed))      # the rename is logged
+    extra = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1"), assoc_row("pmid:1", "endosulfan", "parkinson")]
+    assert "endosulfan" in build_failure(routed_root(tmp_path / "d", [], extra))                         # a plain addition is the same
+
+
+def test_a_log_state_list_in_another_order_and_a_number_with_a_thousands_comma_are_the_same_value_as_the_row(tmp_path):
+    # F3 / probes P12, P13: the log side is put in canonical form too, or a legitimate log would be refused
+    disputes = [dispute("pmid:1", "state", p1="Kerala; Punjab", p2="Kerala"),
+                dispute("pmid:1", "estimate", "DDT", "haem_cancer", "association", "1800", "1900")]
+    log = [log_row("pmid:1", "state", "Punjab; Kerala"), log_row(KEY, "estimate", "1,800")]
+    rows = [paper_row("pmid:1", state="Kerala; Punjab"), assoc_row("pmid:1", "DDT", estimate="1800", ci_low="1100", ci_high="3400")]
+    rec.build(make_root(tmp_path, adjudicated=rows, disagreements=disputes, log=log))
+
+
+def test_a_paper_column_log_row_is_compared_with_the_row_of_the_paper_it_names_and_not_the_first_paper(tmp_path):
+    # F3: one paper in every earlier log fixture, so a lookup that took the first paper passed them all
+    disputes = [dispute("pmid:1", "state", p1="Kerala", p2="Goa"), dispute("pmid:2", "state", p1="Punjab", p2="Goa")]
+    rows = [paper_row("pmid:1", state="Kerala"), assoc_row("pmid:1"), paper_row("pmid:2", state="Punjab"), assoc_row("pmid:2")]
+    right = [log_row("pmid:1", "state", "Kerala"), log_row("pmid:2", "state", "Punjab")]
+    rec.build(make_root(tmp_path / "right", adjudicated=rows, disagreements=disputes, log=right))
+    wrong = [log_row("pmid:1", "state", "Kerala"), log_row("pmid:2", "state", "Kerala")]          # pmid:1's State, logged for pmid:2
+    text = build_failure(make_root(tmp_path / "wrong", adjudicated=rows, disagreements=disputes, log=wrong))
+    assert "pmid:2" in text and "'Punjab'" in text
