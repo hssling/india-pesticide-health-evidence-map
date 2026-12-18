@@ -32,6 +32,13 @@ reason; a difference stops the run, naming the paper, the field and both values.
 The other way round (`check_rows_against_log`): on a routed paper that has both agreed and adjudicated rows, a compared value the adjudicator
 changed, and a row the adjudicator added or renamed, must be accounted for by a log line (`agreed:<column>`, or the `routing` line for eligibility
 and reason); a row the adjudicator dropped stays dropped without one. A paper the readers disputed has no agreed rows to compare with.
+KNOWN LIMITS, disclosed and not closed (decision of 18 Dec 2026): (1) on a paper the readers DISPUTED, a change to anything they AGREED on
+is not checked against the log, because 07 withholds all of that paper's rows from agreed.csv and the readers' rows live only in
+pass1.csv/pass2.csv, which are not read here (probe G: on a paper disputed only on `direction`, an agreed `n_total` 200 -> 999 and an agreed
+`estimate` 2.1 -> 9.9 build with only the `direction` line logged); `adjudicate.md`'s `agreed:<column>` instruction is all that covers it, and
+`estimate`, the interval, `direction` and `effect_measure` are re-read against the source in Task 11's verification, so only the descriptive
+fields (`n_total`, `state`, `period`) rest on the author check alone. (2) A row the adjudicator drops from a routed paper leaves no trace in
+the log. (3) The log's own `pass1` and `pass2` columns are never compared with what the readers said.
 
 WHICH PAPERS ARE STUDIES. The rule (`pem.evidence.screen`) decides, on the paper row as it stands, with three exceptions that name
 what the rule cannot see: a reader's `duplicate_text` or `not_obtained_text` stands without it; a paper the rule cannot run on stands
@@ -595,10 +602,12 @@ def check_rows_against_log(kept_log, agreed, adjudicated) -> list:
       - a value that differs needs an `agreed:<column>` line for that row (a paper column: any key whose first part is the paper);
         `eligibility` and `reason` need the `routing` line for the paper (one line settles both, and `check_log_against_rows` then
         compares it with the row);
-      - an association row the adjudicator ADDED (its id is not among the readers' rows of that paper) must be named by some log line
-        (`agreed:<column>` or an alias) with its own key. A RENAMED row is a dropped row and an added row, so it is refused here unless
-        the log names the new row. A row the adjudicator DROPPED stays dropped without a line (documented: the paper's rows are replaced
-        wholesale), so a rename whose new row is logged is the only rename that builds.
+      - an association row the adjudicator ADDED (its id is not among the readers' rows of that paper) must be named by an
+        `agreed:<column>` line or a `pesticide_as_named_alias` line with its own key (the only kinds of line a three-part key can carry here), AND
+        every compared value it carries must be accounted for: equal to that column of a row the adjudicator dropped from the same paper
+        and outcome group (a rename carries its numbers over), or given its own `agreed:<column>` line for the new row. A line for one
+        column therefore never licenses another. A RENAMED row is a dropped row and an added row, and is judged as an added row.
+        A row the adjudicator DROPPED stays dropped without a line (documented: the paper's rows are replaced wholesale).
     NOT covered, by construction: a paper the readers disputed has no agreed rows, so a row the adjudicator adds there has nothing to be
     compared with in this table (07's pass1.csv and pass2.csv hold the readers' rows; they are not read here)."""
     problems, declared, named = [], set(), set()
@@ -630,13 +639,21 @@ def check_rows_against_log(kept_log, agreed, adjudicated) -> list:
                     line = "`routing` line (field eligibility)" if column in ("eligibility", "reason") else f"`agreed:{column}` line"
                     problems.append(f"adjudication.csv: {paper!r} / {column}: the readers agreed on {was[column]!r}, the adjudicated row says "
                                     f"{now[column]!r} and the log has no {line} for it")
+        dropped = [r for rid, r in agreed_assoc.items() if rid not in new_assoc]
         for rid, now in new_assoc.items():
             was = agreed_assoc.get(rid)
             if was is None:
+                shown = " | ".join((now["paper"], now["pesticide_as_named"], now["outcome_group"]))
                 if rid not in named:
-                    shown = " | ".join((now["paper"], now["pesticide_as_named"], now["outcome_group"]))
                     problems.append(f"adjudication.csv: {shown!r}: the adjudicator added this row (or renamed one: the readers' rows of {paper} "
-                                    "do not include it) and the log has no line naming it")
+                                    "do not include it) and the log has no `agreed:<column>` or alias line naming it")
+                carried = [r for r in dropped if _n(r["outcome_group"]) == _n(now["outcome_group"])]
+                for column in eb.ASSOCIATION_FIELDS:
+                    if _n(eb._canonical(column, now[column])) and (rid, column) not in declared \
+                            and not any(same(column, r[column], now[column]) for r in carried):
+                        problems.append(f"adjudication.csv: {shown!r} / {column}: the adjudicator added this row (or renamed one) with "
+                                        f"{column} {now[column]!r}, which no row it dropped from this paper and outcome group has, and the log "
+                                        f"has no `agreed:{column}` line for the new row")
                 continue
             for column in eb.ASSOCIATION_FIELDS:
                 if not same(column, was[column], now[column]) and (rid, column) not in declared:

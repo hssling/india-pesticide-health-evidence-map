@@ -1045,3 +1045,67 @@ def test_a_paper_column_log_row_is_compared_with_the_row_of_the_paper_it_names_a
     wrong = [log_row("pmid:1", "state", "Kerala"), log_row("pmid:2", "state", "Kerala")]          # pmid:1's State, logged for pmid:2
     text = build_failure(make_root(tmp_path / "wrong", adjudicated=rows, disagreements=disputes, log=wrong))
     assert "pmid:2" in text and "'Punjab'" in text
+
+
+# ---- fix round 3: the new row's own numbers need their own lines (F5), and the reverse loop sees every routed paper (F6) -----
+
+def test_an_added_or_renamed_row_needs_a_line_for_each_number_it_carries_and_a_line_for_direction_does_not_cover_the_estimate(tmp_path):
+    # F5 / probe A: DDT renamed p,p'-DDT, estimate 2.1 -> 9.9, and the only line is `agreed:direction` for the new key
+    new_key = "pmid:1 | p,p'-DDT | haem_cancer"
+    renamed = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1", "p,p'-DDT", estimate="9.9")]
+    probe = build_failure(routed_root(tmp_path / "a", [agreed_changed(new_key, "direction", "positive")], renamed))
+    assert "p,p'-DDT" in probe and "estimate" in probe and "'9.9'" in probe and "no `agreed:estimate` line for the new row" in probe
+    assert not (tmp_path / "a" / "data" / "extraction" / "records.csv").exists()
+    # a rename that carries every number over from the row it dropped needs only a line that names it ...
+    same_numbers = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1", "p,p'-DDT")]
+    rec.build(routed_root(tmp_path / "b", [log_row(new_key, "pesticide_as_named_alias", "DDT")], same_numbers))
+    assert "no `agreed:<column>` or alias line naming it" in build_failure(routed_root(tmp_path / "d", [], same_numbers))
+    # ... a number it does not carry over needs its own line, and a line for another column does not cover it
+    moved = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1", "p,p'-DDT", ci_high="9.9")]
+    other = build_failure(routed_root(tmp_path / "e", [agreed_changed(new_key, "estimate", "2.1")], moved))
+    assert "ci_high" in other and "'9.9'" in other and "no `agreed:ci_high` line for the new row" in other
+    rec.build(routed_root(tmp_path / "f", [agreed_changed(new_key, "ci_high", "9.9")], moved))
+    # a plain addition in another outcome group has nothing to carry over: every populated number needs a line
+    added = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1"), assoc_row("pmid:1", "endosulfan", "parkinson", estimate="3.3")]
+    text = build_failure(routed_root(tmp_path / "g", [agreed_changed("pmid:1 | endosulfan | parkinson", "estimate", "3.3")], added))
+    assert "endosulfan" in text and "ci_low" in text and "ci_high" in text and "direction" in text
+    assert "no `agreed:estimate` line" not in text                                        # the one number it did log is not refused
+    every = [agreed_changed("pmid:1 | endosulfan | parkinson", c, v)
+             for c, v in (("effect_measure", "OR"), ("estimate", "3.3"), ("ci_low", "1.1"), ("ci_high", "3.4"),
+                          ("direction", "positive"), ("direction_rule", "interval"))]
+    rec.build(routed_root(tmp_path / "h", every, added))
+    # numbers carried over from a dropped row of ANOTHER outcome group are not a rename: the same estimate under a new group needs its line
+    regrouped = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1", "p,p'-DDT", "parkinson")]
+    text = build_failure(routed_root(tmp_path / "i", [agreed_changed("pmid:1 | p,p'-DDT | parkinson", "direction", "positive")], regrouped))
+    assert "parkinson" in text and "no `agreed:estimate` line for the new row" in text
+    # and with two dropped rows in the group, a number taken from the second one is carried over as well as one from the first
+    two = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1"), assoc_row("pmid:1", "endosulfan", estimate="3.3")]
+    renamed_two = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1", "p,p'-DDE", estimate="3.3")]
+    rec.build(make_root(tmp_path / "j", agreed=two, adjudicated=renamed_two,
+                        log=[log_row("pmid:1 | p,p'-DDE | haem_cancer", "pesticide_as_named_alias", "DDE")]))
+    # a number carried over is the same number however it is printed (2.10 is 2.1), and a value the new row leaves blank is nothing to account for
+    printed = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1", "p,p'-DDT", estimate="2.10", ci_low="", ci_high="", direction_rule="authors")]
+    rec.build(routed_root(tmp_path / "k", [log_row(new_key, "pesticide_as_named_alias", "DDT"), agreed_changed(new_key, "direction_rule", "authors")],
+                          printed))
+
+
+def routed_pair(tmp_path, log, adjudicated):
+    """Two routed papers that are each in agreed.csv and in the adjudicator's rows."""
+    agreed = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1"), paper_row("pmid:2", **ROUTED), assoc_row("pmid:2")]
+    return make_root(tmp_path, agreed=agreed, adjudicated=adjudicated, log=log)
+
+
+def test_the_reverse_check_looks_at_every_routed_paper_and_not_only_the_first(tmp_path):
+    # F6: every earlier reverse-check fixture had one routed paper, so a loop over the first one passed them all
+    clean = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1"), paper_row("pmid:2", **ROUTED), assoc_row("pmid:2")]
+    rec.build(routed_pair(tmp_path / "clean", [], clean))
+    changed_second = clean[:3] + [assoc_row("pmid:2", estimate="9.9")]
+    text = build_failure(routed_pair(tmp_path / "second", [], changed_second))
+    assert "pmid:2" in text and "'9.9'" in text and "no `agreed:estimate` line" in text and "pmid:1" not in text
+    renamed_second = clean[:3] + [assoc_row("pmid:2", "p,p'-DDT")]
+    assert "p,p'-DDT" in build_failure(routed_pair(tmp_path / "renamed", [], renamed_second))
+    both = [paper_row("pmid:1", **ROUTED), assoc_row("pmid:1", estimate="8.8"), paper_row("pmid:2", **ROUTED), assoc_row("pmid:2", estimate="9.9")]
+    text = build_failure(routed_pair(tmp_path / "both", [], both))
+    assert "pmid:1" in text and "pmid:2" in text and "'8.8'" in text and "'9.9'" in text                  # one run names both
+    rec.build(routed_pair(tmp_path / "logged", [agreed_changed("pmid:1 | DDT | haem_cancer", "estimate", "8.8"),
+                                                 agreed_changed("pmid:2 | DDT | haem_cancer", "estimate", "9.9")], both))
