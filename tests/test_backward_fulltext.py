@@ -352,3 +352,46 @@ def test_a_pmc_5xx_is_judged_by_a_control_that_accepts_the_wrapped_reply():
     with pytest.raises(urllib.error.HTTPError):
         watcher(fulltext.PMC_XML.format("1234"))
     assert watcher.failures == [] and [r[0] for r in watcher.record_level] == ["pmc"]  # a record-level fault, not a failed control
+
+
+# ---- fix round 1, I-1: the Watcher's control (the mid-run choice between "this record" and "the service") -------------------------
+# Europe PMC's real outage page: HTTP 500, an HTML page of about 19.6 kB that CONTAINS the characters "<body". Built here to that size
+# in two forms: well-formed XHTML (what a 200 maintenance page can be) and ordinary non-XML HTML.
+_FILLER = "<p>The service is temporarily unavailable. Please try again later.</p>" * 280
+OUTAGE_XHTML = f"<html><head><title>Error</title></head><body><h1>Internal Server Error</h1>{_FILLER}</body></html>"
+OUTAGE_HTML = f"<!DOCTYPE html><html><head><title>Error</title></head><body><h1>Internal Server Error</h1><br>{_FILLER}</body></html>"
+
+
+def _record_5xx_then(control_reply):
+    """A getter: the record's own full-text request fails with 500; every control request gets `control_reply` (a body, or an
+    exception to raise)."""
+    def get(url):
+        if "PMC2927996" in url or "PMC6618179" in url or "id=2927996" in url or "id=6618179" in url:
+            if isinstance(control_reply, Exception):
+                raise control_reply
+            return control_reply
+        raise urllib.error.HTTPError(url, 500, "err", None, None)
+    return get
+
+
+@pytest.mark.parametrize("name,reply", [pytest.param(n, r, id=n) for n, r in [
+    ("well-formed XHTML outage page, 200", OUTAGE_XHTML),
+    ("non-XML HTML outage page, 200", OUTAGE_HTML),
+    ("an XML page that is not an article", "<error><message>Service unavailable</message></error>"),
+    ("a JATS article with no body", "<article><front><article-meta/></front></article>"),
+    ("a 500 whose page contains the characters", urllib.error.HTTPError("u", 500, "err", None, None)),
+]])
+def test_the_watchers_control_does_not_take_an_outage_page_for_a_healthy_service(name, reply):
+    assert len(OUTAGE_XHTML) > 19000 and "<body" in OUTAGE_XHTML and "<body" in OUTAGE_HTML  # the real page's size and its trap
+    watcher = fulltext.Watcher(_record_5xx_then(reply))
+    with pytest.raises(urllib.error.HTTPError):
+        watcher(fulltext.EPMC_XML.format("PMC1234"))
+    assert watcher.record_level == [], name  # NOT a record-level fault: the control did not prove the service up
+    assert [f[1] for f in watcher.failures] == ["HTTP 500, control failed"]
+
+
+def test_the_watchers_control_accepts_a_real_jats_article():
+    watcher = fulltext.Watcher(_record_5xx_then(JATS))
+    with pytest.raises(urllib.error.HTTPError):
+        watcher(fulltext.EPMC_XML.format("PMC1234"))
+    assert watcher.failures == [] and [r[0] for r in watcher.record_level] == ["epmc"]
