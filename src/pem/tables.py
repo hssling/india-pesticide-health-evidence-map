@@ -199,6 +199,13 @@ def headline_record(records: pd.DataFrame, targets: pd.DataFrame, paper_status: 
     out["refuted_at"] = REFUTED_AT
     out["layer_overlap"] = layer_overlap(records)
     out.update(abstract_only_counts(records, paper_status, fulltext, targets))
+    # the share that sits beside the headline, as (number, of) with its denominator, and the part of the headline that rests on it
+    out["abstract_only_share"] = [out["n_abstract_only"], out["n_studies"]]
+    t3 = _with_abstract_only(register_to_studies(records, targets[targets["tier"].astype(str).eq(HEADLINE_TIER)]), records, "active",
+                             "n_molecule_studies_abstract_only")
+    studied = t3[t3["n_molecule_studies"] > 0]
+    out["n_with_study_only_via_abstract_only"] = int((studied["n_molecule_studies"] == studied["n_molecule_studies_abstract_only"]).sum())
+    out["n_with_study_only_via_abstract_only_of"] = len(studied)
     for tier in ("3", "2"):
         k, n = no_study_share(records, targets, tier)
         out[f"no_study_tier{tier}"] = [k, n]

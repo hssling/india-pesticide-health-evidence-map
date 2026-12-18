@@ -155,3 +155,13 @@ def test_table2_splits_studies_and_records_by_outcome_group_and_marks_abstract_o
     assert t.loc["ddt", "outcome_groups"] == "haem_cancer: 1 studies (1 records); parkinson: 1 studies (1 records)"
     assert t.loc["ddt", ["n_studies", "n_records", "n_studies_abstract_only"]].tolist() == [2, 2, 1]
     assert t.loc["chlorpyrifos", "n_studies_abstract_only"] == 0
+
+
+def test_headline_record_puts_the_abstract_only_share_beside_the_headline_with_its_denominator():
+    r = pd.concat([RECORDS, records_frame([rec("S2", "k5", "molecule", "mancozeb", fulltext="abstract_only", rob="not_assessable")])],
+                  ignore_index=True)
+    w = headline_record(r, TARGETS, PAPER_STATUS, FULLTEXT)
+    assert w["abstract_only_share"] == [1, 2]                                    # one of two studies; not a ratio
+    # of the 3 tier 3 targets, ddt and chlorpyrifos (S1, full text) and mancozeb (S2, abstract only) have a study; mancozeb's rests on an abstract
+    assert (w["n_with_study_only_via_abstract_only"], w["n_with_study_only_via_abstract_only_of"]) == (1, 3)
+    assert "lower bound" in w["abstract_only_note"]

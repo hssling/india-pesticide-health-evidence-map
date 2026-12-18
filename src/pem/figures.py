@@ -13,6 +13,7 @@ import textwrap
 from pathlib import Path
 
 import matplotlib
+import matplotlib.ticker  # noqa: F401
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -66,21 +67,23 @@ def make_fig3(records: pd.DataFrame, targets: pd.DataFrame, path) -> Path:
         left.text(c + top * 0.02, y, str(c), va="center", ha="left", color=INK, fontsize=10)
     left.set_yticks(ypos, names, fontsize=10)
     left.set_xlim(0, top * 1.18)
+    left.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
     left.set_xlabel("Studies (a study counts once in each group it falls in)", fontsize=9, color=MUTED)
     left.set_title("A. Where the Indian evidence sits,\nby the register status of what was studied", fontsize=11, loc="left", color=INK)
     right_rows = [("Tier 3 pesticides\n(the main list)", data["share_tier3"]), ("Tier 2 pesticides\n(supplement)", data["share_tier2"])]
     for y, (label, (none, total)) in zip((1, 0), right_rows):
-        right.barh(y, total - none, color=BLUE, height=0.5)
-        right.barh(y, none, left=total - none, color=ORANGE, height=0.5)
-        pct = f"{100 * none / total:.0f}%" if total else "n/a"
-        right.text(total * 1.02, y, f"{none} of {total}\nhave no study ({pct})", va="center", ha="left", fontsize=10, color=INK)
-        if total - none >= 4:
-            right.text((total - none) / 2, y, f"{total - none}", va="center", ha="center", fontsize=10, color="#ffffff")
+        share = none / total if total else 0.0          # the bar shows the share; the label keeps the numerator and the denominator
+        right.barh(y, 1 - share, color=BLUE, height=0.5)
+        right.barh(y, share, left=1 - share, color=ORANGE, height=0.5)
+        pct = f"{100 * share:.0f}%" if total else "n/a"
+        right.text(1.03, y, f"{none} of {total}\nhave no study ({pct})\n{total - none} have at least one", va="center", ha="left", fontsize=10, color=INK)
+        if total - none >= 0.12 * total:
+            right.text((1 - share) / 2, y, f"{total - none}", va="center", ha="center", fontsize=10, color="#ffffff")
     right.set_yticks([1, 0], [r[0] for r in right_rows], fontsize=10)
-    big = max(data["share_tier3"][1], data["share_tier2"][1], 1)
-    right.set_xlim(0, big * 1.55)
+    right.set_xlim(0, 1.5)
+    right.set_xticks([0, 0.25, 0.5, 0.75, 1.0], ["0%", "25%", "50%", "75%", "100%"])
     right.set_ylim(-0.6, 1.6)
-    right.set_xlabel("Pesticides on the gap list (each bar is all of its tier)", fontsize=9, color=MUTED)
+    right.set_xlabel("Share of the pesticides in the tier (counts beside the bars)", fontsize=9, color=MUTED)
     right.set_title("B. Gap-list pesticides with no included study\n(main layer, individual level, molecule level)", fontsize=11, loc="left", color=INK)
     right.legend(handles=[Patch(color=ORANGE, label="No study"), Patch(color=BLUE, label="At least one study")], loc="upper right",
                  frameon=False, fontsize=9, bbox_to_anchor=(1.0, 1.02))
@@ -137,13 +140,15 @@ def fig2_data(records: pd.DataFrame) -> dict:
 def make_fig2(records: pd.DataFrame, path) -> Path:
     d = fig2_data(records)
     cols, rows = d["columns"], d["rows"]
-    per_line, side, gap = 4, 0.30, 0.04                 # squares across one line of a cell, a square's side, the gap between squares
+    per_line, side, gap = 3, 0.30, 0.04                 # squares across one line of a cell, a square's side, the gap between squares
     cell_w = per_line * (side + gap) + 0.16
     heights = [max([math.ceil(len(c) / per_line) for c in r["cells"].values()] or [1]) * (side + gap) + 0.16 for r in rows]
     label_w, head_h = 2.6, 0.62
     width = label_w + cell_w * len(cols) + 0.6
-    height = head_h + sum(heights) + 1.5
-    fig, ax = plt.subplots(figsize=(width, height))
+    foot = 1.7                                           # inches kept at the foot for the legend and the notes
+    height = head_h + sum(heights) + foot + 0.5
+    fig = plt.figure(figsize=(width, height))
+    ax = fig.add_axes([0, 0, 1, 1])                     # the axes fill the figure, so one data unit is one inch
     ax.set_xlim(0, width)
     ax.set_ylim(0, height)
     ax.axis("off")
@@ -153,18 +158,16 @@ def make_fig2(records: pd.DataFrame, path) -> Path:
         ax.text(x + cell_w / 2, top - 0.05, OUTCOME_LABELS[g], ha="center", va="top", fontsize=8.5, color=INK)
     n_cancer = 4
     ax.plot([label_w + n_cancer * cell_w] * 2, [top - head_h, top - head_h - sum(heights)], color=MUTED, lw=1.2)
-    ax.text(label_w + n_cancer * cell_w / 2, top + 0.2, "Cancer", ha="center", fontsize=9.5, color=MUTED, weight="bold")
-    ax.text(label_w + (n_cancer + (len(cols) - n_cancer) / 2) * cell_w, top + 0.2, "Neurological", ha="center", fontsize=9.5, color=MUTED, weight="bold")
+    ax.text(label_w + n_cancer * cell_w / 2, top + 0.03, "Cancer", ha="center", va="bottom", fontsize=9.5, color=MUTED, weight="bold")
+    ax.text(label_w + (n_cancer + (len(cols) - n_cancer) / 2) * cell_w, top + 0.03, "Neurological", ha="center", va="bottom", fontsize=9.5, color=MUTED, weight="bold")
     y = top - head_h
-    last_cls = None
     for r, h in zip(rows, heights):
         ax.plot([0.05, width - 0.1], [y, y], color=GRID, lw=0.6)
         group_tag = r["cls"] if r["kind"] == "molecule" else ""
         name = r["label"]
         ax.text(0.08, y - 0.07, name, ha="left", va="top", fontsize=9, color=INK)
-        if r["kind"] == "molecule" and r["cls"] != last_cls:
+        if group_tag:
             ax.text(0.08, y - 0.07 - 0.2, group_tag, ha="left", va="top", fontsize=7, color=MUTED, style="italic")
-        last_cls = r["cls"] if r["kind"] == "molecule" else None
         ax.text(label_w - 0.1, y - 0.07, f"{r['n_studies']}", ha="right", va="top", fontsize=8, color=MUTED)
         for j, g in enumerate(cols):
             for k, entry in enumerate(r["cells"].get(g, [])):
@@ -174,17 +177,18 @@ def make_fig2(records: pd.DataFrame, path) -> Path:
                 ax.add_patch(Rectangle((sx, sy), side, side, facecolor=fill, edgecolor=edge, hatch=hatch, lw=0.8,
                                        linestyle="--" if entry["direction"] == "not_reported" else "-"))
                 label = {"not_assessable": "-"}.get(entry["rob"], entry["rob"])
-                ax.text(sx + side / 2, sy + side / 2, label, ha="center", va="center", fontsize=8, color=ink, weight="bold")
+                ax.text(sx + side / 2, sy + side / 2, label, ha="center", va="center", fontsize=8, color=ink, weight="bold",
+                        bbox={"fc": "#ffffff", "ec": "none", "pad": 1.6} if hatch else None)   # keeps the number readable over the hatching
         y -= h
     ax.plot([0.05, width - 0.1], [y, y], color=GRID, lw=0.6)
     ax.text(label_w - 0.1, top - head_h + 0.12, "studies", ha="right", va="bottom", fontsize=7, color=MUTED)
     handles = [Patch(facecolor=DIRECTION_STYLE[k][0], edgecolor=DIRECTION_STYLE[k][2], hatch=DIRECTION_STYLE[k][1], label=lab,
                      linestyle="--" if k == "not_reported" else "-") for k, lab in DIRECTION_LEGEND]
-    fig.legend(handles=handles, loc="lower left", ncol=3, frameon=False, fontsize=8.5, bbox_to_anchor=(0.01, 0.06))
-    fig.text(0.01, 0.03, "Each square is one study; the number inside is its risk-of-bias tier (1 lowest risk, 3 highest; - = not assessable, "
+    fig.legend(handles=handles, loc="lower left", ncol=3, frameon=False, fontsize=8.5, bbox_to_anchor=(0.01, 0.62 / height))
+    fig.text(0.01, 0.38 / height, "Each square is one study; the number inside is its risk-of-bias tier (1 lowest risk, 3 highest; - = not assessable, "
              "abstract only). Direction is as reported by the paper, never a vote across studies.", fontsize=8, color=MUTED)
-    fig.text(0.01, 0.005, f"Main layer, individual-level designs: {d['n_studies']} studies, {d['n_records']} records. "
-             f"{d['n_ecological_studies_left_out']} ecological studies are not shown; the biomarker layer is Table 4.", fontsize=8, color=MUTED)
+    fig.text(0.01, 0.12 / height, f"Main layer, individual-level designs: {d['n_studies']} studies, {d['n_records']} records. "
+             f"Ecological studies are not shown (n = {d['n_ecological_studies_left_out']}); the biomarker layer is Table 4.", fontsize=8, color=MUTED)
     return _save(fig, path, tight=False)
 
 
@@ -221,8 +225,9 @@ def fig1_boxes(flow: pd.DataFrame) -> list:
     if failed:
         not_got.append(f"Retrieval failed (unresolved): {failed}")
     not_got.append(f"Retraction check could not reach a service: {int(g('retraction_check_unreachable')['n'])} (not treated as retracted)")
-    sent = [_fmt(g("sent_to_readers"), "Assessed by two readers"), f"  open full text: {int(g('full_text_open')['n'])}",
-            f"  abstract only: {int(g('abstract_only')['n'])} (no open full text; kept, risk of bias not assessable)"]
+    sent = [_fmt(g("sent_to_readers"), "Assessed by two readers"), f"  open full text: {int(g('full_text_open')['n'])}"]
+    abstract = [_fmt(g("abstract_only"), "Abstract only"), "No open full text: extracted from the abstract, kept in the counts, risk of "
+                "bias not assessable. Molecule counts from these papers are lower bounds."]
     reasons = [r for r in flow.itertuples() if str(r.line).startswith("excluded:")]
     out = [_fmt(g("retracted"), "Retracted")]
     out.append(_fmt(g("excluded_full_text"), "Excluded at full text"))
@@ -235,12 +240,12 @@ def fig1_boxes(flow: pd.DataFrame) -> list:
             f"  main layer {int(g('included_studies_main_layer')['n'])}; biomarker layer {int(g('included_studies_biomarker_layer')['n'])}; "
             f"both layers {int(g('included_studies_both_layers')['n'])}"]
     return [(ident, [f"Duplicates removed: {int(g('duplicates_removed')['n'])}"]),
-            ([_fmt(g("identified"), "Records screened (unique)")], excl_ta), (sought, not_got), (sent, out), (incl, [])]
+            ([_fmt(g("identified"), "Records screened (unique)")], excl_ta), (sought, not_got), (sent, abstract), (incl, out)]
 
 
 def make_fig1(flow: pd.DataFrame, path) -> Path:
     rows = fig1_boxes(flow)
-    wrap, line_h, pad = 58, 0.165, 0.12
+    wrap, line_h, pad = 58, 0.19, 0.12
     prepared = []
     for left, right in rows:
         pl = [w for t in left for w in (textwrap.wrap(t, wrap, subsequent_indent="  ") or [""])]
@@ -255,13 +260,14 @@ def make_fig1(flow: pd.DataFrame, path) -> Path:
     ax.axis("off")
     lx, rx, w = 0.85, 6.35, 5.0
     y = total - 0.4
-    sections = ["Identification", "Screening", "Retrieval", "Assessment", "Included"]
+    sections = ["Identification", "Screening", "Retrieval", "Assessment", "Included"]  # one per row of fig1_boxes
     prev_bottom = None
     for (pl, pr), h, section in zip(prepared, heights, sections):
         ax.add_patch(FancyBboxPatch((lx, y - h), w, h, boxstyle="round,pad=0,rounding_size=0.05", fc="#f4f6f8", ec=INK, lw=0.9))
         ax.text(lx + 0.1, y - pad, "\n".join(pl), va="top", ha="left", fontsize=8.2, color=INK, linespacing=1.25)
         if pr:
-            ax.add_patch(FancyBboxPatch((rx, y - h), w, h, boxstyle="round,pad=0,rounding_size=0.05", fc="#ffffff", ec=MUTED, lw=0.9))
+            tint = "#fde9dd" if pr[0].startswith("Abstract only") else "#ffffff"      # the abstract-only box stands out
+            ax.add_patch(FancyBboxPatch((rx, y - h), w, h, boxstyle="round,pad=0,rounding_size=0.05", fc=tint, ec=MUTED, lw=0.9))
             ax.text(rx + 0.1, y - pad, "\n".join(pr), va="top", ha="left", fontsize=8.2, color=INK, linespacing=1.25)
             ax.annotate("", xy=(rx, y - h / 2), xytext=(lx + w, y - h / 2), arrowprops={"arrowstyle": "-|>", "color": INK, "lw": 0.9})
         if prev_bottom is not None:
@@ -271,7 +277,7 @@ def make_fig1(flow: pd.DataFrame, path) -> Path:
         y -= h + gap
     ax.text(0.35, 0.3, "Counts are reports or papers except where studies are named. Language is never a reason for exclusion: "
             "non-English and language-unknown counts are descriptive.", fontsize=7.8, color=MUTED, ha="left")
-    return _save(fig, path, tight=False)
+    return _save(fig, path)
 
 
 def _save(fig, path, tight=True) -> Path:
