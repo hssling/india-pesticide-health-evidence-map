@@ -442,3 +442,42 @@ def test_with_a_service_that_stays_up_a_record_level_5xx_is_still_an_absence_wit
     root = make_arm(tmp_path, [("pmid:1", "1", "", "One", "2001", "PMC11", "An abstract.")])
     fulltext.run(_flapping_world(good_controls=10**6), lambda u: b"", root, arm=True)
     assert read_arm_status(root).iloc[0]["source"] == "epmc_5xx_record_level"
+
+
+# ---- fix round 1, I-4: a stage that reads the arm's status must not take an owed record for a settled absence --------------------
+
+def _status(root, rows):
+    pd.DataFrame(rows, columns=["key", "fulltext_status", "source", "path"]).to_csv(root / "data/fulltext/status_backward.csv", index=False)
+
+
+def test_the_arm_gate_refuses_while_a_record_is_owed_a_top_up_and_names_it(tmp_path):
+    from pem import armgate
+    root = make_arm(tmp_path, [("pmid:1", "1", "", "One", "2001", "", "a")])
+    _status(root, [["pmid:1", "abstract_only", "epmc_unavailable", ""], ["pmid:2", "abstract_only", "not_obtained", ""]])
+    with pytest.raises(armgate.ArmRetrievalOwed, match="pmid:1"):
+        armgate.read_arm_status(root)
+    table = armgate.read_arm_status(root, carry_forward=True)  # the explicit alternative: the flag travels with the data
+    assert dict(zip(table["key"], table["owed_top_up"])) == {"pmid:1": True, "pmid:2": False}
+
+
+@pytest.mark.parametrize("row", [["pmid:1", "retrieval_failed", "fetch_failed", ""], ["pmid:1", "abstract_only", "pmc_unavailable", ""]])
+def test_a_failed_look_and_any_unavailable_service_are_owed_too(tmp_path, row):
+    from pem import armgate
+    root = make_arm(tmp_path, [("pmid:1", "1", "", "One", "2001", "", "a")])
+    _status(root, [row])
+    with pytest.raises(armgate.ArmRetrievalOwed):
+        armgate.read_arm_status(root)
+
+
+def test_the_arm_gate_lets_a_settled_table_through_unflagged(tmp_path):
+    from pem import armgate
+    root = make_arm(tmp_path, [("pmid:1", "1", "", "One", "2001", "", "a")])
+    _status(root, [["pmid:1", "abstract_only", "not_obtained", ""], ["pmid:2", "full", "pmc", "x"], ["title::", "not_obtained_text", "refused_no_metadata", ""]])
+    assert not armgate.read_arm_status(root)["owed_top_up"].any()
+
+
+def test_the_log_carries_the_owed_count_forward(tmp_path):
+    log = importlib.import_module("14e_backward_fulltext_log")
+    root = make_arm(tmp_path, [("pmid:1", "1", "", "One", "2001", "", "a"), ("pmid:2", "2", "", "Two", "2002", "", "")])
+    _status(root, [["pmid:1", "abstract_only", "epmc_unavailable", ""], ["pmid:2", "not_obtained_text", "not_obtained", ""]])
+    assert log.counts(root)["fulltext_owed_top_up"][0] == 1

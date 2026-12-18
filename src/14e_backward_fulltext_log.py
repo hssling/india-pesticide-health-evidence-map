@@ -2,7 +2,7 @@
 
 Run: PYTHONPATH=src python src/14e_backward_fulltext_log.py   (after `06_fulltext.py --arm` has settled every record). One row per
 `fulltext_status` and per `source` actually present, plus the number of identifiers an exact title search found. Counts are read
-from the files, never typed in; the run raises if the status table does not hold exactly the arm's records, or if any record is
+from the files, never typed in; `fulltext_owed_top_up` carries forward the records a later top-up still owes (see pem.armgate); the run raises if the status table does not hold exactly the arm's records, or if any record is
 still retrieval_failed (the stage is not final). Rows of an earlier run (prefix `fulltext_`) are replaced.
 """
 import importlib
@@ -12,6 +12,7 @@ from pathlib import Path
 import pandas as pd
 
 from import_guard import assert_pem_is_local
+from pem import armgate
 
 ROOT = Path(__file__).resolve().parents[1]
 arm = importlib.import_module("14_backward_arm")
@@ -33,6 +34,7 @@ def counts(root=ROOT):
     for name, n in status["source"].value_counts().sort_index().items():
         rows[f"fulltext_source_{name}"] = (int(n), None)
     path = root / "data" / "fulltext" / "title_resolution_backward.csv"
+    rows["fulltext_owed_top_up"] = (int(armgate.read_arm_status(root, carry_forward=True)["owed_top_up"].sum()), None)  # carried forward, not hidden
     rows["fulltext_title_resolved"] = (len(pd.read_csv(path, dtype=str)) if path.exists() else 0, None)
     control = root / "data" / "fulltext" / "epmc_control_backward.csv"
     if control.exists():  # the verdict of the one control request made at the start of the run (timestamp is in that file)
