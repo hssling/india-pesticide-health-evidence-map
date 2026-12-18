@@ -335,7 +335,7 @@ this entry does not say that all full texts were checked.**
 whose only content is a `<graphic>`): pmid:25839025 (2 tables), pmid:24082509 (7), pmid:23776322 (3), pmid:26500412 (4), pmid:25552849 (4),
 pmid:22912943 (3), pmid:22345990 (5), 28 tables in all; the other five have no table at all. The report labels them
 `image_tables_unreadable` and `inapplicable_no_table`. "No table holding a numeric token" is true of the seven and does not mean
-nothing was lost: the readers could not see those 28 tables, no text can carry them, and six of the seven are included papers with
+nothing was lost: the readers could not see those 28 tables, no text can carry them, and ALL SEVEN are included papers with
 association rows. This is a residual, unrecovered loss; it can only be closed by someone reading the images (a decision for the author),
 and the paper states it as a limitation.
 
@@ -357,7 +357,7 @@ patched or deleted; it stays in the audit record next to the superseded text it 
 molecule and estimate content of the four records can: the readers may find molecules and estimates that were in the tables, so
 molecule-level counts, direction tallies and the primary measure's input (a gap-list molecule with or without a study) can move, and
 the direction tallies can move either way (an added row says whatever its table says; the re-read of pmid:37508933 produced a null row);
-more molecule names are expected. pmid:23936670 is a molecule-level Parkinson's case-control study, so its tables feed the primary
+the re-read is now done, so this is measured rather than predicted: across the four records the association rows went from 10 to 17 and the rows carrying an estimate from 1 to 3, while the distinct molecules named stayed at FIVE (ddt, dieldrin, endosulfan, hch, heptachlor). What the tables held was not new molecule names but the numbers for molecules the running text already named. pmid:23936670 is a molecule-level Parkinson's case-control study, so its tables feed the primary
 measure directly. The check cannot see a table that is an image (the residual above), a table whose numbers are all shorter than four characters,
 or a text that holds part of its tables only partly (no repaired or passing record fell between 5.8% and 98.9%); these are limits of a
 numeric-token test.
