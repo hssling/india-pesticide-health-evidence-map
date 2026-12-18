@@ -136,14 +136,57 @@ def test_a_paper_in_two_returned_files_is_refused(tmp_path):
         rereadmerge.merge_reread(returned, reread)
 
 
-@pytest.mark.skipif(not (ROOT / "data_raw" / "extraction" / "reread" / "adjudication" / "reread_adj_rows.csv").exists(),
-                    reason="data_raw/ is git-ignored and absent from a clean checkout")
-def test_the_real_study_counts():
+def _agreed(tmp_path):
+    """The papers both readers agreed on: pmid:5 include (1 association), pmid:6 exclude. Not in any adjudication file."""
+    path = _write(tmp_path / "extraction" / "agreed.csv", [_paper("pmid:5", "include"), _assoc("pmid:5", "DDT"), _paper("pmid:6", "exclude", "review")])
+    return path
+
+
+def test_the_included_set_is_read_from_both_routes_not_from_adjudication_alone(tmp_path):
+    # the miscount this pins: the adjudication files held 121 includes, the study held 128, because 7 agreed papers appear in no adjudication file
+    returned, reread = _world(tmp_path)
+    agreed = rereadmerge.read_agreed(_agreed(tmp_path))
+    rows, _ = rereadmerge.merge_reread(returned, reread)
+    original = rereadmerge.read_returned(returned)
+    manifest = ["pmid:1", "pmid:2", "pmid:3", "pmid:4", "pmid:5", "pmid:6"]
+    before = rereadmerge.study_counts(rereadmerge.study_papers(original, agreed, manifest))
+    after = rereadmerge.study_counts(rereadmerge.study_papers(rows, agreed, manifest))
+    assert rereadmerge.counts(original)["include"] == 2, "the adjudication files alone undercount"
+    assert before == {"papers": 6, "include": 3, "exclude": 3, "include_adjudicated": 2, "include_agreed": 1}
+    assert after == {"papers": 6, "include": 4, "exclude": 2, "include_adjudicated": 3, "include_agreed": 1}
+
+
+def test_a_paper_on_both_routes_or_on_neither_is_refused(tmp_path):
+    returned, reread = _world(tmp_path)
+    rows, _ = rereadmerge.merge_reread(returned, reread)
+    agreed = rereadmerge.read_agreed(_agreed(tmp_path))
+    with pytest.raises(ValueError, match="both"):
+        rereadmerge.study_papers(rows, rereadmerge.read_agreed(_write(tmp_path / "x" / "agreed.csv", [_paper("pmid:3", "include")])))
+    with pytest.raises(ValueError, match="manifest"):
+        rereadmerge.study_papers(rows, agreed, ["pmid:1", "pmid:2", "pmid:3", "pmid:4", "pmid:5", "pmid:6", "pmid:7"])
+    with pytest.raises(ValueError, match="manifest"):
+        rereadmerge.study_papers(rows, agreed, ["pmid:1", "pmid:2", "pmid:3", "pmid:4", "pmid:5"])
+
+
+_REAL = ROOT / "data_raw" / "extraction" / "reread" / "adjudication" / "reread_adj_rows.csv"
+_AGREED = ROOT / "data" / "extraction" / "agreed.csv"
+
+
+@pytest.mark.skipif(not (_REAL.exists() and _AGREED.exists()), reason="data_raw/ is git-ignored and data/extraction/ uncommitted: absent from a clean checkout")
+def test_the_real_study_counts_over_both_routes():
     root = ROOT / "data_raw" / "extraction"
-    returned, reread = root / "adjudication" / "returned", root / "reread" / "adjudication" / "reread_adj_rows.csv"
-    rows, log = rereadmerge.merge_reread(returned, reread)
-    assert rereadmerge.counts(rereadmerge.read_returned(returned)) == {"papers": 190, "rows": 453, "include": 121, "exclude": 69}
+    returned = root / "adjudication" / "returned"
+    rows, log = rereadmerge.merge_reread(returned, _REAL)
+    original = rereadmerge.read_returned(returned)
+    agreed = rereadmerge.read_agreed(_AGREED)
+    manifest = pd.read_csv(ROOT / "data" / "extraction" / "manifest.csv", dtype=str, keep_default_na=False)["key"]
+    assert rereadmerge.counts(original) == {"papers": 190, "rows": 453, "include": 121, "exclude": 69}
     assert rereadmerge.counts(rows) == {"papers": 190, "rows": 460, "include": 122, "exclude": 68}
+    assert len(manifest) == 199 and len(agreed[agreed["row_type"] == "paper"]) == 9
+    assert rereadmerge.study_counts(rereadmerge.study_papers(original, agreed, manifest)) == {
+        "papers": 199, "include": 128, "exclude": 71, "include_adjudicated": 121, "include_agreed": 7}
+    assert rereadmerge.study_counts(rereadmerge.study_papers(rows, agreed, manifest)) == {
+        "papers": 199, "include": 129, "exclude": 70, "include_adjudicated": 122, "include_agreed": 7}
     assert sorted(log["paper"]) == ["pmid:23936670", "pmid:27688820", "pmid:29576811", "pmid:37508933"]
     assert (log["original_rows"].sum(), log["reread_rows"].sum()) == (14, 21)
     assert list(log.loc[log["verdict_changed"] == "yes", "paper"]) == ["pmid:37508933"]
@@ -151,20 +194,24 @@ def test_the_real_study_counts():
 
 def test_the_runner_writes_the_log_and_the_included_set_and_leaves_the_sources_alone(tmp_path):
     import importlib
+    import shutil
     runner = importlib.import_module("15_reread_merge")
     returned, reread = _world(tmp_path / "fixture")
-    # lay the fixture out as the runner expects it
     root = tmp_path / "study"
     (root / runner.RETURNED).parent.mkdir(parents=True)
     (root / runner.REREAD).parent.mkdir(parents=True)
-    import shutil
     shutil.copytree(returned, root / runner.RETURNED)
     shutil.copy(reread, root / runner.REREAD)
+    (root / runner.AGREED).parent.mkdir(parents=True)
+    shutil.copy(_agreed(tmp_path / "fixture"), root / runner.AGREED)
+    pd.DataFrame({"key": [f"pmid:{i}" for i in range(1, 7)], "file": "", "fulltext_status": "full"}).to_csv(root / runner.MANIFEST, index=False)
     before = runner.hashes(root / runner.RETURNED, (root / runner.REREAD).parent)
     counts_before, counts_after, log = runner.build(root)
     assert runner.hashes(root / runner.RETURNED, (root / runner.REREAD).parent) == before
-    assert counts_before["include"] == 2 and counts_after["include"] == 3
+    assert counts_before["include"] == 3 and counts_after["include"] == 4
     included = pd.read_csv(root / "outputs" / "included_set.csv", dtype=str, keep_default_na=False)
-    assert list(included["paper"]) == ["pmid:1", "pmid:2", "pmid:3", "pmid:4"]
-    assert list(included.loc[included["eligibility"] == "include", "paper"]) == ["pmid:1", "pmid:2", "pmid:3"]
+    assert list(included["paper"]) == [f"pmid:{i}" for i in range(1, 7)]
+    assert list(included.loc[included["eligibility"] == "include", "paper"]) == ["pmid:1", "pmid:2", "pmid:3", "pmid:5"]
+    assert dict(zip(included["paper"], included["route"])) == {"pmid:1": "adjudicated", "pmid:2": "adjudicated", "pmid:3": "adjudicated",
+                                                               "pmid:4": "adjudicated", "pmid:5": "agreed", "pmid:6": "agreed"}
     assert len(pd.read_csv(root / "outputs" / "reread_supersession_log.csv")) == 2 == len(log)

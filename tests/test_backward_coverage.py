@@ -1,0 +1,66 @@
+"""Phase 2, Task 17 step 5: the included papers whose reference list was never read are looked up, classified and logged, and nothing found is screened."""
+import importlib
+
+import pandas as pd
+import pytest
+
+cov = importlib.import_module("14f_backward_coverage")
+HELD = {"W1", "W2", "W3"}
+
+
+def _getter(table):
+    calls = []
+
+    def get(url):
+        calls.append(url)
+        for part, answer in table.items():
+            if part in url:
+                return answer
+        return None
+    get.calls = calls
+    return get
+
+
+def test_a_preprint_that_openalex_resolves_to_its_published_twin_adds_nothing_and_says_so():
+    work = {"id": "https://openalex.org/W9", "doi": "https://doi.org/10.1038/pub", "type": "article", "referenced_works": ["W1", "W2"],
+            "ids": {"pmid": "https://pubmed.ncbi.nlm.nih.gov/555"}}
+    get = _getter({"api.openalex.org/works/https://doi.org/10.1/pre": work, "api.crossref.org": {"message": {"reference": []}}})
+    row = cov.look_up("doi:10.1/pre", {"doi": "10.1/pre"}, HELD, get)
+    assert (row["outcome"], row["openalex_references"], row["crossref_references"], row["new_references"]) == ("references_already_held", 2, 0, 0)
+    assert row["resolved_pmid"] == "555" and "published version" in row["reason"] and "pmid:555" in row["reason"]
+    assert row["lookup"] == "openalex:doi+crossref:doi"
+
+
+def test_a_record_with_no_pmid_or_doi_is_looked_up_by_its_pmcid_and_an_empty_list_is_reported_as_empty():
+    found = {"results": [{"id": "https://openalex.org/W7", "doi": "https://doi.org/10.1/abs", "type": "conference-abstract", "referenced_works": []}]}
+    get = _getter({"ids.pmcid:PMC1": found})
+    row = cov.look_up("title:x:2024", {"pmcid": "PMC1"}, HELD, get)
+    assert (row["outcome"], row["lookup"], row["openalex_references"], row["new_references"]) == ("empty_list", "openalex:pmcid", 0, 0)
+    assert "conference-abstract" in row["reason"]
+
+
+def test_a_record_the_service_does_not_hold_is_not_found_not_empty():
+    row = cov.look_up("pmid:1", {"pmid": "1"}, HELD, _getter({}))
+    assert row["outcome"] == "not_found" and row["openalex_id"] == ""
+
+
+def test_new_references_are_counted_not_screened_and_refuse_the_write(tmp_path):
+    (tmp_path / "outputs").mkdir()
+    (tmp_path / "data" / "search").mkdir(parents=True)
+    (tmp_path / "data_raw" / "backward").mkdir(parents=True)
+    pd.DataFrame({"paper": ["pmid:1", "pmid:2", "pmid:3"], "eligibility": ["include"] * 3, "route": ["adjudicated", "adjudicated", "agreed"]}).to_csv(tmp_path / "outputs" / "included_set.csv", index=False)
+    pd.DataFrame({"source_key": ["pmid:1"], "ref_id": ["W1"]}).to_csv(tmp_path / "data_raw" / "backward" / "refs_included.csv", index=False)
+    pd.DataFrame({"source_key": ["r"], "ref_id": ["W2"]}).to_csv(tmp_path / "data_raw" / "backward" / "refs_reviews.csv", index=False)
+    pd.DataFrame({"key": ["pmid:1", "pmid:2", "pmid:3"], "pmid": ["1", "2", "3"], "doi": ["", "", ""], "pmcid": ["", "", ""]}).to_csv(tmp_path / "data" / "search" / "records.csv", index=False)
+    get = _getter({"pmid:2": {"id": "https://openalex.org/W5", "type": "article", "referenced_works": ["W1", "W8", "W9"]}})
+    with pytest.raises(RuntimeError, match="pmid:2 2"):
+        cov.build(tmp_path, get)
+    assert not (tmp_path / "outputs" / "backward_unreached.csv").exists() and not (tmp_path / "outputs" / "backward_log.csv").exists()
+    only_held = _getter({"pmid:2": {"id": "https://openalex.org/W5", "type": "article", "referenced_works": ["W1", "W2"]}})
+    detail, counts = cov.build(tmp_path, only_held)
+    assert counts["included_papers"] == 3 and counts["included_reference_list_fetched"] == 1 and counts["included_unreached_references_already_held"] == 1
+    assert counts["included_unreached_not_attempted_agreed_route"] == 1 and counts["included_papers_agreed_route"] == 1
+    assert not any("pmid:3" in url for url in only_held.calls), "an agreed-route paper is counted, never looked up"
+    log = pd.read_csv(tmp_path / "outputs" / "backward_log.csv", dtype=str).set_index("stage")["count"].to_dict()
+    assert log["unreached:pmid:2:references_already_held"] == "0" and log["included_papers"] == "3" and log["unreached:pmid:3:not_attempted_agreed_route"] == "0"
+    assert list(pd.read_csv(tmp_path / "outputs" / "backward_unreached.csv")["paper"]) == ["pmid:2", "pmid:3"]

@@ -4,22 +4,30 @@ Run: PYTHONPATH=src python src/15_reread_merge.py   (NOT with -I: isolated mode 
 
 READS   data_raw/extraction/adjudication/returned/*_rows.csv        the returned adjudication (the audit record; never edited, rule 23)
         data_raw/extraction/reread/adjudication/reread_adj_rows.csv the re-read of the four repaired texts (DEV-11)
+        data/extraction/agreed.csv, manifest.csv                    the OTHER route: papers both readers agreed on never go to adjudication
 WRITES  outputs/reread_supersession_log.csv   one row per superseded paper: original file, original and re-read row counts and verdicts
-        outputs/included_set.csv              the study's included set from now on: paper, eligibility, reason, source of its rows
-PRINTS  the counts before and after (papers, rows, eligibility include and exclude)
+        outputs/included_set.csv              every paper of the study, with its eligibility, reason, ROUTE (adjudicated | agreed) and source
+PRINTS  the counts before and after (papers, eligibility include and exclude, and the includes of each route)
 
-The SHA-256 of every file in both source folders is taken before the read and again after the write; any difference stops the run, because a
+THE INCLUDED SET IS READ FROM BOTH ROUTES. The returned adjudication holds 190 of the 199 papers sent to the readers; the other 9 were agreed and are
+in agreed.csv only. Counting the adjudication files alone gives 121 includes before the merge and 122 after, each 7 short of the study's 128 and 129.
+
+The SHA-256 of every file in the source folders is taken before the read and again after the write; any difference stops the run, because a
 returned file that changed would no longer be the record of what was decided.
 """
 import hashlib
 import sys
 from pathlib import Path
 
+import pandas as pd
+
 from import_guard import assert_pem_is_local
 from pem import rereadmerge
 
 ROOT = Path(__file__).resolve().parents[1]
 RETURNED = Path("data_raw") / "extraction" / "adjudication" / "returned"
+AGREED = Path("data") / "extraction" / "agreed.csv"
+MANIFEST = Path("data") / "extraction" / "manifest.csv"
 REREAD = Path("data_raw") / "extraction" / "reread" / "adjudication" / "reread_adj_rows.csv"
 
 
@@ -29,20 +37,24 @@ def hashes(*folders):
 
 
 def build(root=ROOT):
-    """Merge, write the two outputs, and return (counts before, counts after, the log). RuntimeError if any source file changed."""
+    """Merge, write the two outputs, and return (counts before, counts after, the log), the counts of both routes together (`study_counts`).
+    RuntimeError if any source file changed."""
     root = Path(root)
     returned, reread = root / RETURNED, root / REREAD
     before_hashes = hashes(returned, reread.parent)
     original = rereadmerge.read_returned(returned)
+    agreed = rereadmerge.read_agreed(root / AGREED)
+    manifest = pd.read_csv(root / MANIFEST, dtype=str, keep_default_na=False)["key"]
     rows, log = rereadmerge.merge_reread(returned, reread)
-    papers = rows[rows["row_type"] == "paper"][["paper", "eligibility", "reason", "source"]].sort_values("paper")
+    before = rereadmerge.study_papers(original, agreed, manifest)
+    papers = rereadmerge.study_papers(rows, agreed, manifest)
     out = root / "outputs"
     out.mkdir(parents=True, exist_ok=True)
     log.to_csv(out / "reread_supersession_log.csv", index=False, encoding="utf-8", lineterminator="\n")
     papers.to_csv(out / "included_set.csv", index=False, encoding="utf-8", lineterminator="\n")
     if hashes(returned, reread.parent) != before_hashes:
         raise RuntimeError("a returned or re-read adjudication file changed during the merge: the audit record is broken")
-    return rereadmerge.counts(original), rereadmerge.counts(rows), log
+    return rereadmerge.study_counts(before), rereadmerge.study_counts(papers), log
 
 
 def main(argv):

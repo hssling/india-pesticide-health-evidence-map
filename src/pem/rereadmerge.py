@@ -6,6 +6,10 @@ Four full texts were found to be missing their tables and were repaired; a fresh
 paper the re-read file holds it drops ALL of that paper's returned rows and takes ALL of the re-read rows (paper-level replacement, not row-level
 precedence: mixing re-read association rows with first-reading ones for one paper would give a record set no reader ever produced). Each drop is logged,
 one row per superseded paper. Nothing on disk is written here.
+
+THE STUDY'S INCLUDED SET HAS TWO ROUTES. A paper both readers agreed on never goes to adjudication: it is in data/extraction/agreed.csv and in no
+adjudication file. The adjudicated rows alone are therefore not the whole source of truth (121 of the 128 includes before the merge); `study_papers`
+reads both routes, refuses a paper on both, and, given the manifest, a paper on neither.
 """
 from pathlib import Path
 
@@ -86,3 +90,41 @@ def counts(rows) -> dict:
     return {"papers": int(rows["paper"].nunique()), "rows": len(rows),
             "include": int((papers["eligibility"].str.strip() == "include").sum()),
             "exclude": int((papers["eligibility"].str.strip() == "exclude").sum())}
+
+
+AGREED_SOURCE = "agreed.csv"
+PAPER_COLUMNS = ["paper", "eligibility", "reason", "route", "source"]
+
+
+def read_agreed(agreed_path) -> pd.DataFrame:
+    """The rows of the papers both readers agreed on (data/extraction/agreed.csv), as written, with `source` = agreed.csv."""
+    frame = _read_rows(agreed_path)
+    frame["source"] = AGREED_SOURCE
+    _one_paper_row(frame, "agreed rows")
+    return frame[ROW_COLUMNS]
+
+
+def study_papers(adjudicated_rows, agreed_rows, manifest_keys=None) -> pd.DataFrame:
+    """One row per paper of the study, PAPER_COLUMNS: the paper rows of the adjudicated route (route `adjudicated`) and of the agreed route (`agreed`).
+    ValueError if a paper is on both routes, or, when `manifest_keys` (every paper sent to the readers) is given, if the two routes do not
+    together hold exactly those papers."""
+    out = []
+    for route, rows in (("adjudicated", adjudicated_rows), ("agreed", agreed_rows)):
+        papers = rows[rows["row_type"] == "paper"].assign(route=route)
+        out.append(papers[PAPER_COLUMNS])
+    table = pd.concat(out, ignore_index=True)
+    both = sorted(table.loc[table["paper"].duplicated(), "paper"])
+    if both:
+        raise ValueError(f"a paper is on both the adjudicated and the agreed route: {both}")
+    if manifest_keys is not None and set(table["paper"]) != set(manifest_keys):
+        raise ValueError(f"the two routes do not hold the manifest's papers: missing {sorted(set(manifest_keys) - set(table['paper']))[:3]}, "
+                         f"extra {sorted(set(table['paper']) - set(manifest_keys))[:3]}")
+    table["eligibility"] = table["eligibility"].str.strip()
+    return table.sort_values("paper").reset_index(drop=True)
+
+
+def study_counts(papers) -> dict:
+    """papers, include and exclude of a `study_papers` table, and the include count of each route."""
+    included = papers[papers["eligibility"] == "include"]
+    return {"papers": len(papers), "include": len(included), "exclude": int((papers["eligibility"] == "exclude").sum()),
+            "include_adjudicated": int((included["route"] == "adjudicated").sum()), "include_agreed": int((included["route"] == "agreed").sum())}
