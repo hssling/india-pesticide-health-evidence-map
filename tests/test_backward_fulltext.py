@@ -1,0 +1,215 @@
+"""Phase 2, Task 16: full-text retrieval for the backward-citation arm (src/06_fulltext.py with arm=True).
+
+The arm is its own table (data/search/records_backward.csv), retrieved into its own status file, with a title lookup for the records
+that have no identifier. The registered status file is a completed stage and must stay byte-identical."""
+import hashlib
+import importlib
+import json
+import urllib.error
+from urllib.parse import unquote
+
+import pandas as pd
+import pytest
+
+from pem import titlelookup
+
+fulltext = importlib.import_module("06_fulltext")
+absbuild = importlib.import_module("14d_backward_abstracts")
+
+BODY = "Mortality was 42 percent in the exposed group. " * 12
+JATS = ("<article><front><article-meta><title-group><article-title>A study</article-title></title-group>"
+        f"<abstract><p>Short.</p></abstract></article-meta></front><body><sec><title>Results</title><p>{BODY}</p></sec></body></article>")
+TITLE = "Pesticide exposure and leukaemia in Punjab"
+EPMC_HIT = ("<responseWrapper><hitCount>1</hitCount><resultList><result><id>9</id><source>MED</source><pmid>9</pmid>"
+            f"<pmcid>PMC99</pmcid><doi>10.9/x</doi><title>{TITLE}.</title><pubYear>1999</pubYear></result></resultList></responseWrapper>")
+EPMC_NONE = "<responseWrapper><hitCount>0</hitCount><resultList/></responseWrapper>"
+OA_NONE = json.dumps({"results": []})
+COLS = ["key", "pmid", "doi", "title", "year", "journal", "language", "pmcid", "pub_types", "sources"]
+
+
+def make_arm(tmp_path, rows):
+    """rows: (key, pmid, doi, title, year, pmcid, abstract). Writes the arm table and its abstracts, plus a registered
+    status file and a registered pool the arm must not touch."""
+    for sub in ("data/search", "data/fulltext", "data_raw/backward", "data_raw/fulltext/backward/author"):
+        (tmp_path / sub).mkdir(parents=True, exist_ok=True)
+    pd.DataFrame([{"key": k, "pmid": p, "doi": d, "title": t, "year": y, "journal": "", "language": "", "pmcid": c, "pub_types": "",
+                   "sources": "backward"} for k, p, d, t, y, c, _ in rows], columns=COLS).to_csv(
+        tmp_path / "data/search/records_backward.csv", index=False)
+    with open(tmp_path / "data_raw/backward/abstracts.jsonl", "w", encoding="utf-8") as handle:
+        for k, *_, a in rows:
+            handle.write(json.dumps({"key": k, "abstract": a}) + "\n")
+    (tmp_path / "data/fulltext/status.csv").write_text("key,fulltext_status,source,path\npmid:1,full,epmc_oa,x\n", encoding="utf-8")
+    return tmp_path
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def read_arm_status(root):
+    return pd.read_csv(root / "data/fulltext/status_backward.csv", dtype=str, keep_default_na=False)
+
+
+def not_found(url):
+    raise urllib.error.HTTPError(url, 404, "not found", None, None)
+
+
+def test_the_empty_record_is_refused_by_name_end_to_end(tmp_path, caplog):
+    root = make_arm(tmp_path, [("title::", "", "", "", "", "", ""), ("pmid:5", "5", "", "Five", "2001", "", "An abstract.")])
+    # a file dropped in under the name the empty key is sanitised to must not be taken for its paper
+    (root / "data_raw/fulltext/backward/author/title_.pdf").write_bytes(b"%PDF-not-this-paper")
+    calls = []
+
+    def get(url):
+        calls.append(url)
+        not_found(url)
+
+    counts = fulltext.run(get, lambda u: b"", root, arm=True)
+    table = read_arm_status(root).set_index("key")
+    assert (table.at["title::", "fulltext_status"], table.at["title::", "source"]) == ("not_obtained_text", "refused_no_metadata")
+    assert "title::" in caplog.text  # refused by name
+    assert counts["retrieval_failed"] == 0
+    # the fake transport asked about pmid:5 only: not one call can belong to the empty record (a title search on '' would show here)
+    assert calls and all("title::" not in unquote(u) and "TITLE" not in u for u in calls)
+    only_empty = make_arm(tmp_path / "again", [("title::", "", "", "", "", "", "")])
+    calls.clear()
+    fulltext.run(get, lambda u: b"", only_empty, arm=True)
+    assert calls == []
+
+
+def test_a_title_only_arm_record_is_searched_by_title(tmp_path):
+    root = make_arm(tmp_path, [("title:x:1999", "", "", TITLE, "1999", "", "An abstract.")])
+    calls = []
+
+    def get(url):
+        calls.append(url)
+        if "search?" in url:
+            return EPMC_HIT
+        if "PMC99" in url:
+            return JATS
+        not_found(url)
+
+    counts = fulltext.run(get, lambda u: b"", root, arm=True)
+    searches = [unquote(u) for u in calls if "search?" in u]
+    assert len(searches) == 1 and TITLE in searches[0]
+    row = read_arm_status(root).iloc[0]
+    assert (row["fulltext_status"], row["source"]) == ("full", "epmc_oa") and counts["fetched"] == 1 and counts["title_resolved"] == 1
+    resolved = pd.read_csv(root / "data/fulltext/title_resolution_backward.csv", dtype=str, keep_default_na=False).iloc[0]
+    assert (resolved["key"], resolved["pmid"], resolved["pmcid"], resolved["doi"]) == ("title:x:1999", "9", "PMC99", "10.9/x")
+
+
+def test_the_registered_status_file_is_not_written_by_the_arm_runner(tmp_path):
+    root = make_arm(tmp_path, [("pmid:5", "5", "", "Five", "2001", "PMC5", "An abstract."), ("title::", "", "", "", "", "", "")])
+    registered = root / "data/fulltext/status.csv"
+    before, stamp = sha(registered), registered.stat().st_mtime_ns
+    fulltext.run(lambda u: JATS, lambda u: b"", root, arm=True)
+    assert sha(registered) == before and registered.stat().st_mtime_ns == stamp
+    assert (root / "data/fulltext/status_backward.csv").exists()
+    assert list(read_arm_status(root).columns) == fulltext.COLUMNS == list(pd.read_csv(registered).columns)
+    assert not (root / "data_raw/fulltext/text").exists()  # the arm's texts have their own folder, away from the pool's
+
+
+def test_a_title_that_does_not_match_exactly_is_never_taken(tmp_path):
+    other = EPMC_HIT.replace(TITLE, "Pesticide exposure and lymphoma in Punjab")
+    root = make_arm(tmp_path, [("title:x:1999", "", "", TITLE, "1999", "", "An abstract.")])
+    calls = []
+
+    def get(url):
+        calls.append(url)
+        return other if "europepmc" in url else OA_NONE
+
+    fulltext.run(get, lambda u: b"", root, arm=True)
+    row = read_arm_status(root).iloc[0]
+    assert (row["fulltext_status"], row["source"]) == ("abstract_only", "not_obtained")
+    assert not any("PMC99" in u for u in calls)  # a near title is another paper
+    assert any("openalex" in u for u in calls)  # the second of the three sources was asked
+
+
+def test_two_different_papers_with_the_title_are_ambiguous_and_neither_is_taken():
+    twin = EPMC_HIT.replace("</resultList>", EPMC_HIT.split("<resultList>")[1].split("</resultList>")[0]
+                            .replace("<doi>10.9/x", "<doi>10.9/y").replace("PMC99", "PMC98") + "</resultList>")
+    assert titlelookup.match_epmc(twin, {"title": TITLE, "year": "1999"}) is None
+
+
+def test_the_year_must_agree_within_one(tmp_path):
+    assert titlelookup.match_epmc(EPMC_HIT, {"title": TITLE, "year": "2000"})["pmid"] == "9"
+    assert titlelookup.match_epmc(EPMC_HIT, {"title": TITLE, "year": "2010"}) is None
+    assert titlelookup.match_epmc(EPMC_HIT, {"title": TITLE, "year": ""})["pmcid"] == "PMC99"
+
+
+def test_openalex_is_asked_when_europe_pmc_has_no_match_and_its_doi_goes_to_fetch(tmp_path):
+    work = json.dumps({"results": [{"title": TITLE, "publication_year": 1999, "doi": "https://doi.org/10.9/X",
+                                    "ids": {"pmid": "https://pubmed.ncbi.nlm.nih.gov/9"}}]})
+    root = make_arm(tmp_path, [("title:x:1999", "", "", TITLE, "1999", "", "An abstract.")])
+    calls = []
+
+    def get(url):
+        calls.append(url)
+        if "europepmc" in url:
+            return EPMC_NONE
+        if "api.openalex.org/works?" in url:
+            return work
+        return json.dumps({"locations": []})
+
+    fulltext.run(get, lambda u: b"", root, arm=True)
+    assert any("api.openalex.org/works/pmid:9" in u for u in calls)  # fetch then used the identifier the title found
+    resolved = pd.read_csv(root / "data/fulltext/title_resolution_backward.csv", dtype=str, keep_default_na=False).iloc[0]
+    assert (resolved["pmid"], resolved["doi"]) == ("9", "10.9/X") and resolved["via"] == "openalex"
+
+
+def test_a_failing_title_search_is_retrieval_failed_not_an_absence(tmp_path):
+    root = make_arm(tmp_path, [("title:x:1999", "", "", TITLE, "1999", "", "An abstract.")])
+
+    def get(url):
+        raise urllib.error.HTTPError(url, 503, "down", None, None)
+
+    counts = fulltext.run(get, lambda u: b"", root, arm=True)
+    row = read_arm_status(root).iloc[0]
+    assert (row["fulltext_status"], row["source"]) == ("retrieval_failed", "fetch_failed") and counts["retrieval_failed"] == 1
+
+
+def test_a_record_with_an_identifier_is_not_searched_by_title_and_the_default_runner_never_is(tmp_path):
+    root = make_arm(tmp_path, [("pmid:5", "5", "", TITLE, "1999", "", "An abstract.")])
+    calls = []
+
+    def get(url):
+        calls.append(url)
+        not_found(url)
+
+    fulltext.run(get, lambda u: b"", root, arm=True)
+    assert not any("search?" in u for u in calls)
+
+
+def test_the_default_loader_still_reads_the_registered_kept_list(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        fulltext.load_kept(tmp_path)  # no ta_kept.csv here: the default is the registered source, not the arm
+    root = make_arm(tmp_path, [("pmid:5", "5", "", "Five", "2001", "", "An abstract.")])
+    records = fulltext.load_kept(root, arm=True)
+    assert [r["key"] for r in records] == ["pmid:5"]
+    assert set(records[0]) == {"key", "pmid", "doi", "pmcid", "title", "year", "abstract"}  # every field has_no_metadata reads
+
+
+def test_the_arm_needs_its_abstracts_file_and_says_how_to_make_it(tmp_path):
+    root = make_arm(tmp_path, [("pmid:5", "5", "", "Five", "2001", "", "An abstract.")])
+    (root / "data_raw/backward/abstracts.jsonl").unlink()
+    with pytest.raises(RuntimeError, match="14d_backward_abstracts"):
+        fulltext.load_kept(root, arm=True)
+
+
+def test_the_abstract_builder_reads_the_screening_batches_through_the_index(tmp_path):
+    scratch, root = tmp_path / "scratch", tmp_path / "repo"
+    (scratch / "data/screening").mkdir(parents=True)
+    (scratch / "data_raw/screening/batches/pass1").mkdir(parents=True)
+    pd.DataFrame({"batch_id": ["R0001", "R0002", "R0003"], "key": ["pmid:1", "pmid:2", "pmid:3"], "batch_file": "B01.txt",
+                  "pass": 1}).to_csv(scratch / "data/screening/batch_index.csv", index=False)
+    (scratch / "data_raw/screening/batches/pass1/B01.txt").write_text(
+        "### R0001\nT: One\nA: First abstract.\n\n### R0002\nT: Two\nA: (no abstract)\n\n### R0003\nT: Three\nA: Third.\n", encoding="utf-8")
+    (root / "data/search").mkdir(parents=True)
+    pd.DataFrame([{c: ("pmid:1" if c == "key" else "") for c in COLS}, {c: ("pmid:2" if c == "key" else "") for c in COLS}]).to_csv(
+        root / "data/search/records_backward.csv", index=False)
+    absbuild.build(scratch, root)
+    rows = [json.loads(x) for x in (root / "data_raw/backward/abstracts.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert rows == [{"key": "pmid:1", "abstract": "First abstract."}, {"key": "pmid:2", "abstract": ""}]
+    (scratch / "data_raw/screening/batches/pass1/B01.txt").write_text("### R0001\nT: One\nA: x\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="pmid:2"):
+        absbuild.build(scratch, root)

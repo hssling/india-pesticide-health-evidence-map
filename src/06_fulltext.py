@@ -47,6 +47,11 @@ retrieval_failed. The body of the error (a Spring-style JSON naming our path) is
 `require_pdf_reader()` stops a run even when no author PDF will be fetched: that is intended (open-access PDFs from OpenAlex
 need the reader too, and finding the dependency missing once, up front, beats finding it record by record).
 
+THE BACKWARD ARM (`--arm`, Task 16) is retrieved by the same code into its own files: data/fulltext/status_backward.csv (same
+columns), data/fulltext/title_resolution_backward.csv (identifiers an exact title search found for the records that have none)
+and texts under data_raw/fulltext/backward/. The registered data/fulltext/status.csv is a completed stage and is never written by
+an arm run. The one wholly empty arm record (key `title::`) is refused by name before any service is asked.
+
 RESUMABLE: a record whose text is already on disk is not fetched again; a re-run retries only the rest and reports both counts
 (a record that failed before, or whose author PDF has since been supplied, is simply tried again). status.csv is rewritten
 after every record, so a stop part-way loses nothing, and a failure on one record leaves that record without text and the run
@@ -67,6 +72,8 @@ from import_guard import assert_pem_is_local
 from pem.backward import UnretrievableRecord, refuse_if_unretrievable
 from pem.fetch import http_get
 from pem.fulltext import EPMC_XML, PMC_XML, _file_name, fetch
+from pem.titlelookup import resolve_by_title
+from pem.titlelookup import resolve_by_title
 
 ROOT = Path(__file__).resolve().parents[1]
 LOG = logging.getLogger("pem.fulltext_runner")
@@ -83,23 +90,38 @@ def status_of(record):
     return "not_obtained_text"
 
 
-def load_kept(root):
-    """The kept records (ta_kept.csv order): key, pmid, doi, pmcid, title, year from the pool and the abstract from the git-ignored jsonl.
-    A kept key missing from the pool raises RuntimeError."""
-    kept = pd.read_csv(root / "data" / "screening" / "ta_kept.csv", dtype=str, keep_default_na=False)
-    pool = pd.read_csv(root / "data" / "search" / "records.csv", dtype=str, keep_default_na=False).set_index("key")
-    missing = [k for k in kept["key"] if k not in pool.index]
-    if missing:
-        raise RuntimeError(f"{len(missing)} kept records are not in data/search/records.csv, e.g. {missing[:3]}. Nothing was run")
-    wanted, abstracts = set(kept["key"]), {}
-    with open(root / "data_raw" / "search" / "records.jsonl", encoding="utf-8") as handle:
+def load_kept(root, arm=False):
+    """The kept records: key, pmid, doi, pmcid, title, year from the pool and the abstract from the git-ignored jsonl. A kept key
+    missing from the pool raises RuntimeError. By default the registered ones (ta_kept.csv order, data/search/records.csv,
+    data_raw/search/records.jsonl). With `arm=True`, the backward-citation arm: every row of data/search/records_backward.csv (all of
+    them are kept by construction, so there is no ta_kept.csv) with the abstracts of data_raw/backward/abstracts.jsonl, which
+    `14d_backward_abstracts.py` writes; a missing abstracts file raises RuntimeError rather than turning every record into
+    not_obtained_text."""
+    root = Path(root)
+    if arm:
+        pool = pd.read_csv(root / "data" / "search" / "records_backward.csv", dtype=str, keep_default_na=False)
+        kept_keys, pool = list(pool["key"]), pool.set_index("key")
+        abstract_file = root / "data_raw" / "backward" / "abstracts.jsonl"
+        if not abstract_file.exists():
+            raise RuntimeError(f"{abstract_file} is missing: the arm's abstracts are not in the repository. Run "
+                               "`PYTHONPATH=src python src/14d_backward_abstracts.py <scratch root>` first. Nothing was run")
+    else:
+        kept = pd.read_csv(root / "data" / "screening" / "ta_kept.csv", dtype=str, keep_default_na=False)
+        pool = pd.read_csv(root / "data" / "search" / "records.csv", dtype=str, keep_default_na=False).set_index("key")
+        kept_keys = list(kept["key"])
+        abstract_file = root / "data_raw" / "search" / "records.jsonl"
+        missing = [k for k in kept_keys if k not in pool.index]
+        if missing:
+            raise RuntimeError(f"{len(missing)} kept records are not in data/search/records.csv, e.g. {missing[:3]}. Nothing was run")
+    wanted, abstracts = set(kept_keys), {}
+    with open(abstract_file, encoding="utf-8") as handle:
         for row in (json.loads(x) for x in handle if x.strip()):
             if row["key"] in wanted:
                 abstracts[row["key"]] = row.get("abstract") or ""
     # title and year are carried so that `pem.backward.refuse_if_unretrievable` judges the record it is handed: without them every
     # record with no PMID and no DOI would look wholly empty
     return [{"key": k, "pmid": pool.at[k, "pmid"], "doi": pool.at[k, "doi"], "pmcid": pool.at[k, "pmcid"],
-             "title": pool.at[k, "title"], "year": pool.at[k, "year"], "abstract": abstracts.get(k, "")} for k in kept["key"]]
+             "title": pool.at[k, "title"], "year": pool.at[k, "year"], "abstract": abstracts.get(k, "")} for k in kept_keys]
 
 
 MIN_AUTHOR_PDF_CHARS = 1000  # fetch applies the same floor to open-access PDFs; a scan or a title page falls below it
@@ -202,16 +224,28 @@ def require_pdf_reader():
                            "(`pip install pymupdf`) and run again. Nothing was written") from error
 
 
-def run(get, get_bytes, root=ROOT, clock=time.monotonic):
+TITLE_COLUMNS = ["key", "pmid", "pmcid", "doi", "via"]
+
+
+def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False):
     """Fetch what is not yet on disk. Returns {"already_on_disk", "fetched", "abstract_only", "not_obtained_text",
     "retrieval_failed"}: `already_on_disk` records were skipped, `fetched` got a text in this run, and the rest are the
     records still without one (retrieval_failed: a transport failure stopped the look, so the answer is not "no open copy").
-    `get(url)` returns text and `get_bytes(url)` bytes; `clock` times the control results (tests inject one)."""
+    `get(url)` returns text and `get_bytes(url)` bytes; `clock` times the control results (tests inject one).
+
+    `arm=True` retrieves the backward-citation arm instead (Task 16): the records of data/search/records_backward.csv, into
+    data/fulltext/status_backward.csv, with texts, open-access PDFs and any hand-supplied author PDFs under
+    data_raw/fulltext/backward/ (away from the registered pool's, whose sanitised file names could collide). The registered
+    data/fulltext/status.csv is never written. The same fetch runs, with one addition: a record that has a title and no PMID, DOI
+    or PMCID has its title searched (`pem.titlelookup`: Europe PMC, then OpenAlex, exact title only) to learn the identifiers,
+    which are written to data/fulltext/title_resolution_backward.csv; the count is returned as `title_resolved`."""
     require_pdf_reader()
     root = Path(root)
-    records = load_kept(root)
-    text_dir, status_path = root / "data_raw" / "fulltext" / "text", root / "data" / "fulltext" / "status.csv"
-    author_dir = root / "data_raw" / "fulltext" / "author"
+    records = load_kept(root, arm=arm)
+    base = root / "data_raw" / "fulltext" / ("backward" if arm else "")
+    text_dir, author_dir, oa_dir = base / "text", base / "author", base / "oa_pdf"
+    status_path = root / "data" / "fulltext" / ("status_backward.csv" if arm else "status.csv")
+    title_path = root / "data" / "fulltext" / "title_resolution_backward.csv"
     text_dir.mkdir(parents=True, exist_ok=True)
     status_path.parent.mkdir(parents=True, exist_ok=True)
     before = {}
@@ -220,10 +254,19 @@ def run(get, get_bytes, root=ROOT, clock=time.monotonic):
     wanted = {r["key"] for r in records}
     rows = {k: {"key": k, **v} for k, v in before.items() if k in wanted}  # a stop part-way keeps the earlier rows
     counts = {"already_on_disk": 0, "fetched": 0, "abstract_only": 0, "not_obtained_text": 0, "retrieval_failed": 0}
+    resolved = {}  # key -> {pmid, pmcid, doi, via}: what a title search found (arm only)
+    if arm:
+        counts["title_resolved"] = 0
+        if title_path.exists():
+            resolved = pd.read_csv(title_path, dtype=str, keep_default_na=False).set_index("key").to_dict("index")
+        resolved = {k: v for k, v in resolved.items() if k in wanted}
 
     def write():
         pd.DataFrame([rows[r["key"]] for r in records if r["key"] in rows], columns=COLUMNS, dtype=str).to_csv(
             status_path, index=False, encoding="utf-8", lineterminator="\n")
+        if arm:
+            pd.DataFrame([{"key": k, **resolved[k]} for k in resolved], columns=TITLE_COLUMNS, dtype=str).to_csv(
+                title_path, index=False, encoding="utf-8", lineterminator="\n")
 
     watcher = Watcher(get, clock)
     try:
@@ -251,8 +294,15 @@ def run(get, get_bytes, root=ROOT, clock=time.monotonic):
             failures = watcher.failures
             text, source, error_seen = None, "not_obtained", None
             try:
-                text, source = fetch(record, watcher, author_dir, get_bytes=get_bytes,
-                                     oa_dir=root / "data_raw" / "fulltext" / "oa_pdf")
+                searched = record
+                has_author_pdf = (author_dir / f"{_file_name(record['key'])}.pdf").exists()
+                if arm and not has_author_pdf and not any((record.get(f) or "").strip() for f in ("pmid", "doi", "pmcid")):
+                    found, via = resolve_by_title(record, watcher)  # the refusal above lets only a titled record reach here
+                    if found:
+                        searched = {**record, **{f: v for f, v in found.items() if v}}
+                        resolved[record["key"]] = {"pmid": found["pmid"], "pmcid": found["pmcid"], "doi": found["doi"], "via": via}
+                        counts["title_resolved"] += 1
+                text, source = fetch(searched, watcher, author_dir, get_bytes=get_bytes, oa_dir=oa_dir)
             except Exception as error:  # noqa: BLE001 - one record's failure must not stop the run or lose the others
                 error_seen = error
                 LOG.warning("%s: fetch raised (%s: %s)", record["key"], type(error).__name__, error)
@@ -288,9 +338,12 @@ def run(get, get_bytes, root=ROOT, clock=time.monotonic):
 
 def main(argv):
     assert_pem_is_local()
+    if argv not in ([], ["--arm"]):
+        sys.exit("usage: python src/06_fulltext.py [--arm]  (safe to re-run: texts already on disk are skipped; --arm retrieves the "
+                 "backward-citation arm into data/fulltext/status_backward.csv and leaves status.csv alone)")
+    counts = run(http_get, lambda url: http_get(url, raw=True), **({"arm": True} if argv else {}))
     if argv:
-        sys.exit("usage: python src/06_fulltext.py  (no arguments; safe to re-run: texts already on disk are skipped)")
-    counts = run(http_get, lambda url: http_get(url, raw=True))
+        print(f"{counts['title_resolved']:5d}  identifiers found by an exact title search (data/fulltext/title_resolution_backward.csv)")
     print(f"{counts['already_on_disk']:5d}  already on disk (skipped)")
     print(f"{counts['fetched']:5d}  fetched in this run")
     print(f"{counts['abstract_only']:5d}  still without text, abstract held (abstract_only)")
