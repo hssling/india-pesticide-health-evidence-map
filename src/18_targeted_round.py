@@ -33,7 +33,6 @@ import pandas as pd
 
 from import_guard import assert_pem_is_local
 from pem import rereadmerge
-from pem.evidence import screen
 from pem.fulltext import _file_name
 
 eb = importlib.import_module("07_extract_batches")
@@ -145,15 +144,13 @@ def write_adjudication_packs(root, keys=KEYS) -> pd.DataFrame:
     for key in keys:
         one, two = (frames[n][frames[n]["paper"] == key] for n in (1, 2))
         lines = disagreements[(disagreements["paper"] == key) & ~disagreements["field"].str.startswith("rule")]
-        prow = one[one["row_type"] == "paper"].iloc[0].to_dict()
-        verdict = screen({**prow, "design": prow["design_group"]})
+        verdicts = {n: eb._verdict_text(eb.rule_verdict(frames[n][(frames[n]["paper"] == key) & (frames[n]["row_type"] == "paper")].iloc[0].to_dict())) for n in (1, 2)}
         shown = "".join(",".join('"%s"' % str(r[c] or "").replace('"', '""') for c in ("key", "field", "pass1", "pass2")) + "\n" for r in lines.to_dict("records"))
         parts = [adjudicate, "\n\n---\n\n## The extraction form these rows must follow\n\n", extract,
                  "\n\n---\n\n## The extraction form in full, including the risk-of-bias rules\n\n", form,
                  f"\n\n---\n\n## Paper: {key}  (fulltext_status: {sent[key]})\n",
                  f"\n### Why this paper is in your pack\n\n{WHY.get(key, GENERIC_WHY)}\n\n{OUTPUT_NOTE}\n",
-                 f"\n- the eligibility rule's verdict on the readers' paper row: keep={verdict['keep']}, reason={verdict['reason']}, adjudicate={verdict['adjudicate']}, "
-                 f"matched_phrase={verdict['matched_phrase']!r}\n",
+                 f"\n- the eligibility rule's verdict on reader 1's paper row: {verdicts[1]}\n- the eligibility rule's verdict on reader 2's paper row: {verdicts[2]}\n",
                  f"\n### Disagreements to settle ({len(lines)})\n\n```\nkey,field,pass1,pass2\n{shown}```\n",
                  "\n### Reader 1 rows\n\n```\n" + _as_csv(one, columns) + "```\n\n### Reader 2 rows\n\n```\n" + _as_csv(two, columns) + "```\n"]
         parts.append(f"\n### The paper\n\n### {key}\n\n" + _paper_text(folders["pass1"] / f"{_file_name(key)}.txt", key) + "\n")

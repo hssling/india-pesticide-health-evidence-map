@@ -328,6 +328,41 @@ def test_the_adjudication_pack_is_blind_to_the_first_adjudication(tmp_path):
         assert "first adjudication" not in text.lower().replace("the first adjudicator", ""), pack.name
 
 
+def _reader_two_paper_row(tmp_path, key, **changes):
+    """Rewrite reader 2's CSV of `_adjudication_world` with `changes` on the paper row of `key` (the reader's output as the form allows it, e.g. a blank design_group)."""
+    path = tmp_path / "data_raw" / "extraction" / "reread_02" / "returned" / "pass2" / "p2.csv"
+    frame = pd.read_csv(path, dtype=str, keep_default_na=False)
+    for name, value in changes.items():
+        frame.loc[(frame["paper"] == key) & (frame["row_type"] == "paper"), name] = value
+    frame.to_csv(path, index=False, encoding="utf-8", lineterminator="\n")
+
+
+def test_the_pack_builds_when_a_reader_left_design_group_blank_and_shows_that_readers_rule_error(tmp_path):
+    """The abstract names no design, so a reader may leave design_group blank; the deposited rule then cannot run on that row (it raises). The registered round shows
+    that as `error: ...` (`07.rule_verdict`); the pack builder crashed on it on its first real run."""
+    keys = _adjudication_world(tmp_path)
+    _reader_two_paper_row(tmp_path, "pmid:7", design_group="")
+    targeted.write_adjudication_packs(tmp_path, keys=keys)
+    pack = (tmp_path / "data_raw" / "extraction" / "reread_02" / "packs_adj" / "pmid_7.txt").read_text(encoding="utf-8")
+    two = [line for line in pack.splitlines() if "verdict on reader 2's paper row" in line]
+    one = [line for line in pack.splitlines() if "verdict on reader 1's paper row" in line]
+    assert len(two) == 1 and "error: ValueError: design must be one of" in two[0], two
+    assert len(one) == 1 and "error" not in one[0] and "keep=" in one[0], one
+
+
+def test_the_pack_shows_the_rule_verdict_on_both_readers_paper_rows_labelled(tmp_path):
+    keys = _adjudication_world(tmp_path)
+    _reader_two_paper_row(tmp_path, "pmid:7", outcome=UNCLASSIFIED)             # reader 2's outcome text is one the rule has no word for: a different verdict
+    targeted.write_adjudication_packs(tmp_path, keys=keys)
+    pack = (tmp_path / "data_raw" / "extraction" / "reread_02" / "packs_adj" / "pmid_7.txt").read_text(encoding="utf-8")
+    frames = {n: eb.collect_extraction(tmp_path / "data_raw" / "extraction" / "reread_02" / "returned" / f"pass{n}", list(keys), fulltext_status={"pmid:7": "abstract_only", "pmid:8": "full"})
+              for n in (1, 2)}
+    expected = {n: eb._verdict_text(eb.rule_verdict(f[(f["paper"] == "pmid:7") & (f["row_type"] == "paper")].iloc[0].to_dict())) for n, f in frames.items()}
+    assert expected[1] != expected[2]
+    assert f"- the eligibility rule's verdict on reader 1's paper row: {expected[1]}\n" in pack
+    assert f"- the eligibility rule's verdict on reader 2's paper row: {expected[2]}\n" in pack
+
+
 FORBIDDEN_IN_A_BLIND_PACK = ("first adjudicat", "the adjudicator changed", "changed the verdict")
 
 
