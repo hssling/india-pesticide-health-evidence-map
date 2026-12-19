@@ -263,18 +263,19 @@ def test_the_reader_packs_refuse_an_unknown_paper_and_a_round_that_has_been_read
 FIRST_ADJUDICATION_MARKER = "Zz-first-adjudication-marker-91731"      # a value no reader row carries
 
 
-def _adjudication_world(tmp_path):
-    keys = ("pmid:7", "pmid:8")
-    targeted.write_reader_packs(tmp_path, keys=keys, papers=_papers())
+def _adjudication_world(tmp_path, keys=("pmid:7", "pmid:8")):
+    papers = [{**p, "key": k} for p, k in zip(_papers(), keys)]
+    targeted.write_reader_packs(tmp_path, keys=keys, papers=papers)
     base = tmp_path / "data_raw" / "extraction" / "reread_02" / "returned"
-    status = {"pmid:7": "abstract_only", "pmid:8": "full"}
-    one = [paper_row("pmid:7", status["pmid:7"], state="Kerala"), assoc_row("pmid:7", "DDT"), paper_row("pmid:8", state="Goa"), assoc_row("pmid:8", "aldrin")]
-    two = [paper_row("pmid:7", status["pmid:7"], state="Assam"), assoc_row("pmid:7", "DDT"), paper_row("pmid:8", state="Goa")]
+    k7, k8 = keys
+    status = {k7: "abstract_only", k8: "full"}
+    one = [paper_row(k7, status[k7], state="Kerala"), assoc_row(k7, "DDT"), paper_row(k8, state="Goa"), assoc_row(k8, "aldrin")]
+    two = [paper_row(k7, status[k7], state="Assam"), assoc_row(k7, "DDT"), paper_row(k8, state="Goa")]
     write_csv(base / "pass1" / "p1.csv", one, EXTRACT_COLUMNS)
     write_csv(base / "pass2" / "p2.csv", two, EXTRACT_COLUMNS)
     write_csv(tmp_path / "data" / "extraction" / "manifest.csv", [{"key": k, "file": f"{k}.txt", "fulltext_status": s} for k, s in status.items()], eb.MANIFEST_COLUMNS)
-    write_csv(tmp_path.joinpath(*RETURNED) / "adj_x_rows.csv", [paper_row("pmid:7", "abstract_only", eligibility="exclude", reason="review", population=FIRST_ADJUDICATION_MARKER),
-                                                                      assoc_row("pmid:7", "FIRSTADJPESTICIDE")], EXTRACT_COLUMNS)
+    write_csv(tmp_path.joinpath(*RETURNED) / "adj_x_rows.csv", [paper_row(k7, "abstract_only", eligibility="exclude", reason="review", population=FIRST_ADJUDICATION_MARKER),
+                                                                      assoc_row(k7, "FIRSTADJPESTICIDE")], EXTRACT_COLUMNS)
     return keys
 
 
@@ -309,6 +310,27 @@ def test_the_adjudication_pack_is_blind_to_the_first_adjudication(tmp_path):
         text = pack.read_text(encoding="utf-8")
         assert FIRST_ADJUDICATION_MARKER not in text and "FIRSTADJPESTICIDE" not in text, pack.name
         assert "first adjudication" not in text.lower().replace("the first adjudicator", ""), pack.name
+
+
+FORBIDDEN_IN_A_BLIND_PACK = ("first adjudicat", "the adjudicator changed", "changed the verdict")
+
+
+def test_the_why_paragraphs_and_the_packs_of_the_real_keys_never_say_what_the_first_adjudication_did(tmp_path):
+    """Checked on the committed why text and on the packs built for the two real keys (synthetic reader rows), case-insensitively."""
+    for text in (*targeted.WHY.values(), targeted.GENERIC_WHY, targeted.OUTPUT_NOTE):
+        for phrase in FORBIDDEN_IN_A_BLIND_PACK:
+            assert phrase not in text.lower(), (phrase, text[:60])
+    assert set(targeted.WHY) == set(targeted.KEYS)
+    keys = _adjudication_world(tmp_path, keys=targeted.KEYS)
+    targeted.write_adjudication_packs(tmp_path, keys=keys)
+    folder = tmp_path / "data_raw" / "extraction" / "reread_02" / "packs_adj"
+    for key in keys:
+        pack = (folder / f"{key.replace(':', '_')}.txt").read_text(encoding="utf-8")
+        why = pack.split("### Why this paper is in your pack")[1].split("### Disagreements")[0]
+        assert targeted.WHY[key] in why
+        for phrase in FORBIDDEN_IN_A_BLIND_PACK:
+            assert phrase not in why.lower(), (key, phrase)
+        assert FIRST_ADJUDICATION_MARKER not in pack
 
 
 def test_the_adjudication_pack_is_refused_before_the_readers_return_and_after_the_adjudicator_has(tmp_path):

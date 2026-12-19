@@ -43,17 +43,18 @@ KEYS = ("pmid:23543683", "pmid:29450776")
 EXTRACTION = Path("data_raw") / "extraction"
 MANIFEST = Path("data") / "extraction" / "manifest.csv"
 
+# Blind by design (Task 24 fix 0, 0b): the second reading exists because the study's record of these papers is in doubt, so the paragraphs say only WHY the paper is read
+# again, never what an earlier adjudication decided or wrote.
+_JUDGE = ("A fresh pair of readers has read the paper, each without seeing any earlier output. Judge the two readings against the paper on the standard prompt: decide its "
+          "eligibility from the text, and write ALL its rows. If the paper reports no exposure-outcome association you can record, write no association row and say so in a "
+          "log row with `field` = `agreed:row` and the reason.")
 WHY = {
-    "pmid:23543683": ("Both readers excluded this paper (`no_comparison`), so neither wrote an association row. The first adjudicator changed the verdict to `include` "
-                      "(an abstract silent about a comparison group is `comparison_not_stated`, not `no_comparison`) but wrote no association row and gave no reason. "
-                      "A fresh pair of readers has now read the paper again, each without seeing any earlier output. Decide its eligibility from the text, and write ALL "
-                      "its rows. If the paper reports no exposure-outcome association you can record, write no association row and say so in a log row with `field` = "
-                      "`agreed:row` and the reason."),
-    "pmid:29450776": ("The paper was included, but with no association row, and the only record of why is a rule line in the first adjudication. A fresh pair of readers "
-                      "has now read the paper again, each without seeing any earlier output. Decide its eligibility from the text, and write ALL its rows. If the paper "
-                      "reports no exposure-outcome association you can record, write no association row and say so in a log row with `field` = `agreed:row` and the reason."),
+    "pmid:23543683": ("This paper is read again by two fresh readers because the study's record of it is incomplete: no result was ever extracted from it. The paper is "
+                      "abstract-only (you have its title and abstract). " + _JUDGE),
+    "pmid:29450776": ("This paper is read again by two fresh readers because the study's record of it is incomplete: no result was ever extracted from it. The paper is "
+                      "abstract-only (you have its title and abstract). " + _JUDGE),
 }
-GENERIC_WHY = ("This paper is read a second time by a fresh pair of readers, each without seeing any earlier output. Decide its eligibility from the text, and write ALL its rows.")
+GENERIC_WHY = ("This paper is read a second time by a fresh pair of readers because the study's record of it is incomplete. " + _JUDGE)
 OUTPUT_NOTE = (f"Write your rows to `reread_adj_rows.csv` and your log to `reread_adj_log.csv` (the header of `docs/prompts/extract.md` for the rows; `key,field,pass1,pass2,"
                "decision,reason` for the log). In the log, write a key as the paper alone (`pmid:...`) for a paper-level line, and as `paper | pesticide | outcome group` "
                "for an association line.")
