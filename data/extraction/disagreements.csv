@@ -1,0 +1,888 @@
+key,paper,pesticide_as_named,outcome_group,row_type,field,pass1,pass2
+doi:10.21203/rs.3.rs-11153114/v1,doi:10.21203/rs.3.rs-11153114/v1,,,paper,design_group,,ecological
+doi:10.21203/rs.3.rs-11153114/v1,doi:10.21203/rs.3.rs-11153114/v1,,,paper,comparison,,no
+doi:10.21203/rs.3.rs-11153114/v1,doi:10.21203/rs.3.rs-11153114/v1,,,paper,layer,,main
+doi:10.21203/rs.3.rs-11153114/v1,doi:10.21203/rs.3.rs-11153114/v1,,,paper,reason,animal_or_in_vitro,out_of_scope_outcome
+doi:10.21203/rs.3.rs-1341633/v1,doi:10.21203/rs.3.rs-1341633/v1,,,paper,exposure_method,questionnaire,mixed
+doi:10.21203/rs.3.rs-6167933/v1,doi:10.21203/rs.3.rs-6167933/v1,,,paper,exposure_route,residential,
+pmid:10227636,pmid:10227636,,,paper,multi_country,no,
+pmid:10227636,pmid:10227636,,,paper,comparison,no,unclear
+pmid:10227636,pmid:10227636,,,paper,layer,,main
+pmid:10685015,pmid:10685015,,,paper,india,yes,
+pmid:10685015,pmid:10685015,,,paper,design_group,cross_sectional,
+pmid:11146591,pmid:11146591,,,paper,comparison,,no
+pmid:11146591,pmid:11146591,,,paper,layer,,main
+pmid:11330456,pmid:11330456,,,paper,exposure_route,,residential
+pmid:11807925,pmid:11807925,,,paper,design_group,cross_sectional,
+pmid:11807925,pmid:11807925,,,paper,exposure_method,job_title,
+pmid:11807925,pmid:11807925,,,paper,bm_comparison,yes,unclear
+pmid:11871703,pmid:11871703,,,paper,design_group,cross_sectional,ecological
+pmid:11871703,pmid:11871703,,,paper,comparison,unclear,no
+pmid:11871703,pmid:11871703,,,paper,state,Maharashtra,
+pmid:12437282,pmid:12437282,,,paper,india,yes,
+pmid:12437282,pmid:12437282,,,paper,multi_country,no,
+pmid:12437282,pmid:12437282,,,paper,state,Rajasthan,
+pmid:12621077,pmid:12621077,,,paper,exposure_method,job_title,
+pmid:12974465,pmid:12974465,,,paper,india,yes,
+pmid:12974465,pmid:12974465,,,paper,design_group,cohort,
+pmid:12974465,pmid:12974465,,,paper,exposure_method,mixed,job_title
+pmid:12974465,pmid:12974465,,,paper,bm_n_adequate,unclear,no
+pmid:1349226,pmid:1349226,,,paper,design_group,cohort,
+pmid:1349226,pmid:1349226,,,paper,exposure_method,job_title,
+pmid:15069267,pmid:15069267,,,paper,human,,yes
+pmid:15069267,pmid:15069267,,,paper,multi_country,,no
+pmid:15069267,pmid:15069267,,,paper,design_group,,case_report
+pmid:15069267,pmid:15069267,,,paper,comparison,,no
+pmid:15069267,pmid:15069267,,,paper,n_total,,1
+pmid:15069267,pmid:15069267,,,paper,layer,,main
+pmid:15069267,pmid:15069267,,,paper,reason,review,poisoning_sequelae
+pmid:15250479,pmid:15250479,,,paper,n_total,62,56
+pmid:15250479,pmid:15250479,,,paper,exposure_method,records,mixed
+pmid:15250479,pmid:15250479,,,paper,bm_n_adequate,yes,unclear
+pmid:15250479,pmid:15250479,,,paper,bm_smoking_age,unclear,no
+pmid:15627680,pmid:15627680,,,paper,india,,yes
+pmid:15627680,pmid:15627680,,,paper,diaspora,,no
+pmid:15627680,pmid:15627680,,,paper,human,,yes
+pmid:15627680,pmid:15627680,,,paper,multi_country,,no
+pmid:15627680,pmid:15627680,,,paper,state,,Kerala
+pmid:15627680,pmid:15627680,,,paper,layer,,main
+pmid:1577521,pmid:1577521,,,paper,multi_country,no,
+pmid:1577521,pmid:1577521,,,paper,design_group,cross_sectional,
+pmid:1577521,pmid:1577521,,,paper,eligibility,include,exclude
+pmid:1577521,pmid:1577521,,,paper,reason,,out_of_scope_outcome
+pmid:16130962,pmid:16130962,,,paper,design_group,cross_sectional,
+pmid:16130962,pmid:16130962,,,paper,n_total,97,
+pmid:16130962,pmid:16130962,,,paper,exposure_method,questionnaire,
+pmid:16130962,pmid:16130962,,,paper,layer,,main
+pmid:1679651,pmid:1679651,,,paper,india,yes,
+pmid:1679651,pmid:1679651,,,paper,design_group,cross_sectional,
+pmid:1679651,pmid:1679651,,,paper,exposure_method,job_title,
+pmid:16887377,pmid:16887377,,,paper,multi_country,no,
+pmid:16887377,pmid:16887377,,,paper,bm_n_adequate,unclear,yes
+pmid:16887377,pmid:16887377,,,paper,bm_smoking_age,yes,unclear
+pmid:16984738,pmid:16984738,,,paper,multi_country,no,
+pmid:16984738,pmid:16984738,,,paper,n_total,,34
+pmid:16984738,pmid:16984738,,,paper,layer,biomarker,main
+pmid:16984738,pmid:16984738,,,paper,bm_comparison,yes,
+pmid:16984738,pmid:16984738,,,paper,bm_lab_blinded,unclear,
+pmid:16984738,pmid:16984738,,,paper,bm_n_adequate,unclear,
+pmid:16984738,pmid:16984738,,,paper,bm_smoking_age,unclear,
+pmid:17017525,pmid:17017525,,,paper,design_group,cross_sectional,
+pmid:17067563,pmid:17067563,,,paper,design_group,cross_sectional,
+pmid:17067563,pmid:17067563,,,paper,state,Uttar Pradesh,
+pmid:17067563,pmid:17067563,,,paper,exposure_method,mixed,
+pmid:17533811,pmid:17533811,,,paper,comparison,yes,unclear
+pmid:17533811,pmid:17533811,,,paper,exposure_method,job_title,
+pmid:17984143,pmid:17984143,,,paper,multi_country,no,
+pmid:18472552,pmid:18472552,,,paper,india,yes,
+pmid:18472552,pmid:18472552,,,paper,design_group,cross_sectional,
+pmid:18472552,pmid:18472552,,,paper,comparison,unclear,yes
+pmid:18472552,pmid:18472552,,,paper,state,Puducherry,Pondicherry
+pmid:18472552,pmid:18472552,,,paper,exposure_route,residential,
+pmid:18472552,pmid:18472552,,,paper,reason,animal_or_in_vitro,out_of_scope_outcome
+pmid:18497062,pmid:18497062,,,paper,state,Rajasthan,
+pmid:1879884,pmid:1879884,,,paper,comparison,unclear,no
+pmid:1879884,pmid:1879884,,,paper,layer,,main
+pmid:19151435,pmid:19151435,,,paper,exposure_route,mixed,occupational
+pmid:19151435,pmid:19151435,,,paper,exposure_method,mixed,questionnaire
+pmid:1918869,pmid:1918869,,,paper,india,yes,
+pmid:1918869,pmid:1918869,,,paper,multi_country,no,
+pmid:1918869,pmid:1918869,,,paper,comparison,unclear,no
+pmid:1918869,pmid:1918869,,,paper,exposure_method,job_title,biomonitoring
+pmid:1918869,pmid:1918869,,,paper,eligibility,include,exclude
+pmid:1918869,pmid:1918869,,,paper,reason,,no_comparison
+pmid:1918869,pmid:1918869,,,paper,bm_comparison,unclear,no
+pmid:19797812,pmid:19797812,,,paper,design_group,case_series,
+pmid:19797812,pmid:19797812,,,paper,comparison,no,unclear
+pmid:19797812,pmid:19797812,,,paper,exposure_method,questionnaire,
+pmid:19797812,pmid:19797812,,,paper,layer,,biomarker
+pmid:19797812,pmid:19797812,,,paper,eligibility,exclude,include
+pmid:19797812,pmid:19797812,,,paper,reason,no_comparison,
+pmid:19797812,pmid:19797812,,,paper,bm_comparison,,unclear
+pmid:19797812,pmid:19797812,,,paper,bm_lab_blinded,,unclear
+pmid:19797812,pmid:19797812,,,paper,bm_n_adequate,,yes
+pmid:19797812,pmid:19797812,,,paper,bm_smoking_age,,unclear
+pmid:19851039,pmid:19851039,,,paper,design_group,cross_sectional,
+pmid:19851039,pmid:19851039,,,paper,state,,eastern India (State not named)
+pmid:19851039,pmid:19851039,,,paper,exposure_method,mixed,job_title
+pmid:19851039,pmid:19851039,,,paper,layer,biomarker,main
+pmid:19851039,pmid:19851039,,,paper,bm_comparison,yes,
+pmid:19851039,pmid:19851039,,,paper,bm_lab_blinded,unclear,
+pmid:19851039,pmid:19851039,,,paper,bm_n_adequate,yes,
+pmid:19851039,pmid:19851039,,,paper,bm_smoking_age,yes,
+pmid:20040995,pmid:20040995,,,paper,state,Uttar Pradesh,
+pmid:20040995,pmid:20040995,,,paper,bm_smoking_age,yes,unclear
+pmid:20195752,pmid:20195752,,,paper,design_group,cross_sectional,
+pmid:20195752,pmid:20195752,,,paper,comparison,unclear,no
+pmid:20214020,pmid:20214020,,,paper,state,Maharashtra,Maharashtra (Western Maharashtra)
+pmid:20214020,pmid:20214020,,,paper,exposure_method,job_title,
+pmid:20214020,pmid:20214020,,,paper,layer,biomarker,main
+pmid:20214020,pmid:20214020,,,paper,bm_comparison,yes,
+pmid:20214020,pmid:20214020,,,paper,bm_lab_blinded,unclear,
+pmid:20214020,pmid:20214020,,,paper,bm_n_adequate,unclear,
+pmid:20214020,pmid:20214020,,,paper,bm_smoking_age,unclear,
+pmid:20370484,pmid:20370484,,,paper,design_group,cross_sectional,
+pmid:20370484,pmid:20370484,,,paper,exposure_method,job_title,
+pmid:20370484,pmid:20370484,,,paper,bm_n_adequate,unclear,yes
+pmid:20386625,pmid:20386625,,,paper,human,yes,no
+pmid:20386625,pmid:20386625,,,paper,reason,no_comparison,animal_or_in_vitro
+pmid:20442829,pmid:20442829,,,paper,exposure_method,job_title,questionnaire
+pmid:20442829,pmid:20442829,,,paper,rob_outcome,probably_high,probably_low
+pmid:20442831,pmid:20442831,,,paper,state,Uttar Pradesh,
+pmid:20442831,pmid:20442831,,,paper,n_total,79,275
+pmid:20442831,pmid:20442831,,,paper,exposure_method,job_title,questionnaire
+pmid:20442831,pmid:20442831,,,paper,bm_smoking_age,unclear,yes
+pmid:20565773,pmid:20565773,,,paper,india,yes,
+pmid:20565773,pmid:20565773,,,paper,state,Jammu and Kashmir,not stated (Kashmir valley)
+pmid:20565773,pmid:20565773,,,paper,period,,not stated
+pmid:20565773,pmid:20565773,,,paper,exposure_method,questionnaire,
+pmid:20565773,pmid:20565773,,,paper,layer,,main
+pmid:20593958,pmid:20593958,,,paper,state,Jammu and Kashmir,Kashmir
+pmid:20817259,pmid:20817259,,,paper,multi_country,no,
+pmid:21059511,pmid:21059511,,,paper,exposure_route,occupational,mixed
+pmid:21059511,pmid:21059511,,,paper,exposure_method,mixed,questionnaire
+pmid:21120082,pmid:21120082,,,paper,exposure_route,occupational,mixed
+pmid:21291901,pmid:21291901,,,paper,multi_country,no,
+pmid:21291901,pmid:21291901,,,paper,design_group,cross_sectional,
+pmid:21291901,pmid:21291901,,,paper,exposure_method,job_title,
+pmid:21291901,pmid:21291901,,,paper,bm_n_adequate,unclear,yes
+pmid:21346317,pmid:21346317,,,paper,exposure_method,questionnaire,
+pmid:21461159,pmid:21461159,,,paper,n_total,889,1240
+pmid:21545194,pmid:21545194,,,paper,exposure_route,,occupational
+pmid:21558303,pmid:21558303,,,paper,exposure_method,job_title,questionnaire
+pmid:21558303,pmid:21558303,,,paper,bm_n_adequate,unclear,yes
+pmid:21584215,pmid:21584215,,,paper,rob_outcome,definitely_low,probably_low
+pmid:21685404,pmid:21685404,,,paper,layer,main,biomarker
+pmid:21685404,pmid:21685404,,,paper,bm_comparison,,yes
+pmid:21685404,pmid:21685404,,,paper,bm_lab_blinded,,unclear
+pmid:21685404,pmid:21685404,,,paper,bm_n_adequate,,yes
+pmid:21685404,pmid:21685404,,,paper,bm_smoking_age,,unclear
+pmid:21736951,pmid:21736951,,,paper,multi_country,no,
+pmid:21736951,pmid:21736951,,,paper,design_group,cross_sectional,
+pmid:21736951,pmid:21736951,,,paper,exposure_method,job_title,
+pmid:21736951,pmid:21736951,,,paper,bm_n_adequate,unclear,yes
+pmid:21787695,pmid:21787695,,,paper,multi_country,no,
+pmid:21787695,pmid:21787695,,,paper,design_group,cross_sectional,
+pmid:21787695,pmid:21787695,,,paper,exposure_method,job_title,
+pmid:21787695,pmid:21787695,,,paper,bm_n_adequate,unclear,yes
+pmid:21808502,pmid:21808502,,,paper,human,,yes
+pmid:21808502,pmid:21808502,,,paper,comparison,,no
+pmid:21808502,pmid:21808502,,,paper,layer,,main
+pmid:21907728,pmid:21907728,,,paper,india,yes,
+pmid:21907728,pmid:21907728,,,paper,exposure_method,job_title,
+pmid:21907728,pmid:21907728,,,paper,bm_n_adequate,unclear,yes
+pmid:22016051,pmid:22016051,,,paper,layer,,main
+pmid:22108250,pmid:22108250,,,paper,multi_country,no,
+pmid:22108250,pmid:22108250,,,paper,design_group,cross_sectional,
+pmid:22108250,pmid:22108250,,,paper,exposure_method,job_title,
+pmid:22108250,pmid:22108250,,,paper,bm_n_adequate,unclear,yes
+pmid:22345990,pmid:22345990,,,paper,design_group,cross_sectional,cohort
+pmid:22345990,pmid:22345990,,,paper,exposure_method,job_title,questionnaire
+pmid:22345990,pmid:22345990,,,paper,bm_n_adequate,yes,unclear
+pmid:22912943,pmid:22912943,,,paper,exposure_route,,mixed
+pmid:22912943,pmid:22912943,,,paper,rob_outcome,definitely_low,probably_low
+pmid:23424210,pmid:23424210,,,paper,design_group,cross_sectional,
+pmid:23424210,pmid:23424210,,,paper,exposure_method,job_title,
+pmid:23543683,pmid:23543683,,,paper,state,Maharashtra,Maharashtra (Western Maharashtra)
+pmid:23543683,pmid:23543683,,,paper,exposure_method,job_title,
+pmid:23621236,pmid:23621236,,,paper,state,Maharashtra,
+pmid:23621236,pmid:23621236,,,paper,rob_confounding,probably_low,probably_high
+pmid:23621236,pmid:23621236,,,paper,rob_outcome,definitely_low,probably_low
+pmid:23636596,pmid:23636596,,,paper,india,yes,
+pmid:23636596,pmid:23636596,,,paper,state,,North India (State not named)
+pmid:23636596,pmid:23636596,,,paper,exposure_method,mixed,job_title
+pmid:23706883,pmid:23706883,,,paper,design_group,cross_sectional,
+pmid:23706883,pmid:23706883,,,paper,exposure_method,job_title,
+pmid:23706883,pmid:23706883,,,paper,bm_smoking_age,yes,unclear
+pmid:23776322,pmid:23776322,,,paper,state,Karnataka,
+pmid:23776322,pmid:23776322,,,paper,bm_n_adequate,no,yes
+pmid:23936093,pmid:23936093,,,paper,layer,biomarker,main
+pmid:23936093,pmid:23936093,,,paper,rob_confounding,,probably_high
+pmid:23936093,pmid:23936093,,,paper,rob_exposure,,probably_high
+pmid:23936093,pmid:23936093,,,paper,rob_outcome,,probably_low
+pmid:23936093,pmid:23936093,,,paper,bm_comparison,yes,
+pmid:23936093,pmid:23936093,,,paper,bm_lab_blinded,unclear,
+pmid:23936093,pmid:23936093,,,paper,bm_n_adequate,yes,
+pmid:23936093,pmid:23936093,,,paper,bm_smoking_age,unclear,
+pmid:23936670,pmid:23936670,,,paper,state,Delhi,
+pmid:23936670,pmid:23936670,,,paper,rob_outcome,definitely_low,probably_low
+pmid:24082509,pmid:24082509,,,paper,india,yes,
+pmid:24082509,pmid:24082509,,,paper,period,,not stated
+pmid:24082509,pmid:24082509,,,paper,bm_n_adequate,yes,unclear
+pmid:24082509,pmid:24082509,,,paper,bm_smoking_age,unclear,no
+pmid:24240585,pmid:24240585,,,paper,multi_country,,no
+pmid:24289558,pmid:24289558,,,paper,state,Maharashtra,
+pmid:24289558,pmid:24289558,,,paper,rob_outcome,definitely_low,probably_low
+pmid:2430350,pmid:2430350,,,paper,design_group,cross_sectional,
+pmid:2430350,pmid:2430350,,,paper,comparison,yes,unclear
+pmid:2430350,pmid:2430350,,,paper,n_total,,160 combined-pesticide formulators; 40 phorate formulators; 19 HCH workers
+pmid:2430350,pmid:2430350,,,paper,bm_comparison,yes,unclear
+pmid:2430350,pmid:2430350,,,paper,bm_n_adequate,unclear,yes
+pmid:24568495,pmid:24568495,,,paper,state,Haryana,not stated (Rohtak)
+pmid:24568495,pmid:24568495,,,paper,n_total,264,132 cases plus matched controls (control number not printed)
+pmid:25040966,pmid:25040966,,,paper,india_separable,,no
+pmid:25040966,pmid:25040966,,,paper,design_group,,cohort
+pmid:25040966,pmid:25040966,,,paper,comparison,,yes
+pmid:25040966,pmid:25040966,,,paper,period,,1937
+pmid:25040966,pmid:25040966,,,paper,exposure_method,job_title,records
+pmid:25040966,pmid:25040966,,,paper,layer,,main
+pmid:25101650,pmid:25101650,,,paper,multi_country,no,
+pmid:25384696,pmid:25384696,,,paper,design_group,cross_sectional,
+pmid:25384696,pmid:25384696,,,paper,state,Delhi,
+pmid:25384696,pmid:25384696,,,paper,reason,animal_or_in_vitro,out_of_scope_outcome
+pmid:25520095,pmid:25520095,,,paper,india,no,
+pmid:25520095,pmid:25520095,,,paper,n_total,2282,1214 exposed and 1068 controls
+pmid:25520095,pmid:25520095,,,paper,exposure_method,mixed,
+pmid:25520095,pmid:25520095,,,paper,bm_comparison,,yes
+pmid:25520095,pmid:25520095,,,paper,bm_lab_blinded,,unclear
+pmid:25520095,pmid:25520095,,,paper,bm_n_adequate,,unclear
+pmid:25520095,pmid:25520095,,,paper,bm_smoking_age,,unclear
+pmid:25552849,pmid:25552849,,,paper,india,yes,
+pmid:25552849,pmid:25552849,,,paper,state,Maharashtra,
+pmid:25552849,pmid:25552849,,,paper,bm_smoking_age,unclear,no
+pmid:25647813,pmid:25647813,,,paper,multi_country,no,
+pmid:25647813,pmid:25647813,,,paper,layer,,main
+pmid:25759745,pmid:25759745,,,paper,design_group,cross_sectional,
+pmid:25759745,pmid:25759745,,,paper,reason,include,
+pmid:25839025,pmid:25839025,,,paper,state,,not stated (eastern India)
+pmid:25839025,pmid:25839025,,,paper,rob_confounding,probably_high,definitely_high
+pmid:25839025,pmid:25839025,,,paper,rob_outcome,probably_low,definitely_low
+pmid:26008642,pmid:26008642,,,paper,multi_country,no,
+pmid:26008642,pmid:26008642,,,paper,exposure_route,dietary,
+pmid:26008642,pmid:26008642,,,paper,layer,,main
+pmid:26500412,pmid:26500412,,,paper,rob_confounding,probably_high,probably_low
+pmid:26625778,pmid:26625778,,,paper,india,,yes
+pmid:2721470,pmid:2721470,,,paper,design_group,cross_sectional,
+pmid:2721470,pmid:2721470,,,paper,exposure_method,job_title,
+pmid:2721470,pmid:2721470,,,paper,bm_n_adequate,unclear,yes
+pmid:27580819,pmid:27580819,,,paper,multi_country,no,
+pmid:27580819,pmid:27580819,,,paper,bm_n_adequate,unclear,yes
+pmid:27688820,pmid:27688820,,,paper,state,Uttar Pradesh,
+pmid:27688820,pmid:27688820,,,paper,exposure_method,job_title,questionnaire
+pmid:27688820,pmid:27688820,,,paper,rob_confounding,probably_low,probably_high
+pmid:27775440,pmid:27775440,,,paper,comparison,unclear,yes
+pmid:27775440,pmid:27775440,,,paper,n_total,,106
+pmid:27775440,pmid:27775440,,,paper,bm_comparison,unclear,yes
+pmid:28129617,pmid:28129617,,,paper,multi_country,,no
+pmid:28129617,pmid:28129617,,,paper,comparison,,unclear
+pmid:28260960,pmid:28260960,,,paper,exposure_method,job_title,
+pmid:28412655,pmid:28412655,,,paper,multi_country,no,
+pmid:28412655,pmid:28412655,,,paper,design_group,,case_control
+pmid:28412655,pmid:28412655,,,paper,comparison,,yes
+pmid:28412655,pmid:28412655,,,paper,layer,,main
+pmid:2911275,pmid:2911275,,,paper,exposure_method,job_title,
+pmid:29450776,pmid:29450776,,,paper,design_group,case_control,
+pmid:29450776,pmid:29450776,,,paper,exposure_method,job_title,
+pmid:29450776,pmid:29450776,,,paper,layer,,main
+pmid:29512547,pmid:29512547,,,paper,india,yes,
+pmid:29576811,pmid:29576811,,,paper,india,yes,
+pmid:29576811,pmid:29576811,,,paper,state,Delhi,
+pmid:29576811,pmid:29576811,,,paper,rob_exposure,probably_low,definitely_low
+pmid:29681023,pmid:29681023,,,paper,multi_country,no,
+pmid:29681023,pmid:29681023,,,paper,design_group,cross_sectional,ecological
+pmid:29681023,pmid:29681023,,,paper,layer,,main
+pmid:29681023,pmid:29681023,,,paper,reason,animal_or_in_vitro,out_of_scope_outcome
+pmid:29893964,pmid:29893964,,,paper,design_group,cross_sectional,
+pmid:29893964,pmid:29893964,,,paper,exposure_method,mixed,biomonitoring
+pmid:29893964,pmid:29893964,,,paper,layer,,main
+pmid:30512980,pmid:30512980,,,paper,design_group,cross_sectional,
+pmid:30512980,pmid:30512980,,,paper,exposure_method,job_title,
+pmid:30512980,pmid:30512980,,,paper,bm_smoking_age,yes,unclear
+pmid:30575301,pmid:30575301,,,paper,multi_country,no,
+pmid:30575301,pmid:30575301,,,paper,n_total,105,75 patients plus 30 contacts
+pmid:30575301,pmid:30575301,,,paper,exposure_route,occupational,
+pmid:30575301,pmid:30575301,,,paper,rob_confounding,probably_high,definitely_high
+pmid:30639811,pmid:30639811,,,paper,design_group,,ecological
+pmid:30639811,pmid:30639811,,,paper,comparison,,no
+pmid:30639811,pmid:30639811,,,paper,exposure_route,,mixed
+pmid:30639811,pmid:30639811,,,paper,layer,,main
+pmid:30639811,pmid:30639811,,,paper,reason,animal_or_in_vitro,out_of_scope_outcome
+pmid:30954898,pmid:30954898,,,paper,design_group,cross_sectional,
+pmid:30954898,pmid:30954898,,,paper,comparison,unclear,yes
+pmid:30954898,pmid:30954898,,,paper,exposure_method,job_title,
+pmid:31040587,pmid:31040587,,,paper,comparison,no,yes
+pmid:31040587,pmid:31040587,,,paper,layer,,main
+pmid:31138404,pmid:31138404,,,paper,india,yes,
+pmid:31138404,pmid:31138404,,,paper,design_group,cross_sectional,
+pmid:31138404,pmid:31138404,,,paper,exposure_method,mixed,job_title
+pmid:31326030,pmid:31326030,,,paper,design_group,cross_sectional,
+pmid:31326030,pmid:31326030,,,paper,exposure_method,job_title,
+pmid:31332866,pmid:31332866,,,paper,india,yes,
+pmid:31332866,pmid:31332866,,,paper,multi_country,no,
+pmid:31334182,pmid:31334182,,,paper,exposure_method,mixed,job_title
+pmid:31569996,pmid:31569996,,,paper,state,,North India (state not named)
+pmid:31807478,pmid:31807478,,,paper,rob_confounding,definitely_high,probably_high
+pmid:31807478,pmid:31807478,,,paper,rob_outcome,probably_low,definitely_low
+pmid:3190448,pmid:3190448,,,paper,design_group,cohort,cross_sectional
+pmid:3190448,pmid:3190448,,,paper,comparison,yes,unclear
+pmid:3190448,pmid:3190448,,,paper,exposure_method,mixed,job_title
+pmid:31929142,pmid:31929142,,,paper,india,yes,
+pmid:31929142,pmid:31929142,,,paper,exposure_method,biomonitoring,
+pmid:32115844,pmid:32115844,,,paper,design_group,cross_sectional,
+pmid:32115844,pmid:32115844,,,paper,exposure_method,mixed,
+pmid:32115844,pmid:32115844,,,paper,layer,,main
+pmid:32167062,pmid:32167062,,,paper,exposure_route,residential,mixed
+pmid:32167062,pmid:32167062,,,paper,eligibility,include,exclude
+pmid:32167062,pmid:32167062,,,paper,reason,,out_of_scope_outcome
+pmid:32167062,pmid:32167062,,,paper,rob_confounding,probably_high,
+pmid:32167062,pmid:32167062,,,paper,rob_exposure,definitely_high,
+pmid:32167062,pmid:32167062,,,paper,rob_outcome,probably_high,
+pmid:32415153,pmid:32415153,,,paper,reason,out_of_scope_outcome,animal_or_in_vitro
+pmid:32562175,pmid:32562175,,,paper,exposure_method,job_title,
+pmid:32562175,pmid:32562175,,,paper,bm_n_adequate,unclear,yes
+pmid:32643432,pmid:32643432,,,paper,exposure_method,job_title,
+pmid:32643432,pmid:32643432,,,paper,bm_n_adequate,unclear,yes
+pmid:33090952,pmid:33090952,,,paper,design_group,case_control,
+pmid:33320798,pmid:33320798,,,paper,comparison,yes,unclear
+pmid:33348266,pmid:33348266,,,paper,design_group,,ecological
+pmid:33348266,pmid:33348266,,,paper,comparison,,no
+pmid:33348266,pmid:33348266,,,paper,exposure_route,,mixed
+pmid:33348266,pmid:33348266,,,paper,layer,,main
+pmid:33348266,pmid:33348266,,,paper,reason,animal_or_in_vitro,out_of_scope_outcome
+pmid:33350548,pmid:33350548,,,paper,design_group,cross_sectional,
+pmid:33350548,pmid:33350548,,,paper,exposure_method,job_title,
+pmid:33550469,pmid:33550469,,,paper,multi_country,,no
+pmid:33550469,pmid:33550469,,,paper,design_group,,ecological
+pmid:33550469,pmid:33550469,,,paper,comparison,,no
+pmid:33550469,pmid:33550469,,,paper,layer,,main
+pmid:33550469,pmid:33550469,,,paper,reason,animal_or_in_vitro,out_of_scope_outcome
+pmid:33551103,pmid:33551103,,,paper,exposure_method,job_title,
+pmid:33551103,pmid:33551103,,,paper,bm_n_adequate,unclear,yes
+pmid:33621901,pmid:33621901,,,paper,multi_country,,no
+pmid:33621901,pmid:33621901,,,paper,design_group,,ecological
+pmid:33621901,pmid:33621901,,,paper,comparison,,no
+pmid:33621901,pmid:33621901,,,paper,state,West Bengal,Indian Sundarban (no State named)
+pmid:33621901,pmid:33621901,,,paper,exposure_route,dietary,
+pmid:33621901,pmid:33621901,,,paper,layer,,main
+pmid:33621901,pmid:33621901,,,paper,reason,animal_or_in_vitro,out_of_scope_outcome
+pmid:33639072,pmid:33639072,,,paper,design_group,case_control,
+pmid:33746434,pmid:33746434,,,paper,multi_country,no,
+pmid:33746434,pmid:33746434,,,paper,comparison,no,yes
+pmid:33746434,pmid:33746434,,,paper,layer,,main
+pmid:33947422,pmid:33947422,,,paper,review,,no
+pmid:33951636,pmid:33951636,,,paper,comparison,yes,no
+pmid:33951636,pmid:33951636,,,paper,eligibility,include,exclude
+pmid:33951636,pmid:33951636,,,paper,reason,,no_comparison
+pmid:34030020,pmid:34030020,,,paper,design_group,cross_sectional,
+pmid:34030020,pmid:34030020,,,paper,comparison,no,unclear
+pmid:34030020,pmid:34030020,,,paper,exposure_method,environmental_measure,
+pmid:3410481,pmid:3410481,,,paper,india,yes,
+pmid:3410481,pmid:3410481,,,paper,multi_country,no,
+pmid:3410481,pmid:3410481,,,paper,bm_n_adequate,unclear,yes
+pmid:34155869,pmid:34155869,,,paper,exposure_route,mixed,
+pmid:34155869,pmid:34155869,,,paper,layer,,biomarker
+pmid:34155869,pmid:34155869,,,paper,eligibility,exclude,include
+pmid:34155869,pmid:34155869,,,paper,reason,out_of_scope_outcome,
+pmid:34155869,pmid:34155869,,,paper,bm_comparison,,yes
+pmid:34155869,pmid:34155869,,,paper,bm_lab_blinded,,unclear
+pmid:34155869,pmid:34155869,,,paper,bm_n_adequate,,unclear
+pmid:34155869,pmid:34155869,,,paper,bm_smoking_age,,no
+pmid:34329638,pmid:34329638,,,paper,multi_country,,no
+pmid:34329638,pmid:34329638,,,paper,design_group,,ecological
+pmid:34329638,pmid:34329638,,,paper,comparison,,no
+pmid:34329638,pmid:34329638,,,paper,exposure_route,dietary,
+pmid:34329638,pmid:34329638,,,paper,layer,,main
+pmid:34329638,pmid:34329638,,,paper,reason,animal_or_in_vitro,out_of_scope_outcome
+pmid:34520748,pmid:34520748,,,paper,design_group,cross_sectional,
+pmid:34520748,pmid:34520748,,,paper,state,,North India (State not named)
+pmid:3464342,pmid:3464342,,,paper,design_group,case_series,
+pmid:3464342,pmid:3464342,,,paper,exposure_route,,residential
+pmid:3464342,pmid:3464342,,,paper,layer,,main
+pmid:3464342,pmid:3464342,,,paper,eligibility,exclude,include
+pmid:3464342,pmid:3464342,,,paper,reason,out_of_scope_outcome,
+pmid:34748567,pmid:34748567,,,paper,exposure_method,biomonitoring,mixed
+pmid:34956839,pmid:34956839,,,paper,exposure_route,dietary,
+pmid:35050157,pmid:35050157,,,paper,state,Maharashtra,
+pmid:35050157,pmid:35050157,,,paper,rob_confounding,definitely_high,probably_high
+pmid:35050157,pmid:35050157,,,paper,rob_exposure,probably_high,probably_low
+pmid:35218780,pmid:35218780,,,paper,comparison,,yes
+pmid:35218780,pmid:35218780,,,paper,exposure_route,dietary,
+pmid:35218780,pmid:35218780,,,paper,exposure_method,environmental_measure,
+pmid:35314937,pmid:35314937,,,paper,design_group,,ecological
+pmid:35314937,pmid:35314937,,,paper,comparison,,unclear
+pmid:35314937,pmid:35314937,,,paper,exposure_route,residential,dietary
+pmid:35314937,pmid:35314937,,,paper,layer,,main
+pmid:35314937,pmid:35314937,,,paper,reason,animal_or_in_vitro,out_of_scope_outcome
+pmid:35372380,pmid:35372380,,,paper,multi_country,no,
+pmid:35372380,pmid:35372380,,,paper,design_group,,cohort
+pmid:35372380,pmid:35372380,,,paper,comparison,no,yes
+pmid:35372380,pmid:35372380,,,paper,eligibility,exclude,include
+pmid:35372380,pmid:35372380,,,paper,reason,no_comparison,
+pmid:35372380,pmid:35372380,,,paper,rob_confounding,,probably_low
+pmid:35372380,pmid:35372380,,,paper,rob_exposure,,probably_high
+pmid:35372380,pmid:35372380,,,paper,rob_outcome,,definitely_low
+pmid:35774575,pmid:35774575,,,paper,layer,biomarker,
+pmid:35782814,pmid:35782814,,,paper,comparison,unclear,no
+pmid:35835248,pmid:35835248,,,paper,india,no,
+pmid:35835248,pmid:35835248,,,paper,multi_country,no,
+pmid:35835248,pmid:35835248,,,paper,exposure_method,environmental_measure,
+pmid:35835248,pmid:35835248,,,paper,reason,animal_or_in_vitro,out_of_scope_outcome
+pmid:35991194,pmid:35991194,,,paper,exposure_method,questionnaire,job_title
+pmid:35991194,pmid:35991194,,,paper,bm_comparison,yes,no
+pmid:36460110,pmid:36460110,,,paper,design_group,cross_sectional,
+pmid:36460110,pmid:36460110,,,paper,comparison,no,
+pmid:36460110,pmid:36460110,,,paper,exposure_method,environmental_measure,
+pmid:36460110,pmid:36460110,,,paper,reason,animal_or_in_vitro,out_of_scope_outcome
+pmid:36528879,pmid:36528879,,,paper,design_group,cross_sectional,
+pmid:36528879,pmid:36528879,,,paper,exposure_route,residential,
+pmid:3653064,pmid:3653064,,,paper,comparison,unclear,yes
+pmid:3653064,pmid:3653064,,,paper,exposure_method,job_title,
+pmid:3653064,pmid:3653064,,,paper,bm_comparison,unclear,yes
+pmid:36584091,pmid:36584091,,,paper,india,yes,
+pmid:36584091,pmid:36584091,,,paper,n_total,88,91
+pmid:36584091,pmid:36584091,,,paper,bm_n_adequate,no,unclear
+pmid:36584091,pmid:36584091,,,paper,bm_smoking_age,unclear,no
+pmid:36637646,pmid:36637646,,,paper,design_group,,ecological
+pmid:36637646,pmid:36637646,,,paper,comparison,,no
+pmid:36637646,pmid:36637646,,,paper,exposure_route,,mixed
+pmid:36637646,pmid:36637646,,,paper,layer,,main
+pmid:36637646,pmid:36637646,,,paper,reason,animal_or_in_vitro,out_of_scope_outcome
+pmid:36730256,pmid:36730256,,,paper,india,yes,
+pmid:36730256,pmid:36730256,,,paper,design_group,,ecological
+pmid:36796556,pmid:36796556,,,paper,multi_country,no,
+pmid:37026139,pmid:37026139,,,paper,design_group,cross_sectional,cohort
+pmid:37026139,pmid:37026139,,,paper,layer,biomarker,main
+pmid:37026139,pmid:37026139,,,paper,rob_confounding,,probably_high
+pmid:37026139,pmid:37026139,,,paper,rob_exposure,,probably_high
+pmid:37026139,pmid:37026139,,,paper,rob_outcome,,probably_low
+pmid:37026139,pmid:37026139,,,paper,bm_comparison,yes,
+pmid:37026139,pmid:37026139,,,paper,bm_lab_blinded,unclear,
+pmid:37026139,pmid:37026139,,,paper,bm_n_adequate,yes,
+pmid:37026139,pmid:37026139,,,paper,bm_smoking_age,no,
+pmid:37245816,pmid:37245816,,,paper,multi_country,no,
+pmid:37248931,pmid:37248931,,,paper,comparison,unclear,no
+pmid:37248931,pmid:37248931,,,paper,state,Telangana,
+pmid:37294794,pmid:37294794,,,paper,multi_country,no,yes
+pmid:37294794,pmid:37294794,,,paper,india_separable,,no
+pmid:37294794,pmid:37294794,,,paper,exposure_route,dietary,
+pmid:37322018,pmid:37322018,,,paper,state,Tamil Nadu,
+pmid:37322018,pmid:37322018,,,paper,rob_confounding,definitely_high,probably_high
+pmid:37391457,pmid:37391457,,,paper,reason,animal_or_in_vitro,out_of_scope_outcome
+pmid:37508933,pmid:37508933,,,paper,layer,,main
+pmid:37962435,pmid:37962435,,,paper,design_group,cross_sectional,
+pmid:37962435,pmid:37962435,,,paper,exposure_method,job_title,
+pmid:38642639,pmid:38642639,,,paper,exposure_route,occupational,
+pmid:38642639,pmid:38642639,,,paper,bm_n_adequate,unclear,yes
+pmid:39040553,pmid:39040553,,,paper,report_type,full_paper,short_report
+pmid:39040553,pmid:39040553,,,paper,exposure_method,mixed,biomonitoring
+pmid:39174048,pmid:39174048,,,paper,comparison,unclear,no
+pmid:39367924,pmid:39367924,,,paper,india,yes,
+pmid:39367924,pmid:39367924,,,paper,state,Uttar Pradesh,
+pmid:39367924,pmid:39367924,,,paper,layer,,main
+pmid:39436919,pmid:39436919,,,paper,exposure_method,mixed,biomonitoring
+pmid:39436919,pmid:39436919,,,paper,layer,biomarker,main
+pmid:39436919,pmid:39436919,,,paper,rob_confounding,,probably_high
+pmid:39436919,pmid:39436919,,,paper,rob_exposure,,definitely_low
+pmid:39436919,pmid:39436919,,,paper,rob_outcome,,probably_low
+pmid:39436919,pmid:39436919,,,paper,bm_comparison,yes,
+pmid:39436919,pmid:39436919,,,paper,bm_lab_blinded,unclear,
+pmid:39436919,pmid:39436919,,,paper,bm_n_adequate,yes,
+pmid:39436919,pmid:39436919,,,paper,bm_smoking_age,unclear,
+pmid:39508956,pmid:39508956,,,paper,multi_country,,no
+pmid:39508956,pmid:39508956,,,paper,design_group,,ecological
+pmid:39508956,pmid:39508956,,,paper,comparison,,no
+pmid:39508956,pmid:39508956,,,paper,exposure_route,dietary,
+pmid:39508956,pmid:39508956,,,paper,layer,,main
+pmid:39508956,pmid:39508956,,,paper,reason,animal_or_in_vitro,out_of_scope_outcome
+pmid:39666187,pmid:39666187,,,paper,design_group,,ecological
+pmid:39666187,pmid:39666187,,,paper,comparison,,no
+pmid:39666187,pmid:39666187,,,paper,exposure_route,,dietary
+pmid:39666187,pmid:39666187,,,paper,layer,,main
+pmid:39666187,pmid:39666187,,,paper,reason,animal_or_in_vitro,out_of_scope_outcome
+pmid:39882387,pmid:39882387,,,paper,n_total,1600,1600 planned
+pmid:39882387,pmid:39882387,,,paper,exposure_route,,mixed
+pmid:39882387,pmid:39882387,,,paper,eligibility,include,
+pmid:4007878,pmid:4007878,,,paper,multi_country,no,
+pmid:4007878,pmid:4007878,,,paper,layer,,main
+pmid:40119213,pmid:40119213,,,paper,india,yes,
+pmid:40119213,pmid:40119213,,,paper,design_group,cross_sectional,
+pmid:40119213,pmid:40119213,,,paper,comparison,no,unclear
+pmid:40119213,pmid:40119213,,,paper,exposure_route,dietary,
+pmid:40119213,pmid:40119213,,,paper,exposure_method,environmental_measure,
+pmid:40174388,pmid:40174388,,,paper,state,,North India (no State named)
+pmid:40741694,pmid:40741694,,,paper,rob_outcome,definitely_low,probably_low
+pmid:40828229,pmid:40828229,,,paper,india,yes,
+pmid:40887174,pmid:40887174,,,paper,exposure_method,job_title,
+pmid:40887174,pmid:40887174,,,paper,bm_n_adequate,unclear,yes
+pmid:41252497,pmid:41252497,,,paper,exposure_method,job_title,
+pmid:41296574,pmid:41296574,,,paper,reason,include,
+pmid:41296574,pmid:41296574,,,paper,rob_confounding,probably_high,probably_low
+pmid:41341479,pmid:41341479,,,paper,multi_country,no,
+pmid:41341479,pmid:41341479,,,paper,exposure_method,job_title,questionnaire
+pmid:41459846,pmid:41459846,,,paper,state,Punjab,Punjab; Chandigarh
+pmid:41467638,pmid:41467638,,,paper,design_group,,case_control
+pmid:41467638,pmid:41467638,,,paper,comparison,,yes
+pmid:41467638,pmid:41467638,,,paper,n_total,,5737
+pmid:41467638,pmid:41467638,,,paper,layer,,main
+pmid:41945954,pmid:41945954,,,paper,exposure_route,mixed,
+pmid:41945954,pmid:41945954,,,paper,rob_exposure,probably_low,probably_high
+pmid:42162489,pmid:42162489,,,paper,design_group,,ecological
+pmid:42162489,pmid:42162489,,,paper,comparison,,yes
+pmid:42162489,pmid:42162489,,,paper,exposure_route,residential,
+pmid:42162489,pmid:42162489,,,paper,reason,animal_or_in_vitro,out_of_scope_outcome
+pmid:42429530,pmid:42429530,,,paper,bm_n_adequate,unclear,yes
+pmid:42925476,pmid:42925476,,,paper,comparison,,unclear
+pmid:42925476,pmid:42925476,,,paper,layer,,main
+pmid:7080077,pmid:7080077,,,paper,design_group,cross_sectional,
+pmid:7080077,pmid:7080077,,,paper,state,Uttar Pradesh,
+pmid:7080077,pmid:7080077,,,paper,exposure_method,job_title,
+pmid:7251184,pmid:7251184,,,paper,india,yes,
+pmid:7251184,pmid:7251184,,,paper,n_total,,20
+pmid:7251184,pmid:7251184,,,paper,exposure_method,mixed,biomonitoring
+pmid:7691758,pmid:7691758,,,paper,india,yes,
+pmid:7691758,pmid:7691758,,,paper,multi_country,no,
+pmid:7691758,pmid:7691758,,,paper,n_total,,502
+pmid:7729854,pmid:7729854,,,paper,design_group,cross_sectional,
+pmid:7729854,pmid:7729854,,,paper,n_total,,34
+pmid:7729854,pmid:7729854,,,paper,exposure_method,job_title,
+pmid:9314086,pmid:9314086,,,paper,design_group,cross_sectional,
+pmid:9314086,pmid:9314086,,,paper,n_total,231,
+title:associationofpesticideusewithcognitioninagingcommunitydwellingruraladultsinsouthindia:2024,title:associationofpesticideusewithcognitioninagingcommunitydwellingruraladultsinsouthindia:2024,,,paper,report_type,conference_abstract,full_paper
+pmid:10685015 | chemicals used or formed in quinalphos manufacture | cholinesterase,pmid:10685015,chemicals used or formed in quinalphos manufacture,cholinesterase,association,row,absent,present
+pmid:10685015 | chemicals used or formed in quinalphos manufacture | dementia_cognitive,pmid:10685015,chemicals used or formed in quinalphos manufacture,dementia_cognitive,association,row,absent,present
+pmid:10685015 | chemicals used or formed in quinalphos manufacture | neuropathy,pmid:10685015,chemicals used or formed in quinalphos manufacture,neuropathy,association,row,absent,present
+pmid:10685015 | quinalphos | adult_function,pmid:10685015,quinalphos,adult_function,association,row,present,absent
+pmid:10685015 | quinalphos | cholinesterase,pmid:10685015,quinalphos,cholinesterase,association,row,present,absent
+pmid:10685015 | quinalphos | neuropathy,pmid:10685015,quinalphos,neuropathy,association,row,present,absent
+pmid:11330456 | benzene hexachloride (BHC) | other_solid_cancer,pmid:11330456,benzene hexachloride (BHC),other_solid_cancer,association,row,absent,present
+pmid:11330456 | BHC | other_solid_cancer,pmid:11330456,BHC,other_solid_cancer,association,row,present,absent
+pmid:11330456 | DDT | other_solid_cancer,pmid:11330456,DDT,other_solid_cancer,association,row,present,absent
+pmid:11330456 | dichlorodiphenyltrichloroethane (DDT) | other_solid_cancer,pmid:11330456,dichlorodiphenyltrichloroethane (DDT),other_solid_cancer,association,row,absent,present
+pmid:12974465 | MIPC 50 WP | cholinesterase,pmid:12974465,MIPC 50 WP,cholinesterase,association,direction,mixed,null
+pmid:12974465 | MIPC 50 WP | cholinesterase,pmid:12974465,MIPC 50 WP,cholinesterase,association,direction_rule,not_applicable,authors
+pmid:1349226 | methomyl | cholinesterase,pmid:1349226,methomyl,cholinesterase,association,direction,not_reported,positive
+pmid:1349226 | methomyl | cholinesterase,pmid:1349226,methomyl,cholinesterase,association,direction_rule,not_applicable,authors
+pmid:15820732 | total DDT | breast_cancer,pmid:15820732,total DDT,breast_cancer,association,direction,null,mixed
+pmid:15820732 | total DDT | breast_cancer,pmid:15820732,total DDT,breast_cancer,association,direction_rule,authors,not_applicable
+pmid:15820732 | total HCH | breast_cancer,pmid:15820732,total HCH,breast_cancer,association,direction,null,mixed
+pmid:15820732 | total HCH | breast_cancer,pmid:15820732,total HCH,breast_cancer,association,direction_rule,authors,not_applicable
+pmid:1679651 | pesticides | neuropathy,pmid:1679651,pesticides,neuropathy,association,direction,positive,not_reported
+pmid:1679651 | pesticides | neuropathy,pmid:1679651,pesticides,neuropathy,association,direction_rule,authors,not_applicable
+pmid:16984738 | pesticides | adult_function,pmid:16984738,pesticides,adult_function,association,row,absent,present
+pmid:17067563 | organophosphates | cholinesterase,pmid:17067563,organophosphates,cholinesterase,association,row,absent,present
+pmid:17067563 | pesticides | cholinesterase,pmid:17067563,pesticides,cholinesterase,association,row,present,absent
+pmid:17533811 | organophosphorus compounds | cholinesterase,pmid:17533811,organophosphorus compounds,cholinesterase,association,direction,null,positive
+pmid:18497062 | organochlorine pesticide residues | other_solid_cancer,pmid:18497062,organochlorine pesticide residues,other_solid_cancer,association,row,absent,present
+pmid:18497062 | organochlorine pesticides | other_solid_cancer,pmid:18497062,organochlorine pesticides,other_solid_cancer,association,row,present,absent
+pmid:1918869 | malathion | cholinesterase,pmid:1918869,malathion,cholinesterase,association,row,present,absent
+pmid:19797812 | pesticides | genotoxicity,pmid:19797812,pesticides,genotoxicity,association,row,absent,present
+pmid:19851039 | organophosphate and carbamate pesticides | adult_function,pmid:19851039,organophosphate and carbamate pesticides,adult_function,association,row,absent,present
+pmid:19851039 | organophosphate and carbamate pesticides | cholinesterase,pmid:19851039,organophosphate and carbamate pesticides,cholinesterase,association,estimate,,34.2
+pmid:20214020 | pesticides | adult_function,pmid:20214020,pesticides,adult_function,association,row,absent,present
+pmid:20442829 | pesticides | adult_function,pmid:20442829,pesticides,adult_function,association,estimate,2.88,8.64
+pmid:20442829 | pesticides | adult_function,pmid:20442829,pesticides,adult_function,association,ci_low,1.16,1.23
+pmid:20442829 | pesticides | adult_function,pmid:20442829,pesticides,adult_function,association,ci_high,7.18,60.61
+pmid:20442829 | pesticides | adult_function,pmid:20442829,pesticides,adult_function,association,direction,positive,mixed
+pmid:20442829 | pesticides | adult_function,pmid:20442829,pesticides,adult_function,association,direction_rule,interval,not_applicable
+pmid:20442829 | pesticides | neuropathy,pmid:20442829,pesticides,neuropathy,association,effect_measure,none,RR
+pmid:20442829 | pesticides | neuropathy,pmid:20442829,pesticides,neuropathy,association,estimate,,2.88
+pmid:20442829 | pesticides | neuropathy,pmid:20442829,pesticides,neuropathy,association,ci_low,,1.16
+pmid:20442829 | pesticides | neuropathy,pmid:20442829,pesticides,neuropathy,association,ci_high,,7.18
+pmid:20442829 | pesticides | neuropathy,pmid:20442829,pesticides,neuropathy,association,direction,mixed,positive
+pmid:20442829 | pesticides | neuropathy,pmid:20442829,pesticides,neuropathy,association,direction_rule,not_applicable,interval
+pmid:20593958 | pesticides | other_solid_cancer,pmid:20593958,pesticides,other_solid_cancer,association,direction,positive,not_reported
+pmid:20593958 | pesticides | other_solid_cancer,pmid:20593958,pesticides,other_solid_cancer,association,direction_rule,authors,not_applicable
+pmid:20817259 | beta-HCH | other_solid_cancer,pmid:20817259,beta-HCH,other_solid_cancer,association,row,present,absent
+pmid:20817259 | dieldrin | other_solid_cancer,pmid:20817259,dieldrin,other_solid_cancer,association,direction,not_reported,positive
+pmid:20817259 | dieldrin | other_solid_cancer,pmid:20817259,dieldrin,other_solid_cancer,association,direction_rule,not_applicable,authors
+pmid:20817259 | gamma-HCH | other_solid_cancer,pmid:20817259,gamma-HCH,other_solid_cancer,association,row,present,absent
+pmid:20817259 | β-HCH | other_solid_cancer,pmid:20817259,β-HCH,other_solid_cancer,association,row,absent,present
+pmid:20817259 | γ-HCH | other_solid_cancer,pmid:20817259,γ-HCH,other_solid_cancer,association,row,absent,present
+pmid:21120082 | OP pesticides | neuropathy,pmid:21120082,OP pesticides,neuropathy,association,row,present,absent
+pmid:21120082 | organophosphate pesticides | neuropathy,pmid:21120082,organophosphate pesticides,neuropathy,association,row,absent,present
+pmid:21346317 | insecticides and pesticides | parkinson,pmid:21346317,insecticides and pesticides,parkinson,association,row,present,absent
+pmid:21346317 | pesticides | parkinson,pmid:21346317,pesticides,parkinson,association,row,absent,present
+pmid:21584215 | pesticides | cholinesterase,pmid:21584215,pesticides,cholinesterase,association,direction,mixed,positive
+pmid:21584215 | pesticides | cholinesterase,pmid:21584215,pesticides,cholinesterase,association,direction_rule,not_applicable,authors
+pmid:21584215 | pesticides | other_solid_cancer,pmid:21584215,pesticides,other_solid_cancer,association,direction,positive,inverse
+pmid:21685404 | pesticides | adult_function,pmid:21685404,pesticides,adult_function,association,row,present,absent
+pmid:21787695 | organophosphate mixture (pirimiphos-methyl; chlorpyrifos; temephos; malathion) | cholinesterase,pmid:21787695,organophosphate mixture (pirimiphos-methyl; chlorpyrifos; temephos; malathion),cholinesterase,association,row,absent,present
+pmid:21787695 | organophosphate mixture (pirimiphos-methyl; chlorpyrifos; temephos; malathion) | genotoxicity,pmid:21787695,organophosphate mixture (pirimiphos-methyl; chlorpyrifos; temephos; malathion),genotoxicity,association,row,absent,present
+pmid:21787695 | pesticides | cholinesterase,pmid:21787695,pesticides,cholinesterase,association,row,present,absent
+pmid:21787695 | pesticides | genotoxicity,pmid:21787695,pesticides,genotoxicity,association,row,present,absent
+pmid:22904031 | beta-hexachlorocyclohexane | dementia_cognitive,pmid:22904031,beta-hexachlorocyclohexane,dementia_cognitive,association,row,present,absent
+pmid:22904031 | β-hexachlorocyclohexane | dementia_cognitive,pmid:22904031,β-hexachlorocyclohexane,dementia_cognitive,association,row,absent,present
+pmid:22912943 | insecticides and pesticides | mnd,pmid:22912943,insecticides and pesticides,mnd,association,row,present,absent
+pmid:22912943 | pesticides | mnd,pmid:22912943,pesticides,mnd,association,row,absent,present
+pmid:23636596 | mixture of pesticides | adult_function,pmid:23636596,mixture of pesticides,adult_function,association,row,absent,present
+pmid:23636596 | mixture of pesticides | cholinesterase,pmid:23636596,mixture of pesticides,cholinesterase,association,row,absent,present
+pmid:23636596 | mixture of pesticides | neuropathy,pmid:23636596,mixture of pesticides,neuropathy,association,row,absent,present
+pmid:23636596 | pesticides | cholinesterase,pmid:23636596,pesticides,cholinesterase,association,row,present,absent
+pmid:23636596 | pesticides | neuropathy,pmid:23636596,pesticides,neuropathy,association,row,present,absent
+pmid:23706883 | pesticides | genotoxicity,pmid:23706883,pesticides,genotoxicity,association,effect_measure,correlation,none
+pmid:23706883 | pesticides | genotoxicity,pmid:23706883,pesticides,genotoxicity,association,estimate,0.597,
+pmid:23936093 | OP pesticides | adult_function,pmid:23936093,OP pesticides,adult_function,association,row,absent,present
+pmid:23936093 | OP pesticides | cholinesterase,pmid:23936093,OP pesticides,cholinesterase,association,row,absent,present
+pmid:23936093 | organophosphate pesticides | cholinesterase,pmid:23936093,organophosphate pesticides,cholinesterase,association,row,present,absent
+"pmid:23936670 | p,p'-DDE | parkinson",pmid:23936670,"p,p'-DDE",parkinson,association,row,present,absent
+pmid:23936670 | pp'-DDE | parkinson,pmid:23936670,pp'-DDE,parkinson,association,row,absent,present
+pmid:24240585 | total HCH | other_solid_cancer,pmid:24240585,total HCH,other_solid_cancer,association,row,present,absent
+"pmid:2430350 | combination of pesticides (malathion, parathion, DDT and HCH) | cholinesterase",pmid:2430350,"combination of pesticides (malathion, parathion, DDT and HCH)",cholinesterase,association,row,present,absent
+pmid:2430350 | pesticides | cholinesterase,pmid:2430350,pesticides,cholinesterase,association,row,absent,present
+pmid:27688820 | OP pesticides | dementia_cognitive,pmid:27688820,OP pesticides,dementia_cognitive,association,row,absent,present
+pmid:27688820 | OP pesticides | neuropathy,pmid:27688820,OP pesticides,neuropathy,association,row,absent,present
+pmid:27688820 | organophosphorus pesticides | adult_function,pmid:27688820,organophosphorus pesticides,adult_function,association,row,present,absent
+pmid:27688820 | organophosphorus pesticides | dementia_cognitive,pmid:27688820,organophosphorus pesticides,dementia_cognitive,association,row,present,absent
+pmid:27775440 | pesticides | cholinesterase,pmid:27775440,pesticides,cholinesterase,association,row,absent,present
+pmid:29450776 | pesticides | genotoxicity,pmid:29450776,pesticides,genotoxicity,association,row,absent,present
+pmid:29512547 | lambda-cyhalothrin | neuropathy,pmid:29512547,lambda-cyhalothrin,neuropathy,association,direction,mixed,positive
+pmid:29512547 | lambda-cyhalothrin | neuropathy,pmid:29512547,lambda-cyhalothrin,neuropathy,association,direction_rule,not_applicable,authors
+pmid:29576811 | beta-HCH | other_solid_cancer,pmid:29576811,beta-HCH,other_solid_cancer,association,row,present,absent
+pmid:29576811 | heptachlor epoxide B | other_solid_cancer,pmid:29576811,heptachlor epoxide B,other_solid_cancer,association,row,present,absent
+pmid:29576811 | HTEB | other_solid_cancer,pmid:29576811,HTEB,other_solid_cancer,association,row,absent,present
+"pmid:29576811 | p,p' DDE | other_solid_cancer",pmid:29576811,"p,p' DDE",other_solid_cancer,association,row,absent,present
+"pmid:29576811 | p,p'-DDE | other_solid_cancer",pmid:29576811,"p,p'-DDE",other_solid_cancer,association,row,present,absent
+pmid:29576811 | β-HCH | other_solid_cancer,pmid:29576811,β-HCH,other_solid_cancer,association,row,absent,present
+pmid:31569996 | p'p'-DDE | other_solid_cancer,pmid:31569996,p'p'-DDE,other_solid_cancer,association,row,present,absent
+pmid:31569996 | p'p'-DDT | other_solid_cancer,pmid:31569996,p'p'-DDT,other_solid_cancer,association,row,present,absent
+"pmid:31569996 | p,p'-DDE | other_solid_cancer",pmid:31569996,"p,p'-DDE",other_solid_cancer,association,row,absent,present
+"pmid:31569996 | p,p'-DDT | other_solid_cancer",pmid:31569996,"p,p'-DDT",other_solid_cancer,association,row,absent,present
+pmid:31807478 | alpha-HCH | breast_cancer,pmid:31807478,alpha-HCH,breast_cancer,association,row,present,absent
+pmid:31807478 | beta-HCH | breast_cancer,pmid:31807478,beta-HCH,breast_cancer,association,row,present,absent
+pmid:31807478 | Endo I | breast_cancer,pmid:31807478,Endo I,breast_cancer,association,row,absent,present
+pmid:31807478 | Endo II | breast_cancer,pmid:31807478,Endo II,breast_cancer,association,row,absent,present
+pmid:31807478 | endosulfan-1 | breast_cancer,pmid:31807478,endosulfan-1,breast_cancer,association,row,present,absent
+pmid:31807478 | endosulfan-2 | breast_cancer,pmid:31807478,endosulfan-2,breast_cancer,association,row,present,absent
+pmid:31807478 | gamma-HCH | breast_cancer,pmid:31807478,gamma-HCH,breast_cancer,association,row,present,absent
+"pmid:31807478 | p, p' DDD | breast_cancer",pmid:31807478,"p, p' DDD",breast_cancer,association,row,absent,present
+"pmid:31807478 | p, p' DDE | breast_cancer",pmid:31807478,"p, p' DDE",breast_cancer,association,row,absent,present
+"pmid:31807478 | p, p' DDT | breast_cancer",pmid:31807478,"p, p' DDT",breast_cancer,association,row,absent,present
+"pmid:31807478 | p,p'-DDD | breast_cancer",pmid:31807478,"p,p'-DDD",breast_cancer,association,row,present,absent
+"pmid:31807478 | p,p'-DDE | breast_cancer",pmid:31807478,"p,p'-DDE",breast_cancer,association,row,present,absent
+"pmid:31807478 | p,p'-DDT | breast_cancer",pmid:31807478,"p,p'-DDT",breast_cancer,association,row,present,absent
+pmid:31807478 | α-HCH | breast_cancer,pmid:31807478,α-HCH,breast_cancer,association,row,absent,present
+pmid:31807478 | β-HCH | breast_cancer,pmid:31807478,β-HCH,breast_cancer,association,row,absent,present
+pmid:31807478 | γ-HCH | breast_cancer,pmid:31807478,γ-HCH,breast_cancer,association,row,absent,present
+pmid:31929142 | beta-HCH | other_solid_cancer,pmid:31929142,beta-HCH,other_solid_cancer,association,row,absent,present
+pmid:31929142 | beta-hexachlorocyclohexane (β-HCH) | other_solid_cancer,pmid:31929142,beta-hexachlorocyclohexane (β-HCH),other_solid_cancer,association,row,present,absent
+pmid:32167062 | insecticide | neurodevelopment,pmid:32167062,insecticide,neurodevelopment,association,row,present,absent
+pmid:32167062 | insecticide | other_solid_cancer,pmid:32167062,insecticide,other_solid_cancer,association,row,present,absent
+pmid:33090952 | organochlorine pesticides | breast_cancer,pmid:33090952,organochlorine pesticides,breast_cancer,association,row,absent,present
+pmid:33320798 | organophosphate pesticides | cholinesterase,pmid:33320798,organophosphate pesticides,cholinesterase,association,row,absent,present
+pmid:33320798 | organophosphorus pesticide residues | cholinesterase,pmid:33320798,organophosphorus pesticide residues,cholinesterase,association,row,present,absent
+pmid:33350548 | pesticides | cholinesterase,pmid:33350548,pesticides,cholinesterase,association,direction,mixed,positive
+pmid:33350548 | pesticides | cholinesterase,pmid:33350548,pesticides,cholinesterase,association,direction_rule,not_applicable,authors
+pmid:33551103 | pesticides | genotoxicity,pmid:33551103,pesticides,genotoxicity,association,direction,not_reported,positive
+pmid:33551103 | pesticides | genotoxicity,pmid:33551103,pesticides,genotoxicity,association,direction_rule,not_applicable,authors
+pmid:33951636 | pesticides | parkinson,pmid:33951636,pesticides,parkinson,association,row,present,absent
+pmid:34155869 | organophosphate pesticides | cholinesterase,pmid:34155869,organophosphate pesticides,cholinesterase,association,row,absent,present
+pmid:3464342 | pesticides | haem_cancer,pmid:3464342,pesticides,haem_cancer,association,row,absent,present
+pmid:35372380 | pesticides | adult_function,pmid:35372380,pesticides,adult_function,association,row,absent,present
+pmid:36584091 | pesticides | cholinesterase,pmid:36584091,pesticides,cholinesterase,association,direction,positive,not_reported
+pmid:36584091 | pesticides | cholinesterase,pmid:36584091,pesticides,cholinesterase,association,direction_rule,authors,not_applicable
+pmid:36796556 | DDD | breast_cancer,pmid:36796556,DDD,breast_cancer,association,row,present,absent
+pmid:36796556 | DDT | breast_cancer,pmid:36796556,DDT,breast_cancer,association,row,present,absent
+pmid:36796556 | delta-hexachlorocyclohexane | breast_cancer,pmid:36796556,delta-hexachlorocyclohexane,breast_cancer,association,row,present,absent
+pmid:36796556 | delta-hexachlorocyclohexane (dHCH) | breast_cancer,pmid:36796556,delta-hexachlorocyclohexane (dHCH),breast_cancer,association,row,absent,present
+pmid:36796556 | endosulfan II | breast_cancer,pmid:36796556,endosulfan II,breast_cancer,association,effect_measure,none,OR
+pmid:36796556 | heptachlor epoxide | breast_cancer,pmid:36796556,heptachlor epoxide,breast_cancer,association,row,present,absent
+pmid:36796556 | heptachlor epoxide A (HTEA) | breast_cancer,pmid:36796556,heptachlor epoxide A (HTEA),breast_cancer,association,row,absent,present
+"pmid:36796556 | p',p' dichloro diphenyl trichloroethane (DDT) | breast_cancer",pmid:36796556,"p',p' dichloro diphenyl trichloroethane (DDT)",breast_cancer,association,row,absent,present
+pmid:36796556 | p'p' dichloro diphenyl dichloroethane (DDD) | breast_cancer,pmid:36796556,p'p' dichloro diphenyl dichloroethane (DDD),breast_cancer,association,row,absent,present
+pmid:37026139 | pesticides | adult_function,pmid:37026139,pesticides,adult_function,association,row,absent,present
+pmid:37026139 | pesticides | cholinesterase,pmid:37026139,pesticides,cholinesterase,association,estimate,-95.57,95.57
+pmid:37245816 | pesticides | dementia_cognitive,pmid:37245816,pesticides,dementia_cognitive,association,effect_measure,correlation,none
+pmid:37245816 | pesticides | parkinson,pmid:37245816,pesticides,parkinson,association,effect_measure,correlation,none
+pmid:37962435 | pesticides | genotoxicity,pmid:37962435,pesticides,genotoxicity,association,direction,not_reported,positive
+pmid:37962435 | pesticides | genotoxicity,pmid:37962435,pesticides,genotoxicity,association,direction_rule,not_applicable,authors
+pmid:38019237 | pesticides | breast_cancer,pmid:38019237,pesticides,breast_cancer,association,ci_low,1.249,1.24
+pmid:38019237 | pesticides | genotoxicity,pmid:38019237,pesticides,genotoxicity,association,row,present,absent
+pmid:38019237 | pesticides | haem_cancer,pmid:38019237,pesticides,haem_cancer,association,estimate,,5.34
+pmid:38019237 | pesticides | haem_cancer,pmid:38019237,pesticides,haem_cancer,association,ci_low,,1.80
+pmid:38019237 | pesticides | haem_cancer,pmid:38019237,pesticides,haem_cancer,association,ci_high,,15.82
+pmid:38019237 | pesticides | haem_cancer,pmid:38019237,pesticides,haem_cancer,association,direction,mixed,positive
+pmid:38019237 | pesticides | haem_cancer,pmid:38019237,pesticides,haem_cancer,association,direction_rule,not_applicable,interval
+pmid:38691483 | organophosphate pesticides | parkinson,pmid:38691483,organophosphate pesticides,parkinson,association,row,absent,present
+pmid:38691483 | pesticides | parkinson,pmid:38691483,pesticides,parkinson,association,row,present,absent
+pmid:39436919 | acephate | genotoxicity,pmid:39436919,acephate,genotoxicity,association,row,present,absent
+pmid:39436919 | chlorpyrifos | genotoxicity,pmid:39436919,chlorpyrifos,genotoxicity,association,row,present,absent
+pmid:39436919 | dimethoate | genotoxicity,pmid:39436919,dimethoate,genotoxicity,association,row,present,absent
+pmid:39436919 | ethion | genotoxicity,pmid:39436919,ethion,genotoxicity,association,row,present,absent
+pmid:39436919 | fenitrothion | genotoxicity,pmid:39436919,fenitrothion,genotoxicity,association,row,present,absent
+pmid:39436919 | fenobucarb | genotoxicity,pmid:39436919,fenobucarb,genotoxicity,association,row,present,absent
+pmid:39436919 | malathion | genotoxicity,pmid:39436919,malathion,genotoxicity,association,row,present,absent
+pmid:39436919 | pesticides | genotoxicity,pmid:39436919,pesticides,genotoxicity,association,row,present,absent
+pmid:39436919 | pirimiphos | genotoxicity,pmid:39436919,pirimiphos,genotoxicity,association,row,present,absent
+pmid:39436919 | quinalphos | genotoxicity,pmid:39436919,quinalphos,genotoxicity,association,row,present,absent
+pmid:40174388 | gamma-HCH | breast_cancer,pmid:40174388,gamma-HCH,breast_cancer,association,row,present,absent
+pmid:40174388 | o'p'DDT | breast_cancer,pmid:40174388,o'p'DDT,breast_cancer,association,row,absent,present
+"pmid:40174388 | o,p'-DDT | breast_cancer",pmid:40174388,"o,p'-DDT",breast_cancer,association,row,present,absent
+pmid:40174388 | p'p' DDD | breast_cancer,pmid:40174388,p'p' DDD,breast_cancer,association,row,absent,present
+pmid:40174388 | p'p'DDT | breast_cancer,pmid:40174388,p'p'DDT,breast_cancer,association,row,absent,present
+"pmid:40174388 | p,p'-DDD | breast_cancer",pmid:40174388,"p,p'-DDD",breast_cancer,association,row,present,absent
+"pmid:40174388 | p,p'-DDT | breast_cancer",pmid:40174388,"p,p'-DDT",breast_cancer,association,row,present,absent
+pmid:40174388 | γHCH | breast_cancer,pmid:40174388,γHCH,breast_cancer,association,row,absent,present
+pmid:40828229 | endosulfan II | childhood_cancer,pmid:40828229,endosulfan II,childhood_cancer,association,row,present,absent
+pmid:40828229 | organochlorine pesticides | childhood_cancer,pmid:40828229,organochlorine pesticides,childhood_cancer,association,row,present,absent
+pmid:40828229 | organochlorine pesticides (total) | childhood_cancer,pmid:40828229,organochlorine pesticides (total),childhood_cancer,association,row,absent,present
+pmid:40828229 | total HCH | childhood_cancer,pmid:40828229,total HCH,childhood_cancer,association,row,present,absent
+pmid:40887174 | pesticides | genotoxicity,pmid:40887174,pesticides,genotoxicity,association,direction,not_reported,positive
+pmid:40887174 | pesticides | genotoxicity,pmid:40887174,pesticides,genotoxicity,association,direction_rule,not_applicable,authors
+pmid:41455010 | pesticide exposure | breast_cancer,pmid:41455010,pesticide exposure,breast_cancer,association,row,present,absent
+pmid:41455010 | pesticides | breast_cancer,pmid:41455010,pesticides,breast_cancer,association,row,absent,present
+pmid:41459846 | Aminomethyl Phosphonic Acid | other_solid_cancer,pmid:41459846,Aminomethyl Phosphonic Acid,other_solid_cancer,association,effect_measure,none,mean_difference
+pmid:41459846 | Any pesticide metabolite | other_solid_cancer,pmid:41459846,Any pesticide metabolite,other_solid_cancer,association,row,absent,present
+pmid:41459846 | dimethylphosphate | other_solid_cancer,pmid:41459846,dimethylphosphate,other_solid_cancer,association,row,present,absent
+pmid:41459846 | Dimethylphosphate (DMP) | other_solid_cancer,pmid:41459846,Dimethylphosphate (DMP),other_solid_cancer,association,row,absent,present
+pmid:41459846 | Distance of <3 km from the farmland where pesticide application occurs | other_solid_cancer,pmid:41459846,Distance of <3 km from the farmland where pesticide application occurs,other_solid_cancer,association,row,absent,present
+pmid:41459846 | Exposure to fumigants | other_solid_cancer,pmid:41459846,Exposure to fumigants,other_solid_cancer,association,row,absent,present
+"pmid:41459846 | Involved in pesticides mixing, loading & application | other_solid_cancer",pmid:41459846,"Involved in pesticides mixing, loading & application",other_solid_cancer,association,row,absent,present
+pmid:41459846 | methamidophos | other_solid_cancer,pmid:41459846,methamidophos,other_solid_cancer,association,row,present,absent
+pmid:41459846 | Methamidophos (Acephate) | other_solid_cancer,pmid:41459846,Methamidophos (Acephate),other_solid_cancer,association,row,absent,present
+pmid:41459846 | pesticides | other_solid_cancer,pmid:41459846,pesticides,other_solid_cancer,association,row,present,absent
+pmid:41945954 | Alpha HCH | other_solid_cancer,pmid:41945954,Alpha HCH,other_solid_cancer,association,row,absent,present
+pmid:41945954 | alpha-HCH | other_solid_cancer,pmid:41945954,alpha-HCH,other_solid_cancer,association,row,present,absent
+pmid:41945954 | Beta HCH | other_solid_cancer,pmid:41945954,Beta HCH,other_solid_cancer,association,row,absent,present
+pmid:41945954 | beta-HCH | other_solid_cancer,pmid:41945954,beta-HCH,other_solid_cancer,association,row,present,absent
+pmid:41945954 | Chlorpyrifos | other_solid_cancer,pmid:41945954,Chlorpyrifos,other_solid_cancer,association,row,absent,present
+pmid:41945954 | chlorpyriphos | other_solid_cancer,pmid:41945954,chlorpyriphos,other_solid_cancer,association,row,present,absent
+pmid:41945954 | Delta HCH | other_solid_cancer,pmid:41945954,Delta HCH,other_solid_cancer,association,row,absent,present
+pmid:41945954 | delta-HCH | other_solid_cancer,pmid:41945954,delta-HCH,other_solid_cancer,association,row,present,absent
+pmid:41945954 | detectable pesticide residues | other_solid_cancer,pmid:41945954,detectable pesticide residues,other_solid_cancer,association,row,present,absent
+pmid:41945954 | Gamma HCH | other_solid_cancer,pmid:41945954,Gamma HCH,other_solid_cancer,association,row,absent,present
+pmid:41945954 | gamma-HCH | other_solid_cancer,pmid:41945954,gamma-HCH,other_solid_cancer,association,row,present,absent
+pmid:41945954 | pesticides | other_solid_cancer,pmid:41945954,pesticides,other_solid_cancer,association,row,absent,present
+pmid:42429530 | pesticide use | cholinesterase,pmid:42429530,pesticide use,cholinesterase,association,row,absent,present
+pmid:42429530 | pesticides | cholinesterase,pmid:42429530,pesticides,cholinesterase,association,row,present,absent
+pmid:7251184 | DDT | neuropathy,pmid:7251184,DDT,neuropathy,association,direction,positive,not_reported
+pmid:7251184 | DDT | neuropathy,pmid:7251184,DDT,neuropathy,association,direction_rule,authors,not_applicable
+pmid:12974465,pmid:12974465,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:31138404,pmid:31138404,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:20565773,pmid:20565773,,,paper,rule_verdict,keep=True reason=include layer=main also_biomarker=False,"error: ValueError: india must be yes or no, not ''"
+pmid:23636596,pmid:23636596,,,paper,rule_verdict,keep=True reason=include layer=main also_biomarker=True,"error: ValueError: india must be yes or no, not ''"
+pmid:34520748,pmid:34520748,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:24082509,pmid:24082509,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,"error: ValueError: india must be yes or no, not ''"
+pmid:31929142,pmid:31929142,,,paper,rule_verdict,keep=True reason=include layer=main also_biomarker=False,"error: ValueError: india must be yes or no, not ''"
+pmid:2430350,pmid:2430350,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:29450776,pmid:29450776,,,paper,rule_verdict,keep=True reason=include layer=main also_biomarker=True,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:19797812,pmid:19797812,,,paper,rule_verdict,keep=False reason=no_comparison layer=None also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:23776322,pmid:23776322,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,keep=True reason=outcome_unclassified layer=None also_biomarker=False
+pmid:23776322,pmid:23776322,,,paper,rule:reason,include,outcome_unclassified
+pmid:23776322,pmid:23776322,,,paper,rule:layer,biomarker,None
+pmid:10685015,pmid:10685015,,,paper,rule_verdict,keep=True reason=include layer=main also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:19851039,pmid:19851039,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:36637646,pmid:36637646,,,paper,rule_verdict,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",keep=False reason=animal_or_in_vitro layer=None also_biomarker=False
+pmid:20442831,pmid:20442831,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,keep=True reason=outcome_unclassified layer=None also_biomarker=False
+pmid:20442831,pmid:20442831,,,paper,rule:reason,include,outcome_unclassified
+pmid:20442831,pmid:20442831,,,paper,rule:layer,biomarker,None
+pmid:30639811,pmid:30639811,,,paper,rule_verdict,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",keep=False reason=animal_or_in_vitro layer=None also_biomarker=False
+pmid:39666187,pmid:39666187,,,paper,rule_verdict,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",keep=False reason=animal_or_in_vitro layer=None also_biomarker=False
+pmid:33320798,pmid:33320798,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,keep=True reason=comparison_not_stated layer=biomarker also_biomarker=False
+pmid:33320798,pmid:33320798,,,paper,rule:reason,include,comparison_not_stated
+pmid:2911275,pmid:2911275,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: india must be yes or no, not ''"
+pmid:35372380,pmid:35372380,,,paper,rule_verdict,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",keep=True reason=include layer=main also_biomarker=False
+pmid:33348266,pmid:33348266,,,paper,rule_verdict,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",keep=False reason=animal_or_in_vitro layer=None also_biomarker=False
+pmid:33951636,pmid:33951636,,,paper,rule_verdict,keep=True reason=include layer=main also_biomarker=False,keep=False reason=no_comparison layer=None also_biomarker=False
+pmid:33951636,pmid:33951636,,,paper,rule:keep,True,False
+pmid:33951636,pmid:33951636,,,paper,rule:reason,include,no_comparison
+pmid:33951636,pmid:33951636,,,paper,rule:layer,main,None
+pmid:21736951,pmid:21736951,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:1577521,pmid:1577521,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:21291901,pmid:21291901,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:20370484,pmid:20370484,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:35835248,pmid:35835248,,,paper,rule_verdict,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:20442829,pmid:20442829,,,paper,rule_verdict,keep=True reason=outcome_unclassified layer=None also_biomarker=False,keep=True reason=include layer=main also_biomarker=False
+pmid:20442829,pmid:20442829,,,paper,rule:reason,outcome_unclassified,include
+pmid:20442829,pmid:20442829,,,paper,rule:layer,None,main
+pmid:21787695,pmid:21787695,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:29576811,pmid:29576811,,,paper,rule_verdict,keep=True reason=include layer=main also_biomarker=False,"error: ValueError: india must be yes or no, not ''"
+pmid:36460110,pmid:36460110,,,paper,rule_verdict,keep=False reason=animal_or_in_vitro layer=None also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:22108250,pmid:22108250,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:34030020,pmid:34030020,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:17067563,pmid:17067563,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:33639072,pmid:33639072,,,paper,rule_verdict,keep=True reason=include layer=main also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:31326030,pmid:31326030,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:23936093,pmid:23936093,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,keep=True reason=outcome_unclassified layer=None also_biomarker=False
+pmid:23936093,pmid:23936093,,,paper,rule:reason,include,outcome_unclassified
+pmid:23936093,pmid:23936093,,,paper,rule:layer,biomarker,None
+pmid:11807925,pmid:11807925,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:9314086,pmid:9314086,,,paper,rule_verdict,keep=False reason=no_comparison layer=None also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:29893964,pmid:29893964,,,paper,rule_verdict,keep=True reason=outcome_unclassified layer=None also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:32115844,pmid:32115844,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:33090952,pmid:33090952,,,paper,rule_verdict,keep=True reason=include layer=main also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:30512980,pmid:30512980,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:36528879,pmid:36528879,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:40119213,pmid:40119213,,,paper,rule_verdict,keep=False reason=animal_or_in_vitro layer=None also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:25040966,pmid:25040966,,,paper,rule_verdict,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",keep=False reason=not_india layer=None also_biomarker=False
+pmid:33550469,pmid:33550469,,,paper,rule_verdict,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",keep=False reason=animal_or_in_vitro layer=None also_biomarker=False
+pmid:41467638,pmid:41467638,,,paper,rule_verdict,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","error: ValueError: india must be yes or no, not ''"
+pmid:36730256,pmid:36730256,,,paper,rule_verdict,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","error: ValueError: india must be yes or no, not ''"
+pmid:34329638,pmid:34329638,,,paper,rule_verdict,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",keep=False reason=animal_or_in_vitro layer=None also_biomarker=False
+pmid:1879884,pmid:1879884,,,paper,rule_verdict,keep=True reason=outcome_unclassified layer=None also_biomarker=False,keep=False reason=no_comparison layer=None also_biomarker=False
+pmid:1879884,pmid:1879884,,,paper,rule:keep,True,False
+pmid:1879884,pmid:1879884,,,paper,rule:reason,outcome_unclassified,no_comparison
+pmid:29512547,pmid:29512547,,,paper,rule_verdict,keep=True reason=include layer=main also_biomarker=False,"error: ValueError: india must be yes or no, not ''"
+pmid:33621901,pmid:33621901,,,paper,rule_verdict,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",keep=False reason=animal_or_in_vitro layer=None also_biomarker=False
+pmid:3653064,pmid:3653064,,,paper,rule_verdict,keep=True reason=comparison_not_stated layer=biomarker also_biomarker=False,keep=False reason=out_of_scope_outcome layer=None also_biomarker=False
+pmid:3653064,pmid:3653064,,,paper,rule:keep,True,False
+pmid:3653064,pmid:3653064,,,paper,rule:reason,comparison_not_stated,out_of_scope_outcome
+pmid:3653064,pmid:3653064,,,paper,rule:layer,biomarker,None
+pmid:7251184,pmid:7251184,,,paper,rule_verdict,keep=True reason=include layer=main also_biomarker=False,"error: ValueError: india must be yes or no, not ''"
+pmid:39508956,pmid:39508956,,,paper,rule_verdict,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",keep=False reason=animal_or_in_vitro layer=None also_biomarker=False
+pmid:24240585,pmid:24240585,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: india must be yes or no, not ''"
+pmid:3464342,pmid:3464342,,,paper,rule_verdict,keep=False reason=no_comparison layer=None also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:1679651,pmid:1679651,,,paper,rule_verdict,keep=True reason=include layer=main also_biomarker=True,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:17017525,pmid:17017525,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:7080077,pmid:7080077,,,paper,rule_verdict,keep=True reason=comparison_not_stated layer=biomarker also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:25552849,pmid:25552849,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,"error: ValueError: india must be yes or no, not ''"
+pmid:23424210,pmid:23424210,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:33350548,pmid:33350548,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:25384696,pmid:25384696,,,paper,rule_verdict,keep=False reason=animal_or_in_vitro layer=None also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:36584091,pmid:36584091,,,paper,rule_verdict,keep=True reason=poisoning_to_adjudicate layer=None also_biomarker=False,"error: ValueError: india must be yes or no, not ''"
+pmid:1349226,pmid:1349226,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:16130962,pmid:16130962,,,paper,rule_verdict,keep=True reason=poisoning_to_adjudicate layer=None also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:22904031,pmid:22904031,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: india must be yes or no, not ''"
+pmid:20386625,pmid:20386625,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: india must be yes or no, not ''"
+pmid:18472552,pmid:18472552,,,paper,rule_verdict,keep=False reason=animal_or_in_vitro layer=None also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:20195752,pmid:20195752,,,paper,rule_verdict,keep=True reason=outcome_unclassified layer=None also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:37248931,pmid:37248931,,,paper,rule_verdict,keep=True reason=comparison_not_stated layer=main also_biomarker=False,keep=False reason=no_comparison layer=None also_biomarker=False
+pmid:37248931,pmid:37248931,,,paper,rule:keep,True,False
+pmid:37248931,pmid:37248931,,,paper,rule:reason,comparison_not_stated,no_comparison
+pmid:37248931,pmid:37248931,,,paper,rule:layer,main,None
+pmid:30954898,pmid:30954898,,,paper,rule_verdict,keep=True reason=outcome_unclassified layer=None also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:2721470,pmid:2721470,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:7729854,pmid:7729854,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:23706883,pmid:23706883,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:17533811,pmid:17533811,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: india must be yes or no, not ''"
+pmid:37962435,pmid:37962435,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:16887377,pmid:16887377,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: india must be yes or no, not ''"
+pmid:25647813,pmid:25647813,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,keep=False reason=out_of_scope_outcome layer=None also_biomarker=False
+pmid:25647813,pmid:25647813,,,paper,rule:keep,True,False
+pmid:25647813,pmid:25647813,,,paper,rule:reason,include,out_of_scope_outcome
+pmid:25647813,pmid:25647813,,,paper,rule:layer,biomarker,None
+pmid:15069267,pmid:15069267,,,paper,rule_verdict,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","error: ValueError: india must be yes or no, not ''"
+pmid:1918869,pmid:1918869,,,paper,rule_verdict,keep=True reason=comparison_not_stated layer=biomarker also_biomarker=False,"error: ValueError: india must be yes or no, not ''"
+pmid:39367924,pmid:39367924,,,paper,rule_verdict,keep=True reason=include layer=main also_biomarker=False,"error: ValueError: india must be yes or no, not ''"
+pmid:20817259,pmid:20817259,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: india must be yes or no, not ''"
+doi:10.21203/rs.3.rs-11153114/v1,doi:10.21203/rs.3.rs-11153114/v1,,,paper,rule_verdict,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",keep=False reason=animal_or_in_vitro layer=None also_biomarker=False
+pmid:17984143,pmid:17984143,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: india must be yes or no, not ''"
+pmid:12437282,pmid:12437282,,,paper,rule_verdict,keep=True reason=include layer=main also_biomarker=False,"error: ValueError: india must be yes or no, not ''"
+pmid:37391457,pmid:37391457,,,paper,rule_verdict,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:31332866,pmid:31332866,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,"error: ValueError: india must be yes or no, not ''"
+pmid:25759745,pmid:25759745,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"
+pmid:3410481,pmid:3410481,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,"error: ValueError: india must be yes or no, not ''"
+pmid:7691758,pmid:7691758,,,paper,rule_verdict,keep=True reason=include layer=main also_biomarker=False,"error: ValueError: india must be yes or no, not ''"
+pmid:11871703,pmid:11871703,,,paper,rule_verdict,keep=True reason=comparison_not_stated layer=main also_biomarker=False,keep=True reason=include layer=main also_biomarker=False
+pmid:11871703,pmid:11871703,,,paper,rule:reason,comparison_not_stated,include
+pmid:21907728,pmid:21907728,,,paper,rule_verdict,keep=True reason=include layer=biomarker also_biomarker=False,"error: ValueError: india must be yes or no, not ''"
+pmid:41252497,pmid:41252497,,,paper,rule_verdict,keep=True reason=outcome_unclassified layer=None also_biomarker=False,keep=True reason=include layer=biomarker also_biomarker=False
+pmid:41252497,pmid:41252497,,,paper,rule:reason,outcome_unclassified,include
+pmid:41252497,pmid:41252497,,,paper,rule:layer,None,biomarker
+pmid:40828229,pmid:40828229,,,paper,rule_verdict,keep=True reason=include layer=main also_biomarker=False,"error: ValueError: india must be yes or no, not ''"
+pmid:42162489,pmid:42162489,,,paper,rule_verdict,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",keep=False reason=animal_or_in_vitro layer=None also_biomarker=False
+pmid:25101650,pmid:25101650,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: india must be yes or no, not ''"
+pmid:28412655,pmid:28412655,,,paper,rule_verdict,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","error: ValueError: india must be yes or no, not ''"
+pmid:16984738,pmid:16984738,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: india must be yes or no, not ''"
+pmid:35314937,pmid:35314937,,,paper,rule_verdict,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",keep=False reason=animal_or_in_vitro layer=None also_biomarker=False
+pmid:27775440,pmid:27775440,,,paper,rule_verdict,keep=True reason=comparison_not_stated layer=biomarker also_biomarker=False,keep=True reason=include layer=biomarker also_biomarker=False
+pmid:27775440,pmid:27775440,,,paper,rule:reason,comparison_not_stated,include
+pmid:37508933,pmid:37508933,,,paper,rule_verdict,keep=True reason=outcome_unclassified layer=None also_biomarker=False,keep=True reason=include layer=main also_biomarker=False
+pmid:37508933,pmid:37508933,,,paper,rule:reason,outcome_unclassified,include
+pmid:37508933,pmid:37508933,,,paper,rule:layer,None,main
+pmid:37245816,pmid:37245816,,,paper,rule_verdict,"error: ValueError: india must be yes or no, not ''","error: ValueError: india must be yes or no, not ''"
+pmid:31040587,pmid:31040587,,,paper,rule_verdict,keep=False reason=no_comparison layer=None also_biomarker=False,keep=True reason=outcome_unclassified layer=None also_biomarker=False
+pmid:31040587,pmid:31040587,,,paper,rule:keep,False,True
+pmid:31040587,pmid:31040587,,,paper,rule:reason,no_comparison,outcome_unclassified
+pmid:3190448,pmid:3190448,,,paper,rule_verdict,keep=True reason=include layer=main also_biomarker=True,keep=True reason=comparison_not_stated layer=main also_biomarker=False
+pmid:3190448,pmid:3190448,,,paper,rule:reason,include,comparison_not_stated
+pmid:3190448,pmid:3190448,,,paper,rule:also_biomarker,True,False

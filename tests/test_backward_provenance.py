@@ -178,4 +178,6 @@ def test_the_rebuild_reproduces_the_committed_candidates_file():
     # the disagreements run both ways and are not hidden
     off = cmp["topical_disagree"]
     assert set(zip(off["topical"], off["topical_committed"])) <= {("keep_topical", "drop_not_topical"), ("drop_not_topical", "keep_topical")}
-    assert (off["topical"] == "keep_topical").sum() + (off["topical"] == "drop_not_topical").sum() == 28
+    # 14 each way, so the rebuilt totals (1,211 / 473 / 373) equal the committed totals while 28 verdicts differ: equal totals are not agreement
+    assert ((off["topical"] == "keep_topical").sum(), (off["topical"] == "drop_not_topical").sum()) == (14, 14)
+    assert rebuilt["topical"].value_counts().to_dict() == committed["topical"].value_counts().to_dict()

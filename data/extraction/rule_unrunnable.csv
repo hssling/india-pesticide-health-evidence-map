@@ -1,0 +1,107 @@
+paper,pass1_error,pass2_error,eligibility1,reason1,eligibility2,reason2,routed
+pmid:12974465,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:31138404,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:20565773,,"ValueError: india must be yes or no, not ''",exclude,out_of_scope_outcome,exclude,out_of_scope_outcome,yes
+pmid:23636596,,"ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:34520748,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:24082509,,"ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:31929142,,"ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:2430350,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:29450776,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:19797812,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,no_comparison,include,,yes
+pmid:10685015,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:19851039,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:36637646,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",,exclude,animal_or_in_vitro,exclude,out_of_scope_outcome,yes
+pmid:21808502,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,review,exclude,review,no
+pmid:30639811,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",,exclude,animal_or_in_vitro,exclude,out_of_scope_outcome,yes
+pmid:39666187,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",,exclude,animal_or_in_vitro,exclude,out_of_scope_outcome,yes
+pmid:11146591,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,review,exclude,review,no
+pmid:2911275,"ValueError: india must be yes or no, not ''","ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:35372380,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",,exclude,no_comparison,include,,yes
+pmid:33348266,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",,exclude,animal_or_in_vitro,exclude,out_of_scope_outcome,yes
+pmid:21736951,"ValueError: india must be yes or no, not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:1577521,"ValueError: india must be yes or no, not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,exclude,out_of_scope_outcome,yes
+pmid:21291901,"ValueError: india must be yes or no, not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:20370484,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:25520095,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,review,exclude,review,no
+pmid:35835248,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,animal_or_in_vitro,exclude,out_of_scope_outcome,yes
+doi:10.21203/rs.3.rs-131466/v1,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,animal_or_in_vitro,exclude,animal_or_in_vitro,no
+pmid:10227636,"ValueError: india must be yes or no, not ''","ValueError: india must be yes or no, not ''",exclude,acute_poisoning,exclude,acute_poisoning,no
+pmid:21787695,"ValueError: india must be yes or no, not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:29576811,,"ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:36460110,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,animal_or_in_vitro,exclude,out_of_scope_outcome,yes
+pmid:22108250,"ValueError: india must be yes or no, not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:34030020,"ValueError: india must be yes or no, not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,animal_or_in_vitro,exclude,animal_or_in_vitro,yes
+pmid:17067563,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:33639072,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:31326030,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:35774575,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,no_comparison,exclude,no_comparison,no
+pmid:11807925,"ValueError: india must be yes or no, not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:9314086,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,no_comparison,exclude,no_comparison,yes
+pmid:29893964,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,out_of_scope_outcome,exclude,out_of_scope_outcome,yes
+pmid:32115844,"ValueError: india must be yes or no, not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,out_of_scope_outcome,exclude,out_of_scope_outcome,yes
+pmid:33090952,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:34956839,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,animal_or_in_vitro,exclude,animal_or_in_vitro,no
+pmid:30512980,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:36528879,"ValueError: india must be yes or no, not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,out_of_scope_outcome,exclude,out_of_scope_outcome,yes
+pmid:40119213,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,animal_or_in_vitro,exclude,animal_or_in_vitro,yes
+pmid:25040966,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",,exclude,review,exclude,review,yes
+pmid:28129617,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,animal_or_in_vitro,exclude,animal_or_in_vitro,no
+pmid:33550469,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",,exclude,animal_or_in_vitro,exclude,out_of_scope_outcome,yes
+pmid:41467638,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","ValueError: india must be yes or no, not ''",exclude,review,exclude,review,yes
+pmid:42925476,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,animal_or_in_vitro,exclude,animal_or_in_vitro,no
+pmid:36730256,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","ValueError: india must be yes or no, not ''",exclude,animal_or_in_vitro,exclude,animal_or_in_vitro,yes
+pmid:34329638,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",,exclude,animal_or_in_vitro,exclude,out_of_scope_outcome,yes
+pmid:29512547,,"ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:33621901,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",,exclude,animal_or_in_vitro,exclude,out_of_scope_outcome,yes
+pmid:7251184,,"ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:39508956,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",,exclude,animal_or_in_vitro,exclude,out_of_scope_outcome,yes
+pmid:24240585,"ValueError: india must be yes or no, not ''","ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:3464342,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,out_of_scope_outcome,include,,yes
+pmid:1679651,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+doi:10.21203/rs.3.rs-6167933/v1,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,no_comparison,exclude,no_comparison,no
+pmid:17017525,"ValueError: india must be yes or no, not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,animal_or_in_vitro,exclude,animal_or_in_vitro,yes
+pmid:7080077,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:25552849,,"ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:23424210,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:33350548,"ValueError: india must be yes or no, not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:25384696,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,animal_or_in_vitro,exclude,out_of_scope_outcome,yes
+pmid:36584091,,"ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:1349226,"ValueError: india must be yes or no, not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:16130962,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,acute_poisoning,exclude,acute_poisoning,yes
+pmid:22904031,"ValueError: india must be yes or no, not ''","ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:20386625,"ValueError: india must be yes or no, not ''","ValueError: india must be yes or no, not ''",exclude,no_comparison,exclude,animal_or_in_vitro,yes
+pmid:18472552,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,animal_or_in_vitro,exclude,out_of_scope_outcome,yes
+pmid:20195752,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,out_of_scope_outcome,exclude,out_of_scope_outcome,yes
+pmid:30954898,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,out_of_scope_outcome,exclude,out_of_scope_outcome,yes
+pmid:2721470,"ValueError: india must be yes or no, not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:7729854,"ValueError: india must be yes or no, not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:23706883,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:17533811,"ValueError: india must be yes or no, not ''","ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:37962435,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,,include,,yes
+pmid:16887377,"ValueError: india must be yes or no, not ''","ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:15627680,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,review,exclude,review,no
+pmid:15069267,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","ValueError: india must be yes or no, not ''",exclude,review,exclude,poisoning_sequelae,yes
+pmid:1918869,,"ValueError: india must be yes or no, not ''",include,,exclude,no_comparison,yes
+pmid:39367924,,"ValueError: india must be yes or no, not ''",exclude,out_of_scope_outcome,exclude,out_of_scope_outcome,yes
+pmid:20817259,"ValueError: india must be yes or no, not ''","ValueError: india must be yes or no, not ''",include,,include,,yes
+doi:10.21203/rs.3.rs-11153114/v1,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",,exclude,animal_or_in_vitro,exclude,out_of_scope_outcome,yes
+pmid:33947422,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,not_obtained_text,exclude,not_obtained_text,no
+pmid:17984143,"ValueError: india must be yes or no, not ''","ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:12437282,,"ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:37391457,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,animal_or_in_vitro,exclude,out_of_scope_outcome,yes
+pmid:31332866,,"ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:25759745,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",include,include,include,,yes
+pmid:3410481,,"ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:7691758,,"ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:21907728,,"ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:26625778,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,animal_or_in_vitro,exclude,animal_or_in_vitro,no
+pmid:40828229,,"ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:35218780,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,animal_or_in_vitro,exclude,animal_or_in_vitro,no
+pmid:42162489,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",,exclude,animal_or_in_vitro,exclude,out_of_scope_outcome,yes
+pmid:25101650,"ValueError: india must be yes or no, not ''","ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:28412655,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''","ValueError: india must be yes or no, not ''",exclude,review,exclude,review,yes
+pmid:4007878,"ValueError: india must be yes or no, not ''","ValueError: india must be yes or no, not ''",exclude,out_of_scope_outcome,exclude,out_of_scope_outcome,no
+pmid:16984738,"ValueError: india must be yes or no, not ''","ValueError: india must be yes or no, not ''",include,,include,,yes
+pmid:35314937,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",,exclude,animal_or_in_vitro,exclude,out_of_scope_outcome,yes
+pmid:37245816,"ValueError: india must be yes or no, not ''","ValueError: india must be yes or no, not ''",include,,include,,yes
