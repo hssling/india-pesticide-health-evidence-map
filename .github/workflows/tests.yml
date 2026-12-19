@@ -12,6 +12,9 @@ name: tests
 on:
   push:
   pull_request:
+# A public repository's workflow does not need, and should not have, write scope: it only reads the code and runs the tests.
+permissions:
+  contents: read
 jobs:
   pytest:
     runs-on: ubuntu-latest

@@ -140,22 +140,36 @@ def test_a_record_with_no_abstract_is_kept_not_dropped():
     assert list(candidates["topical"]) == ["keep_no_abstract"] and list(candidates["abstract_source"]) == [""] and counts["to_screen"] == 1
 
 
-def test_the_shipped_vocabulary_is_the_registered_one_unedited():
-    # F-1: a fitted variant (remove atrazine, carcinogen*, ...; add agricultur*, farm*) was tried and REJECTED. The vocabulary is the registered
-    # pesticide, cancer, neurological and biomarker terms of data/search/evidence_map.yaml, in order, with nothing removed and nothing added.
+def _deposited_yaml():
+    """The registered search vocabulary as deposited at tag v0.1.0 (`git show`), parsed; None when git or the tag is unavailable."""
+    import subprocess
     import yaml
-    with open(ROOT / "data" / "search" / "evidence_map.yaml", encoding="utf-8") as handle:
-        spec = yaml.safe_load(handle)
-    registered = [str(t) for group in ("pesticides", "cancers", "neurological", "biomarkers") for t in spec[group]]
+    try:
+        shown = subprocess.run(["git", "show", "v0.1.0:data/search/evidence_map.yaml"], cwd=ROOT, capture_output=True, check=False)
+    except FileNotFoundError:
+        return None
+    return yaml.safe_load(shown.stdout.decode("utf-8")) if shown.returncode == 0 else None
+
+
+def test_the_shipped_vocabulary_is_the_registered_one_unedited():
+    # F-1: a fitted variant (remove atrazine, carcinogen*, ...; add agricultur*, farm*) was tried and REJECTED. These checks do not need git: they pin
+    # named terms, so they run on every checkout.
     terms = prov.topical_terms()
-    assert terms == registered
     for kept in ("atrazine", "carcinogen*", "neonicotinoid*", "neurobehavio*", "nerve conduction"):
         assert kept in terms, f"{kept} is a registered term and must not be edited out of the rule"
     assert "agricultur*" not in terms and "farm*" not in terms, "no term was added to fit the committed verdicts"
     assert "imidacloprid" not in terms, "the 272 molecule names are not part of the rule"
-    # and a record that only carcinogen*, or only atrazine, names is topical
     assert prov.topical_verdict("Atrazine in water", "plain text here") == prov.KEEP_TOPICAL
     assert prov.topical_verdict("A study", "Evidence on carcinogenic risk") == prov.KEEP_TOPICAL, "carcinogen* is a word-initial stem"
+
+
+@pytest.mark.skipif(_deposited_yaml() is None, reason="tag v0.1.0 is not reachable here (a shallow clone, or no git): the deposit is not checked")
+def test_the_vocabulary_equals_the_deposited_one_not_the_working_tree_file():
+    # compared with `git show v0.1.0:data/search/evidence_map.yaml`, so the test pins the DEPOSIT and not whatever is on disk (they are identical
+    # today, which is when to fix it). Runs where the tag is reachable (CI fetches tags); skips, protecting nothing, where it is not.
+    spec = _deposited_yaml()
+    deposited = [str(t) for group in ("pesticides", "cancers", "neurological", "biomarkers") for t in spec[group]]
+    assert prov.topical_terms() == deposited
 
 
 # --- A1: reading an OpenAlex work ----------------------------------------------------------------------------------------------------------
@@ -201,3 +215,23 @@ def test_the_committed_list_of_the_ninety_disagreements_is_the_list_replay_write
     assert len(off) == 90 and not off["ref_id"].duplicated().any()
     assert set(zip(off["rule_verdict"], off["committed_verdict"])) == {("keep_topical", "drop_not_topical"), ("drop_not_topical", "keep_topical")}
     assert (off["rule_verdict"] == "keep_topical").sum() == 49 and (off["rule_verdict"] == "drop_not_topical").sum() == 41
+
+
+@pytest.mark.skipif(not (ROOT / "data_raw" / "screening" / "batches" / "pass1").exists() or not (ROOT / "data_raw" / "extraction").exists(),
+                    reason="data_raw/ is git-ignored: absent from a clean checkout, so this test does not run in CI")
+def test_the_shipped_rule_drops_none_of_the_129_included_papers():
+    """SKIPS on a clean checkout. The one reproducible figure for the prefilter's recall (DEV-14, DEV-15). LOW POWER and partly circular: the 129
+    were found by searches built on the same vocabulary, so a paper the vocabulary names is bound to pass. It is the only measurement there is."""
+    import glob
+    import re
+    included = prov.source_papers(prov.load_included(ROOT))
+    index = pd.read_csv(ROOT / "data" / "screening" / "batch_index.csv", dtype=str, keep_default_na=False)
+    key_of = dict(zip(index.loc[index["pass"] == "1", "batch_id"], index.loc[index["pass"] == "1", "key"]))
+    stored = {}
+    for path in sorted(glob.glob(str(ROOT / "data_raw" / "screening" / "batches" / "pass1" / "*.txt"))):
+        for m in re.finditer(r"### (R\d+)\nT: ([^\n]*)\nA: (.*?)(?=\n### R|\Z)", Path(path).read_text(encoding="utf-8"), re.S):
+            stored[key_of[m[1]]] = (m[2], "" if m[3].strip() == "(no abstract)" else m[3])
+    assert len(included) == 129 and all(p in stored for p in included), "every included paper has a stored title and abstract"
+    verdicts = [prov.topical_verdict(*stored[p]) for p in included]
+    assert verdicts.count(prov.DROP) == 0
+    assert verdicts.count(prov.KEEP_NO_ABSTRACT) == 2 and verdicts.count(prov.KEEP_TOPICAL) == 127, "127 tested on an abstract, 2 kept untested"

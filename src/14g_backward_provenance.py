@@ -48,16 +48,18 @@ PAUSE = 1.0  # seconds between OpenAlex requests (single-entity routes)
 CANDIDATE_COLUMNS = ["ref_id", "pmid", "doi", "year", "type", "countries", "india_signal", "abstract_source", "topical", "title"]
 REFS_COLUMNS = ["source_key", "ref_id", "pmid", "doi", "year", "type", "countries", "india_signal", "title"]
 POOL_COLUMNS = ["key", "pmid", "doi", "title", "year", "journal", "language", "pmcid", "pub_types", "sources"]
-LOG_COLUMNS = ["stage", "count", "controller_figure", "matches"]
+LOG_COLUMNS = ["stage", "count"]
 KEEP_NO_ABSTRACT, KEEP_TOPICAL, DROP = "keep_no_abstract", "keep_topical", "drop_not_topical"
 
 # --- the topical vocabulary -----------------------------------------------------------------------------------------------------------------
 # THE SHIPPED RULE IS THE REGISTERED VOCABULARY, UNEDITED, READ AS AN OR. It is the registered search's own vocabulary (data/search/evidence_map.yaml:
 # the generic pesticide terms, the cancer terms, the neurological terms and the biomarker terms; NOT the 272 molecule names, which scored lower). A
 # term ending in `*` matches a word beginning so; any other term matches as a whole word; case is ignored. A record is topical if its title or
-# abstract holds ANY term. It is an OR, not the "pesticide AND outcome" that docs/DEVIATIONS.md DEV-14(d) says: the AND reading agrees with 499 of
-# the 1,584 testable verdicts (at most 608 over the eight AND variants tried), the OR with 1,494, because 1,044 of the 1,211 keep_topical records name
-# only one of the two classes and 41 name neither.
+# abstract holds ANY term. The committed verdicts are much closer to an OR than to the "pesticide AND outcome" that docs/DEVIATIONS.md DEV-14(d) says
+# (an inference from the counts, not a measurement of the lost rule): the AND reading agrees with 499 of the 1,584 testable verdicts (at most 608 over
+# the eight AND variants tried), the OR with 1,494, and 1,044 of the 1,211 keep_topical records name only one of the two classes while 41 name neither.
+# THE RECALL OF THIS PREFILTER WAS NEVER MEASURED ON A REPRODUCIBLE SET (DEV-14, "The two prefilters"); the one reproducible figure is that this rule
+# drops 0 of the 129 included papers, a low-power and partly circular test, since those papers were found by searches built on the same vocabulary.
 #
 # IT DISAGREES WITH THE COMMITTED `topical` COLUMN ON 90 OF THE 2,057 ROWS (1,967 agree; the 473 without an abstract are exact). `replay` lists the 90,
 # and DEV-15 lists them in the repository's record. The original rule was not recovered and this is not claimed to be it.
@@ -137,7 +139,7 @@ def parse_work(work, ref_id=None):
     ids = work.get("ids") or {}
     # The country codes of the INSTITUTIONS the authorships name, not the authorship-level `countries` field: on 130 references fetched on 19
     # December 2026 the two differ for 3 (an author-level country with no institution), and only the institution reading reproduces the
-    # controller's measured 24 / 106 split of the agreed-route top-up. (Task 19 report.)
+    # previously measured 24 / 106 split of the agreed-route top-up. (Task 19 report.)
     codes = set()
     for authorship in work.get("authorships") or []:
         codes.update(i["country_code"] for i in authorship.get("institutions") or [] if i.get("country_code"))
@@ -323,10 +325,6 @@ def replay(root=ROOT):
 
 
 # --- the top-up ------------------------------------------------------------------------------------------------------------------------------
-CONTROLLER = {"unique_references": 225, "already_held_by_arm": 95, "new_references": 130, "after_country_filter": 24, "country_india": 14,
-              "country_no_affiliation": 10, "country_foreign": 106, "already_in_pool_or_arm": 3, "to_topical_filter": 21}
-
-
 def topup(root=ROOT, get=get_json, route="agreed", pubmed=pubmed_abstracts, write=True):
     """Fetch the references of the included papers on `route` (default: the agreed route), screen NOTHING, and write the new candidates, records
     and log. Returns (candidates, records, log). RuntimeError, nothing written, if a top-up record is not disjoint from the registered pool or
@@ -363,9 +361,7 @@ def topup(root=ROOT, get=get_json, route="agreed", pubmed=pubmed_abstracts, writ
     stages = list(measured) + ["keep_topical", "keep_no_abstract", "drop_not_topical", "to_screen", "records_after_key_dedup"]
     values = {**measured, **{k: counts[k] for k in ("keep_topical", "keep_no_abstract", "drop_not_topical", "to_screen")},
               "records_after_key_dedup": len(records)}
-    log = pd.DataFrame({"stage": stages, "count": [values[s] for s in stages],
-                        "controller_figure": [CONTROLLER.get(s, "") for s in stages]})
-    log["matches"] = [("" if s not in CONTROLLER else ("yes" if values[s] == CONTROLLER[s] else "NO")) for s in stages]
+    log = pd.DataFrame({"stage": stages, "count": [values[s] for s in stages]})
     if write:
         candidates.to_csv(back / "candidates_topup.csv", index=False, encoding="utf-8", lineterminator="\n")
         pd.DataFrame([{"source_key": k, **{c: parsed[r][c] for c in ("ref_id", "pmid", "doi", "year", "type", "countries", "title")},

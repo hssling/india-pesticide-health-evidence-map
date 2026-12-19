@@ -90,3 +90,17 @@ def test_the_seven_agreed_route_papers_are_the_ones_the_brief_names():
     included = prov.load_included(ROOT)
     assert prov.source_papers(included, "agreed") == sorted(f"pmid:{n}" for n in (11574106, 21992855, 22899726, 24584466, 29027484, 33049096, 33894333))
     assert len(prov.source_papers(included)) == 129
+
+
+# A table measured by hand BEFORE the top-up was run. It lives here, in the test, and not in the reusable `topup()`: it is a check on this one run.
+PREVIOUSLY_MEASURED = {"unique_references": 225, "already_held_by_arm": 95, "new_references": 130, "after_country_filter": 24, "country_india": 14,
+                       "country_no_affiliation": 10, "country_foreign": 106, "already_in_pool_or_arm": 3, "to_topical_filter": 21}
+
+
+def test_the_committed_topup_log_reproduces_the_table_measured_before_the_run():
+    """Tracked file only: runs on a clean checkout."""
+    log = pd.read_csv(ROOT / "outputs" / "backward_topup_log.csv", dtype=str, keep_default_na=False)
+    assert list(log.columns) == prov.LOG_COLUMNS == ["stage", "count"]
+    counted = {s: int(n) for s, n in zip(log["stage"], log["count"])}
+    assert {k: counted[k] for k in PREVIOUSLY_MEASURED} == PREVIOUSLY_MEASURED
+    assert counted["to_screen"] == counted["records_after_key_dedup"] == 21 and counted["drop_not_topical"] == 0
