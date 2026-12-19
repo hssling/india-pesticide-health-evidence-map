@@ -493,4 +493,5 @@ def test_rerunning_the_build_reproduces_both_committed_files_byte_for_byte():
     finally:
         for f, data in before.items():
             f.write_bytes(data)                                                      # the working tree is left as it was, whatever happened
-    assert after == before
+    unix = lambda blobs: {f: data.replace(b"\r\n", b"\n") for f, data in blobs.items()}   # a Windows checkout holds CRLF where the build writes LF: no other normalisation
+    assert unix(after) == unix(before)
