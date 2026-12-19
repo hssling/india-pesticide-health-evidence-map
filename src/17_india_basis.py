@@ -40,7 +40,7 @@ def merged_rows(root=ROOT):
     """(every row of the study, both routes, as `rereadmerge.EXTRACT_COLUMNS`; the set of adjudicated papers; paper -> route)."""
     root = Path(root)
     adjudicated, _ = rereadmerge.merge_reread(root / RETURNED, [(n, r) for n, r, _ in rereadmerge.present_rereads(root)])
-    agreed = rereadmerge.read_agreed(root / AGREED)
+    agreed = rereadmerge.settle_agreed(adjudicated, rereadmerge.read_agreed(root / AGREED), rereadmerge.load_india_basis(root))   # a routed, adjudicated paper is once
     rows = pd.concat([adjudicated, agreed], ignore_index=True)
     route = {p: ("adjudicated" if p in set(adjudicated["paper"]) else "agreed") for p in rows["paper"].unique()}
     return rows[rereadmerge.EXTRACT_COLUMNS].astype(str), set(adjudicated["paper"]), route

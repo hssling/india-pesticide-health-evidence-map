@@ -179,7 +179,7 @@ def load_included(root):
     rows, _ = rereadmerge.merge_reread(root / runner.RETURNED, [(n, r) for n, r, _ in rereadmerge.present_rereads(root)])
     agreed = rereadmerge.read_agreed(root / runner.AGREED)
     manifest = pd.read_csv(root / runner.MANIFEST, dtype=str, keep_default_na=False)["key"]
-    return rereadmerge.study_papers(rows, agreed, manifest)
+    return rereadmerge.study_papers(rows, agreed, manifest, rereadmerge.load_india_basis(root))
 
 
 def source_papers(included, route=None):

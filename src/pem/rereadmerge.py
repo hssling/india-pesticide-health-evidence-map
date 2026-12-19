@@ -11,11 +11,13 @@ THE STUDY'S INCLUDED SET HAS TWO ROUTES. A paper both readers agreed on never go
 adjudication file. The adjudicated rows alone are therefore not the whole source of truth (121 of the 128 includes before the merge); `study_papers`
 reads both routes, refuses a paper on both, and, given the manifest, a paper on neither.
 """
+import json
 from pathlib import Path
 
 import pandas as pd
 
-from pem.evidence import EXTRACT_COLUMNS
+from pem import indiabasis
+from pem.evidence import EXTRACT_COLUMNS, screen
 
 RETURNED_GLOB = "*_rows.csv"
 REREAD_SOURCE = "reread"
@@ -26,6 +28,7 @@ LOG_COLUMNS = FIRST_LOG_COLUMNS + ["reread"]
 # repaired full texts (DEV-11); `reread_02` is the targeted round of two more papers. A round that has not been run yet has no adjudicator output and is skipped.
 REREAD_ROUNDS = ("reread", "reread_02")
 ROUND_ROWS, ROUND_LOG = "reread_adj_rows.csv", "reread_adj_log.csv"
+ROUND_READERS = "readers.json"      # data_raw/extraction/<name>/readers.json: the papers the round's reader packs list (written by src/18_targeted_round.py)
 
 
 def _read_rows(path):
@@ -94,6 +97,22 @@ def present_rereads(root, rounds=REREAD_ROUNDS) -> list:
     return select_rounds([(name, *round_paths(root, name)) for name in rounds])
 
 
+def round_coverage_problems(rows_path, papers) -> str:
+    """'' if `papers` (those of a round's adjudicated rows) are exactly the papers its reader packs list (`readers.json`, two folders above the rows file), else the
+    problem as text: a paper the adjudicator left out would silently stay on its first reading, and one the readers never read has no second reading to adjudicate."""
+    manifest = Path(rows_path).parent.parent / ROUND_READERS
+    if not manifest.exists():
+        return f"the round has no {ROUND_READERS} listing the papers its readers were given ({manifest}), so the adjudication cannot be checked against it"
+    listed = {p["key"] for p in json.loads(manifest.read_text(encoding="utf-8"))["papers"]}
+    missing, extra = sorted(listed - set(papers)), sorted(set(papers) - listed)
+    out = []
+    if missing:
+        out.append(f"the adjudication leaves out papers its readers read: {missing}")
+    if extra:
+        out.append(f"the adjudication holds papers its readers were not given: {extra}")
+    return "; ".join(out)
+
+
 def _named(rereads) -> list:
     """[(name, path)] from a path, or an ordered list of paths or (name, path). A bare path is named `reread` if it is the first, else `reread_<nn>` by position."""
     if isinstance(rereads, (str, Path)):
@@ -125,6 +144,10 @@ def merge_reread(returned_dir, rereads) -> tuple[pd.DataFrame, pd.DataFrame]:
         twice = sorted(p for p in new_verdict if p in seen)
         if twice:
             raise ValueError(f"a paper is in more than one re-read: {[(p, seen[p], name) for p in twice]}")
+        if name != REREAD_ROUNDS[0]:                      # a later round must cover EXACTLY the papers its reader packs list (Task 24 fix 1, I2)
+            problems = round_coverage_problems(path, set(new_verdict))
+            if problems:
+                raise ValueError(f"{name}: " + problems)
         seen.update({p: name for p in new_verdict})
         for paper in sorted(new_verdict):
             dropped = original[original["paper"] == paper]
@@ -166,11 +189,63 @@ def read_agreed(agreed_path) -> pd.DataFrame:
     return frame[ROW_COLUMNS]
 
 
-def study_papers(adjudicated_rows, agreed_rows, manifest_keys=None) -> pd.DataFrame:
+CODED_BEFORE_RULES = ("duplicate_text", "not_obtained_text")     # a reader's exclusion on the text, not the paper: the rule is never consulted
+
+
+def rule_result(row, india_basis=None):
+    """(the deposited rule's `screen` result, None) or (None, error text) for one paper row. `india_basis` (`pem.indiabasis.as_lookup` of the committed table, or None)
+    fills an EMPTY `india` before the rule runs (DEV-17); a reader's own answer is never touched."""
+    try:
+        row, _ = indiabasis.resolve_row(row, india_basis)
+        return screen({**row, "design": row["design_group"]}), None
+    except (ValueError, KeyError, TypeError) as err:
+        return None, f"{type(err).__name__}: {err}"
+
+
+def _norm(value) -> str:
+    return " ".join(str(value).split()).lower()
+
+
+def routed_papers(rows, india_basis=None) -> set:
+    """The papers whose row the eligibility rule routes by one of its own codes: they need the adjudicator whatever the two readers said. The ONE copy of this logic:
+    `09_reconcile.routed_papers` calls it."""
+    out = set()
+    for row in rows[rows["row_type"] == "paper"].to_dict("records"):
+        if _norm(row["eligibility"]) == "exclude" and _norm(row["reason"]) in CODED_BEFORE_RULES:
+            continue
+        result, _ = rule_result(row, india_basis)
+        if result is not None and result["adjudicate"]:
+            out.add(row["paper"])
+    return out
+
+
+def load_india_basis(root):
+    """`pem.indiabasis.as_lookup` of data/extraction/india_basis.csv under `root`, or None where the table is absent (nothing is resolved)."""
+    path = Path(root) / indiabasis.TABLE_PATH
+    return indiabasis.as_lookup(indiabasis.read_table(path)) if path.exists() else None
+
+
+def settle_agreed(adjudicated_rows, agreed_rows, india_basis=None, routed=None) -> pd.DataFrame:
+    """The agreed rows WITHOUT those of a paper that is on the adjudicated route too and that the eligibility rule routes: the adjudicator's rows replace the readers'
+    (a paper both readers excluded alike that the rule sends on is adjudicated, and is then in the study once, on the adjudicated route). A paper on both routes that the
+    rule did NOT route is left in, and `study_papers` refuses it. The ONE place this is decided: `study_papers` calls it, as do `09_reconcile.study_routes` and the steps
+    that read the two routes themselves (14f, 17). `routed` (a set of papers) is used as given; otherwise it is `routed_papers` of the agreed rows that are also adjudicated,
+    with `india_basis`."""
+    on_disk = set(adjudicated_rows["paper"]) & set(agreed_rows["paper"])
+    if not on_disk:
+        return agreed_rows
+    if routed is None:
+        routed = routed_papers(agreed_rows[agreed_rows["paper"].isin(on_disk)], india_basis)
+    return agreed_rows[~agreed_rows["paper"].isin(on_disk & set(routed))]
+
+
+def study_papers(adjudicated_rows, agreed_rows, manifest_keys=None, india_basis=None, routed=None) -> pd.DataFrame:
     """One row per paper of the study, PAPER_COLUMNS: the paper rows of the adjudicated route (route `adjudicated`) and of the agreed route (`agreed`).
+    A rule-routed agreed paper that is also adjudicated is on the adjudicated route only (`settle_agreed`; `india_basis` or `routed` say which are routed).
     ValueError if a paper is on both routes, or, when `manifest_keys` (every paper sent to the readers) is given, if the two routes do not
     together hold exactly those papers."""
     out = []
+    agreed_rows = settle_agreed(adjudicated_rows, agreed_rows, india_basis, routed)
     for route, rows in (("adjudicated", adjudicated_rows), ("agreed", agreed_rows)):
         papers = rows[rows["row_type"] == "paper"].assign(route=route)
         out.append(papers[PAPER_COLUMNS])

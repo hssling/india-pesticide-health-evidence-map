@@ -7,6 +7,7 @@ Run (NOT with -I: isolated mode ignores PYTHONPATH):
 LAYOUT, as the first re-read's (data_raw/extraction/reread/), all under the git-ignored data_raw/ (third-party text is never committed):
   data_raw/extraction/reread_02/pass1/<paper>.txt, pass2/<paper>.txt      the readers' packs: `07_extract_batches.prompt_for` on the paper as the registered
                                                                            round was given it (the frozen docs/prompts/extract.md and docs/EXTRACTION_FORM.md, then the paper)
+  data_raw/extraction/reread_02/readers.json                              the papers the two readers were given; the adjudication must cover exactly these
   data_raw/extraction/reread_02/returned/pass1/*.csv, pass2/*.csv         the two readers' outputs (saved by the controller; never edited)
   data_raw/extraction/reread_02/packs_adj/<paper>.txt + reread_02.json    the adjudicator's pack: the frozen docs/prompts/adjudicate.md, extract.md and the form, a note on
                                                                            why the paper is here, the two readers' disagreements and rows, and the paper
@@ -91,7 +92,11 @@ def write_reader_packs(root, keys=KEYS, papers=None) -> pd.DataFrame:
             folders[number].mkdir(parents=True, exist_ok=True)
             (folders[number] / name).write_text(text, encoding="utf-8", newline="\n")
         index.append((key, name, by_key[key]["fulltext_status"], len((folders["pass1"] / name).read_bytes())))
-    return pd.DataFrame(index, columns=["key", "file", "fulltext_status", "bytes"])
+    table = pd.DataFrame(index, columns=["key", "file", "fulltext_status", "bytes"])
+    # the papers the readers were given: `pem.rereadmerge` refuses an adjudication of this round that leaves one out or adds one (Task 24 fix 1, I2)
+    (Path(root) / EXTRACTION / ROUND / rereadmerge.ROUND_READERS).write_text(
+        json.dumps({"round": ROUND, "papers": table.to_dict("records")}, indent=1), encoding="utf-8", newline="\n")
+    return table
 
 
 def _as_csv(frame, columns) -> str:

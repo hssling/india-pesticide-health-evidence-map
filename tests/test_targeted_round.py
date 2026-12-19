@@ -23,10 +23,17 @@ targeted = importlib.import_module("18_targeted_round")
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _readers(round_dir, *keys):
+    """The round's readers.json (what `18_targeted_round.write_reader_packs` writes): the papers the readers were given."""
+    Path(round_dir).mkdir(parents=True, exist_ok=True)
+    (Path(round_dir) / "readers.json").write_text(json.dumps({"round": Path(round_dir).name, "papers": [{"key": k} for k in keys]}), encoding="utf-8")
+
+
 def _second(tmp_path):
     """The `_world` of the first re-read (pmid:1 and pmid:2 re-read; pmid:3 and pmid:4 not) plus a second re-read of pmid:3."""
     returned, reread = _world(tmp_path)
     second = _write(tmp_path / "reread_02" / "adjudication" / "reread_adj_rows.csv", [_paper("pmid:3", "exclude", "review"), _assoc("pmid:3", "aldrin", "7.0")])
+    _readers(tmp_path / "reread_02", "pmid:3")
     return returned, reread, second
 
 
@@ -139,6 +146,7 @@ def _reconcile_world(tmp_path, with_second=True):
         folder = root / "data_raw" / "extraction" / "reread_02" / "adjudication"
         write_csv(folder / "reread_adj_rows.csv", [paper_row("pmid:3", state="Assam"), assoc_row("pmid:3", "malathion")], EXTRACT_COLUMNS)
         write_csv(folder / "reread_adj_log.csv", [_logline("pmid:3|paper", "Assam")], LOG_HEADER)
+        _readers(folder.parent, "pmid:3")
     return root
 
 
@@ -190,6 +198,7 @@ def test_the_runner_names_the_second_round_in_the_committed_log_once_it_has_run(
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copy(second, folder / "reread_adj_rows.csv")
     (folder / "reread_adj_log.csv").write_text(",".join(LOG_HEADER) + "\n", encoding="utf-8")
+    _readers(folder.parent, "pmid:3")
     _, after, log = build15.build(root)
     committed = pd.read_csv(root / "outputs" / "reread_supersession_log.csv", dtype=str, keep_default_na=False)
     assert dict(zip(committed["paper"], committed["reread"])) == {"pmid:1": "reread", "pmid:2": "reread", "pmid:3": "reread_02"}
@@ -247,6 +256,13 @@ def test_the_reader_packs_are_the_prompt_for_text_of_the_paper_in_both_passes(tm
     text = (base / "pass1" / "pmid_7.txt").read_text(encoding="utf-8")
     assert (ROOT / "docs" / "prompts" / "extract.md").read_text(encoding="utf-8").strip() in text, "the frozen reader prompt, unedited"
     assert (ROOT / "docs" / "EXTRACTION_FORM.md").read_text(encoding="utf-8").strip() in text
+
+
+def test_the_reader_packs_list_their_papers_in_readers_json_for_the_coverage_check(tmp_path):
+    targeted.write_reader_packs(tmp_path, keys=("pmid:7", "pmid:8"), papers=_papers())
+    listing = json.loads((tmp_path / "data_raw" / "extraction" / "reread_02" / "readers.json").read_text(encoding="utf-8"))
+    assert [p["key"] for p in listing["papers"]] == ["pmid:7", "pmid:8"]
+    assert rereadmerge.round_coverage_problems(tmp_path / "data_raw" / "extraction" / "reread_02" / "adjudication" / "reread_adj_rows.csv", {"pmid:7", "pmid:8"}) == ""
 
 
 def test_the_reader_packs_refuse_an_unknown_paper_and_a_round_that_has_been_read(tmp_path):
@@ -377,3 +393,130 @@ def test_the_real_reader_packs_are_byte_for_byte_the_registered_batch_files(tmp_
         name = key.replace(":", "_") + ".txt"
         for number in ("pass1", "pass2"):
             assert (scratch / "data_raw" / "extraction" / "reread_02" / number / name).read_bytes() == (_BATCHES / number / name).read_bytes()
+
+
+# ---- every reader of the two routes settles a rule-routed agreed paper that is now adjudicated the same way (Task 24 fix 1, C1) ---------------
+
+UNCLASSIFIED = "zz an outcome the rule has no word for"       # `outcome_unclassified`: the rule routes the paper to the adjudicator, as it routes pmid:38449835
+
+
+def _gap_root(tmp_path):
+    """pmid:5 is in agreed.csv as a reader exclusion that the eligibility rule ROUTES, and a new returned batch (`adj_gap_01`) adjudicates it `include`: the case of
+    pmid:38449835 once its adjudicator returns. pmid:1 is agreed, pmid:2 adjudicated and re-read; none of them is routed."""
+    agreed = [paper_row("pmid:1"), assoc_row("pmid:1"), paper_row("pmid:5", outcome=UNCLASSIFIED, eligibility="exclude", reason="out_of_scope_outcome")]
+    root = make_root(tmp_path, agreed=agreed, adjudicated=[paper_row("pmid:2"), assoc_row("pmid:2")], reread=[paper_row("pmid:2", state="Goa"), assoc_row("pmid:2")])
+    assert rereadmerge.routed_papers(rereadmerge.read_agreed(root / "data" / "extraction" / "agreed.csv")) == {"pmid:5"}, "the rule routes pmid:5"
+    write_csv(root.joinpath(*RETURNED) / "adj_gap_01_rows.csv", [paper_row("pmid:5", outcome=UNCLASSIFIED, eligibility="include", population="Adjudicated pop"),
+                                                               assoc_row("pmid:5", "DDT")], EXTRACT_COLUMNS)
+    return root
+
+
+def test_step_15_counts_a_routed_agreed_paper_once_on_the_adjudicated_route(tmp_path):
+    root = _gap_root(tmp_path)
+    before, after, _ = build15.build(root)
+    included = pd.read_csv(root / "outputs" / "included_set.csv", dtype=str, keep_default_na=False)
+    five = included[included["paper"] == "pmid:5"]
+    assert len(five) == 1 and five["route"].item() == "adjudicated" and five["eligibility"].item() == "include"
+    assert after["papers"] == 3 and after["include_adjudicated"] == 2 and after["include_agreed"] == 1
+
+
+def test_step_14g_counts_a_routed_agreed_paper_once_on_the_adjudicated_route(tmp_path):
+    root = _gap_root(tmp_path)
+    included = importlib.import_module("14g_backward_provenance").load_included(root)
+    five = included[included["paper"] == "pmid:5"]
+    assert len(five) == 1 and five["route"].item() == "adjudicated" and five["eligibility"].item() == "include"
+
+
+def test_step_14f_reads_the_adjudicated_paper_row_of_a_routed_agreed_paper_not_the_agreed_one(tmp_path):
+    root = _gap_root(tmp_path)
+    papers, _ = importlib.import_module("14f_backward_coverage").load_paper_rows(root)
+    assert papers["pmid:5"]["eligibility"] == "include" and papers["pmid:5"]["population"] == "Adjudicated pop"      # the agreed row is `exclude`, other population
+    settled = rereadmerge.settle_agreed(rereadmerge.read_returned(root.joinpath(*RETURNED)), rereadmerge.read_agreed(root / "data" / "extraction" / "agreed.csv"))
+    assert "pmid:5" not in set(settled["paper"]), "the agreed rows of the paper are gone, so there is no second paper row to win"
+
+
+def test_step_17_returns_one_paper_row_for_a_routed_agreed_paper_and_it_is_the_adjudicated_one(tmp_path):
+    root = _gap_root(tmp_path)
+    rows, adjudicated, route = importlib.import_module("17_india_basis").merged_rows(root)
+    five = rows[(rows["paper"] == "pmid:5") & (rows["row_type"] == "paper")]
+    assert len(five) == 1 and five["eligibility"].item() == "include" and five["population"].item() == "Adjudicated pop"
+    assert "pmid:5" in adjudicated and route["pmid:5"] == "adjudicated"
+
+
+def test_step_09_counts_a_routed_agreed_paper_once_on_the_adjudicated_route(tmp_path):
+    root = _gap_root(tmp_path)
+    paths = rec._paths(root)
+    manifest = pd.read_csv(paths["manifest"], dtype=str, keep_default_na=False)
+    adjudicated, _, _ = rec.read_adjudication(paths)
+    routes = rec.study_routes(paths, manifest, adjudicated, rec.routed_papers(rec._read(paths["agreed"])))
+    five = routes[routes["paper"] == "pmid:5"]
+    assert len(five) == 1 and five["route"].item() == "adjudicated" and five["eligibility"].item() == "include"
+
+
+def test_the_five_steps_share_one_routing_function_and_agree_on_the_included_set(tmp_path):
+    root = _gap_root(tmp_path)
+    build15.build(root)
+    committed = pd.read_csv(root / "outputs" / "included_set.csv", dtype=str, keep_default_na=False)
+    g = importlib.import_module("14g_backward_provenance").load_included(root)
+    paths = rec._paths(root)
+    adjudicated, _, _ = rec.read_adjudication(paths)
+    manifest = pd.read_csv(paths["manifest"], dtype=str, keep_default_na=False)
+    nine = rec.study_routes(paths, manifest, adjudicated, rec.routed_papers(rec._read(paths["agreed"])))
+    pd.testing.assert_frame_equal(committed, g)
+    pd.testing.assert_frame_equal(committed, nine)
+    agreed = rec._read(paths["agreed"])
+    assert rec.routed_papers(agreed) == rereadmerge.routed_papers(agreed) == {"pmid:5"}      # 09 delegates to the shared rule, it keeps no copy
+
+
+def test_an_agreed_and_adjudicated_paper_the_rule_does_not_route_is_still_refused_by_every_step(tmp_path):
+    root = _gap_root(tmp_path)
+    write_csv(root.joinpath(*RETURNED) / "adj_gap_01_rows.csv", [paper_row("pmid:1", eligibility="include"), assoc_row("pmid:1", "DDT")], EXTRACT_COLUMNS)    # pmid:1 is agreed, not routed
+    with pytest.raises(ValueError, match="both"):
+        build15.build(root)
+    with pytest.raises(ValueError, match="both"):
+        importlib.import_module("14g_backward_provenance").load_included(root)
+
+
+# ---- a round's adjudication covers exactly the papers its readers were given (Task 24 fix 1, I2) -----------------------------------------------
+
+def _round_with(tmp_path, listed, adjudicated):
+    returned, reread = _world(tmp_path)
+    rows = [row for k in adjudicated for row in (_paper(k, "include"), _assoc(k, "DDT"))]
+    second = _write(tmp_path / "reread_02" / "adjudication" / "reread_adj_rows.csv", rows)
+    _readers(tmp_path / "reread_02", *listed)
+    return returned, reread, second
+
+
+def test_a_round_that_covers_exactly_its_listed_papers_is_read(tmp_path):
+    returned, reread, second = _round_with(tmp_path, ["pmid:3", "pmid:4"], ["pmid:3", "pmid:4"])
+    rows, log = rereadmerge.merge_reread(returned, [("reread", reread), ("reread_02", second)])
+    assert set(log.loc[log["reread"] == "reread_02", "paper"]) == {"pmid:3", "pmid:4"}
+
+
+def test_a_round_that_leaves_out_a_listed_paper_is_refused(tmp_path):
+    returned, reread, second = _round_with(tmp_path, ["pmid:3", "pmid:4"], ["pmid:3"])
+    with pytest.raises(ValueError, match="reread_02.*leaves out papers its readers read.*pmid:4"):
+        rereadmerge.merge_reread(returned, [("reread", reread), ("reread_02", second)])
+
+
+def test_a_round_that_adds_a_paper_its_readers_were_not_given_is_refused(tmp_path):
+    returned, reread, second = _round_with(tmp_path, ["pmid:3"], ["pmid:3", "pmid:4"])
+    with pytest.raises(ValueError, match="reread_02.*not given.*pmid:4"):
+        rereadmerge.merge_reread(returned, [("reread", reread), ("reread_02", second)])
+
+
+def test_a_round_with_no_list_of_its_papers_is_refused(tmp_path):
+    returned, reread, second = _round_with(tmp_path, ["pmid:3"], ["pmid:3"])
+    (second.parent.parent / "readers.json").unlink()
+    with pytest.raises(ValueError, match="readers.json"):
+        rereadmerge.merge_reread(returned, [("reread", reread), ("reread_02", second)])
+
+
+def test_reconcile_inherits_the_coverage_check_and_so_does_the_runner(tmp_path):
+    root = _reconcile_world(tmp_path / "a")
+    readers = root / "data_raw" / "extraction" / "reread_02" / "readers.json"
+    _readers(readers.parent, "pmid:3", "pmid:2")                            # the readers also read pmid:2, which the adjudicator did not return
+    with pytest.raises(ValueError, match="leaves out papers.*pmid:2"):
+        rec.read_adjudication(rec._paths(root))
+    with pytest.raises(ValueError, match="leaves out papers.*pmid:2"):
+        rereadmerge.merge_reread(root.joinpath(*RETURNED), [(n, r) for n, r, _ in rereadmerge.present_rereads(root)])

@@ -145,7 +145,8 @@ def load_paper_rows(root):
     root = Path(root)
     runner = importlib.import_module("15_reread_merge")
     rows, _ = rereadmerge.merge_reread(root / runner.RETURNED, [(n, r) for n, r, _ in rereadmerge.present_rereads(root)])
-    rows = pd.concat([rows, rereadmerge.read_agreed(root / runner.AGREED)], ignore_index=True)
+    agreed = rereadmerge.settle_agreed(rows, rereadmerge.read_agreed(root / runner.AGREED), rereadmerge.load_india_basis(root))   # a routed, adjudicated paper is once
+    rows = pd.concat([rows, agreed], ignore_index=True)
     papers = {r["paper"]: r for r in rows[rows["row_type"] == "paper"].to_dict("records")}
     path = root / "data" / "extraction" / "population_map.csv"
     mapping = None

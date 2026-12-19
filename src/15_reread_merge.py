@@ -51,8 +51,9 @@ def build(root=ROOT):
     agreed = rereadmerge.read_agreed(root / AGREED)
     manifest = pd.read_csv(root / MANIFEST, dtype=str, keep_default_na=False)["key"]
     rows, log = rereadmerge.merge_reread(returned, [(name, path) for name, path, _ in rounds])
-    before = rereadmerge.study_papers(original, agreed, manifest)
-    papers = rereadmerge.study_papers(rows, agreed, manifest)
+    india_basis = rereadmerge.load_india_basis(root)    # the rule needs it to decide which agreed papers it routes (a routed one that is adjudicated is counted once)
+    before = rereadmerge.study_papers(original, agreed, manifest, india_basis)
+    papers = rereadmerge.study_papers(rows, agreed, manifest, india_basis)
     out = root / "outputs"
     out.mkdir(parents=True, exist_ok=True)
     rereadmerge.committed_log(log).to_csv(out / "reread_supersession_log.csv", index=False, encoding="utf-8", lineterminator="\n")

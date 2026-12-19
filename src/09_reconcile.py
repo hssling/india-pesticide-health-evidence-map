@@ -136,7 +136,7 @@ LOG_GLOB = "*_log.csv"
 # what a reader may write for an exclusion (docs/prompts/extract.md); the two a reader writes BEFORE the rules run stand on their own
 EXCLUSION_CODES = ("not_india", "diaspora", "india_not_separable", "animal_or_in_vitro", "review", "acute_poisoning",
                    "poisoning_sequelae", "out_of_scope_outcome", "no_comparison", "duplicate_text", "not_obtained_text")
-CODED_BEFORE_RULES = ("duplicate_text", "not_obtained_text")
+CODED_BEFORE_RULES = rereadmerge.CODED_BEFORE_RULES
 VALID_OUTCOME_GROUPS = tuple(OUTCOME_GROUPS) + tuple(BIOMARKER_GROUPS)
 # columns of records.csv after RECORD_COLUMNS (ruling P-3: what Task 12's Table 1 and Task 13's author key read)
 EXTRA_COLUMNS = ["record_id", "paper", "primary_paper", "pesticide_as_named", "outcome_text", "comparison", "effect_measure",
@@ -192,25 +192,14 @@ def _informational(field_name) -> bool:
 # ---- which papers are studies ----------------------------------------------------------------------------------------
 
 def _rule(row, india_basis=None):
-    """(screen result, None) or (None, error text) for one paper row. `india_basis` (`pem.indiabasis.as_lookup` of data/extraction/india_basis.csv, or None)
-    fills an EMPTY `india` before the rule runs (Task 20, DEV-17); a reader's own non-empty answer is never touched."""
-    try:
-        row, _ = indiabasis.resolve_row(row, india_basis)
-        return screen({**row, "design": row["design_group"]}), None
-    except (ValueError, KeyError, TypeError) as err:
-        return None, f"{type(err).__name__}: {err}"
+    """(screen result, None) or (None, error text) for one paper row: `pem.rereadmerge.rule_result` (the one copy; DEV-17's `india_basis` fills an EMPTY `india` first)."""
+    return rereadmerge.rule_result(row, india_basis)
 
 
 def routed_papers(rows, india_basis=None) -> set:
-    """The papers whose row the eligibility rule routes by one of its own codes: they need the adjudicator whatever the two readers said."""
-    out = set()
-    for row in rows[rows["row_type"] == "paper"].to_dict("records"):
-        if _n(row["eligibility"]) == "exclude" and _n(row["reason"]) in CODED_BEFORE_RULES:
-            continue                                  # the text is not the paper: the rule is never consulted, so it routes nothing
-        result, _ = _rule(row, india_basis)
-        if result is not None and result["adjudicate"]:
-            out.add(row["paper"])
-    return out
+    """The papers whose row the eligibility rule routes by one of its own codes: they need the adjudicator whatever the two readers said (`pem.rereadmerge.routed_papers`,
+    the one copy, which every step that reads the two routes uses)."""
+    return rereadmerge.routed_papers(rows, india_basis)
 
 
 def _override_problem(entry, row, coded) -> str | None:
@@ -579,7 +568,7 @@ def study_routes(paths, manifest, adjudicated_all, routed_agreed) -> pd.DataFram
     paper may be on both: a paper in agreed.csv that the eligibility rule routes (`routed_agreed`) and the adjudicator then read; its adjudicated rows replace the agreed ones
     here, as in `load_inputs`, so it is counted on the adjudicated route only."""
     agreed = rereadmerge.read_agreed(paths["agreed"])
-    return rereadmerge.study_papers(adjudicated_all, agreed[~agreed["paper"].isin(set(adjudicated_all["paper"]) & set(routed_agreed))], manifest["key"])
+    return rereadmerge.study_papers(adjudicated_all, agreed, manifest["key"], routed=routed_agreed)
 
 
 def _reread_key(key) -> str:
