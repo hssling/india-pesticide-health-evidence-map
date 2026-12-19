@@ -2,7 +2,7 @@
 
 WHICH OF THESE RUN ON A CLEAN CHECKOUT. Every test that builds its own world in tmp_path runs there: all but one. The exception,
 `test_the_rebuild_reproduces_the_committed_candidates_file`, reads data_raw/ (git-ignored) and SKIPS on a clean checkout: it does not protect CI.
-The topical rule is FITTED to the committed verdicts, not recovered; the replay test pins how far it agrees (2,029 of 2,057). The top-up (part B)
+The topical rule was NOT recovered: the shipped one is the registered vocabulary, unedited, and disagrees with the record on 90 rows; the replay test pins how far it agrees (1,967 of 2,057). The top-up (part B)
 is tested in tests/test_backward_topup.py, which also uses this file's fixtures."""
 import importlib
 from pathlib import Path
@@ -140,12 +140,22 @@ def test_a_record_with_no_abstract_is_kept_not_dropped():
     assert list(candidates["topical"]) == ["keep_no_abstract"] and list(candidates["abstract_source"]) == [""] and counts["to_screen"] == 1
 
 
-def test_the_vocabulary_edits_name_terms_the_registered_vocabulary_holds():
+def test_the_shipped_vocabulary_is_the_registered_one_unedited():
+    # F-1: a fitted variant (remove atrazine, carcinogen*, ...; add agricultur*, farm*) was tried and REJECTED. The vocabulary is the registered
+    # pesticide, cancer, neurological and biomarker terms of data/search/evidence_map.yaml, in order, with nothing removed and nothing added.
+    import yaml
+    with open(ROOT / "data" / "search" / "evidence_map.yaml", encoding="utf-8") as handle:
+        spec = yaml.safe_load(handle)
+    registered = [str(t) for group in ("pesticides", "cancers", "neurological", "biomarkers") for t in spec[group]]
     terms = prov.topical_terms()
-    assert "agricultur*" in terms and "farm*" in terms and "pesticide*" in terms and "cancer*" in terms
-    assert not set(prov.TOPICAL_REMOVED) & set(terms)
-    assert "chlorpyrifos" in terms, "the 272 molecule names are not part of the rule"  # a generic-class term is present; molecules are not
-    assert "imidacloprid" not in terms
+    assert terms == registered
+    for kept in ("atrazine", "carcinogen*", "neonicotinoid*", "neurobehavio*", "nerve conduction"):
+        assert kept in terms, f"{kept} is a registered term and must not be edited out of the rule"
+    assert "agricultur*" not in terms and "farm*" not in terms, "no term was added to fit the committed verdicts"
+    assert "imidacloprid" not in terms, "the 272 molecule names are not part of the rule"
+    # and a record that only carcinogen*, or only atrazine, names is topical
+    assert prov.topical_verdict("Atrazine in water", "plain text here") == prov.KEEP_TOPICAL
+    assert prov.topical_verdict("A study", "Evidence on carcinogenic risk") == prov.KEEP_TOPICAL, "carcinogen* is a word-initial stem"
 
 
 # --- A1: reading an OpenAlex work ----------------------------------------------------------------------------------------------------------
@@ -166,18 +176,28 @@ def test_a_work_is_read_into_the_committed_schema():
 @NEEDS_DATA_RAW
 def test_the_rebuild_reproduces_the_committed_candidates_file():
     """SKIPS on a clean checkout (needs data_raw/): it does not protect CI. The country and pool steps reproduce the committed file EXACTLY; the
-    topical step is a reconstruction fitted to it and agrees for 2,029 of 2,057 rows. The test pins both, so a change to either shows."""
+    topical step (the registered vocabulary, unedited, as an OR) does NOT: it agrees for 1,967 of 2,057 rows and disagrees for 90. The test pins both,
+    so a change to either shows."""
     rebuilt, committed, cmp = prov.replay(ROOT)
     assert (cmp["rebuilt"], cmp["committed"], cmp["only_rebuilt"], cmp["only_committed"]) == (2057, 2057, 0, 0), "the same 2,057 references"
     assert cmp["column_differences"] == {c: 0 for c in ("pmid", "doi", "year", "type", "countries", "india_signal", "abstract_source", "title")}
-    assert cmp["topical_agree"] == 2029 and len(cmp["topical_disagree"]) == 28
+    assert cmp["topical_agree"] == 1967 and len(cmp["topical_disagree"]) == 90
     # the 473 untestable rows agree exactly: there is no vocabulary in that rule
     joined = rebuilt.merge(committed, on="ref_id", suffixes=("", "_c"))
     untestable = joined[joined["topical_c"] == "keep_no_abstract"]
     assert len(untestable) == 473 and (untestable["topical"] == "keep_no_abstract").all()
-    # the disagreements run both ways and are not hidden
+    # the disagreements run both ways: 41 the rule drops that the record kept, 49 the rule keeps that the record dropped
     off = cmp["topical_disagree"]
-    assert set(zip(off["topical"], off["topical_committed"])) <= {("keep_topical", "drop_not_topical"), ("drop_not_topical", "keep_topical")}
-    # 14 each way, so the rebuilt totals (1,211 / 473 / 373) equal the committed totals while 28 verdicts differ: equal totals are not agreement
-    assert ((off["topical"] == "keep_topical").sum(), (off["topical"] == "drop_not_topical").sum()) == (14, 14)
-    assert rebuilt["topical"].value_counts().to_dict() == committed["topical"].value_counts().to_dict()
+    assert set(zip(off["topical"], off["topical_committed"])) == {("keep_topical", "drop_not_topical"), ("drop_not_topical", "keep_topical")}
+    assert ((off["topical"] == "keep_topical").sum(), (off["topical"] == "drop_not_topical").sum()) == (49, 41)
+    # the rebuilt totals differ from the record's (1,219 / 473 / 365 against 1,211 / 473 / 373), as 90 differing verdicts must
+    assert rebuilt["topical"].value_counts().to_dict() == {"keep_topical": 1219, "keep_no_abstract": 473, "drop_not_topical": 365}
+
+
+def test_the_committed_list_of_the_ninety_disagreements_is_the_list_replay_writes():
+    """Tracked file only: runs on a clean checkout. The list is titles and verdicts, so a reader can interpret each of the 90."""
+    off = pd.read_csv(ROOT / "outputs" / "backward_topical_disagreements.csv", dtype=str, keep_default_na=False)
+    assert list(off.columns) == ["ref_id", "title", "rule_verdict", "committed_verdict"]
+    assert len(off) == 90 and not off["ref_id"].duplicated().any()
+    assert set(zip(off["rule_verdict"], off["committed_verdict"])) == {("keep_topical", "drop_not_topical"), ("drop_not_topical", "keep_topical")}
+    assert (off["rule_verdict"] == "keep_topical").sum() == 49 and (off["rule_verdict"] == "drop_not_topical").sum() == 41

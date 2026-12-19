@@ -15,10 +15,9 @@ THE THREE STEPS (the last two are pure functions of their input and are what `re
      Indian, or it has no affiliation data at all; it is dropped only when it has affiliations and none is Indian ("foreign"). Verified against
      the committed record: this rule gives the committed `india_signal` for all 13,107 unique references (refs_included + refs_reviews).
   3. TOPICAL FILTER (`topical_verdict`). No abstract to test: `keep_no_abstract` (exact: 473 of 473). Otherwise the title and abstract are searched
-     for the vocabulary below. SEE THE NOTE ON `TOPICAL_REMOVED` AND `TOPICAL_ADDED`: this rule is FITTED to the committed verdicts, it is not
-     recovered. It disagrees with the committed `topical` column for 28 of 2,057 rows (`replay` lists them); the a-priori rule, the registered
-     vocabulary with no edits, disagrees for 90 of the 1,584 testable rows (so 1,967 of 2,057 agree), and the documented "pesticide AND outcome"
-     reading for 1,085 of them (so 972 of 2,057 agree).
+     for the registered vocabulary, unedited, as an OR (see the note above `TOPICAL_GROUPS`). THE ORIGINAL RULE WAS NOT RECOVERED: this one disagrees
+     with the committed `topical` column for 90 of 2,057 rows (1,967 agree; `replay` lists them). A fitted variant that agreed with 2,029 was tried
+     and rejected (DEV-15).
 
 `topup` is the agreed-route top-up (docs/ANALYSIS_PLAN.md lines 130-133 ask for the citations of EVERY included study; the arm was built from the
 adjudicated includes only): the included set is read over BOTH routes with the Task 17 code (`pem.rereadmerge`), the papers on the `agreed` route
@@ -53,33 +52,30 @@ LOG_COLUMNS = ["stage", "count", "controller_figure", "matches"]
 KEEP_NO_ABSTRACT, KEEP_TOPICAL, DROP = "keep_no_abstract", "keep_topical", "drop_not_topical"
 
 # --- the topical vocabulary -----------------------------------------------------------------------------------------------------------------
-# BASE is the registered search's own vocabulary (data/search/evidence_map.yaml: the generic pesticide terms, the cancer terms, the neurological
-# terms and the biomarker terms; NOT the 272 molecule names, which scored lower). A term ending in `*` matches a word beginning so; any other
-# term matches as a whole word; case is ignored. A record is topical if its title or abstract holds ANY term (an OR, not the "pesticide AND
-# outcome" that docs/DEVIATIONS.md DEV-14(d) says: the AND reading reproduces 499 of the 1,584 testable verdicts with this same vocabulary
-# (at most 608 over the eight AND variants tried), the OR 1,494, because 1,044 of the 1,211 keep_topical records name only one of the two
-# classes and 41 name neither).
+# THE SHIPPED RULE IS THE REGISTERED VOCABULARY, UNEDITED, READ AS AN OR. It is the registered search's own vocabulary (data/search/evidence_map.yaml:
+# the generic pesticide terms, the cancer terms, the neurological terms and the biomarker terms; NOT the 272 molecule names, which scored lower). A
+# term ending in `*` matches a word beginning so; any other term matches as a whole word; case is ignored. A record is topical if its title or
+# abstract holds ANY term. It is an OR, not the "pesticide AND outcome" that docs/DEVIATIONS.md DEV-14(d) says: the AND reading agrees with 499 of
+# the 1,584 testable verdicts (at most 608 over the eight AND variants tried), the OR with 1,494, because 1,044 of the 1,211 keep_topical records name
+# only one of the two classes and 41 name neither.
 #
-# FITTED, NOT RECOVERED. Seven edits to that base were chosen by a greedy search on the 1,584 verdicts that can be tested (the 473 without an
-# abstract are exact whatever the vocabulary): each step took the single add or remove that agreed with the most committed verdicts. They are
-# in-sample. A 5-fold cross-validation of the same procedure (edits chosen on four folds, scored on the fifth) agreed with 1,551 of 1,584; the
-# base alone agrees with 1,494. The `TOPICAL_ADDED` candidates the search could choose from were picked by reading the base's mistakes, so even
-# the cross-validated figure is optimistic. The original rule is not known and these edits are not claimed to be it.
-TOPICAL_REMOVED = ("neonicotinoid*", "atrazine", "carcinogen*", "neurobehavio*", "nerve conduction")
-TOPICAL_ADDED = ("agricultur*", "farm*")
+# IT DISAGREES WITH THE COMMITTED `topical` COLUMN ON 90 OF THE 2,057 ROWS (1,967 agree; the 473 without an abstract are exact). `replay` lists the 90,
+# and DEV-15 lists them in the repository's record. The original rule was not recovered and this is not claimed to be it.
+#
+# A FITTED VARIANT WAS TRIED AND REJECTED (DEV-15). Seven edits chosen by a greedy search on the committed verdicts (remove neonicotinoid*, atrazine,
+# carcinogen*, neurobehavio*, nerve conduction; add agricultur*, farm*) agreed with 2,029 of 2,057. It is not shipped: a rule that has to delete
+# `atrazine` and `carcinogen*` from the vocabulary of a pesticide-and-cancer map is curve-fitting, not a reconstruction, and applied to new
+# references it would drop records this study exists to find. A larger disagreement a reader can interpret beats a smaller one nobody can. The
+# vocabulary is therefore NOT edited here, and a test fails if a registered term is removed or a term added.
 TOPICAL_GROUPS = ("pesticides", "cancers", "neurological", "biomarkers")
 
 
 def topical_terms(yaml_path=None):
-    """The topical vocabulary: the registered terms of TOPICAL_GROUPS, minus TOPICAL_REMOVED, plus TOPICAL_ADDED."""
+    """The topical vocabulary: the registered terms of TOPICAL_GROUPS, in the registered order, with no edits."""
     path = Path(yaml_path) if yaml_path else ROOT / "data" / "search" / "evidence_map.yaml"
     with open(path, encoding="utf-8") as handle:
         spec = yaml.safe_load(handle)
-    base = [str(t) for group in TOPICAL_GROUPS for t in spec[group]]
-    unknown = [t for t in TOPICAL_REMOVED if t not in base]
-    if unknown:
-        raise ValueError(f"TOPICAL_REMOVED names terms the registered vocabulary does not hold: {unknown}")
-    return [t for t in base if t not in TOPICAL_REMOVED] + list(TOPICAL_ADDED)
+    return [str(t) for group in TOPICAL_GROUPS for t in spec[group]]
 
 
 def topical_pattern(terms):
@@ -395,7 +391,10 @@ def main(argv):
     rebuilt, committed, comparison = replay()
     for key in ("rebuilt", "committed", "only_rebuilt", "only_committed", "column_differences", "topical_agree"):
         print(f"{key}: {comparison[key]}")
-    print(comparison["topical_disagree"].to_string(index=False))
+    off = comparison["topical_disagree"].rename(columns={"topical": "rule_verdict", "topical_committed": "committed_verdict"})
+    off.sort_values(["rule_verdict", "title"]).to_csv(ROOT / "outputs" / "backward_topical_disagreements.csv", index=False, encoding="utf-8",
+                                                      lineterminator="\n")
+    print(f"wrote outputs/backward_topical_disagreements.csv ({len(off)} rows: the rule's verdict against the committed one, titles only)")
 
 
 if __name__ == "__main__":
