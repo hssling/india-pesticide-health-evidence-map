@@ -8,9 +8,15 @@ INPUTS (all under data/ or outputs/, committed values; no source text):
   data/extraction/agreed.csv              ALL rows of every paper with no line in disagreements.csv, as pass 1 wrote them (so the free
                                           text is pass 1's wording, DEV-6)
   data/extraction/disagreements.csv, rule_unrunnable.csv        07's own lists
-  data/extraction/adjudicated/*.csv       the adjudicator's rows (docs/prompts/adjudicate.md, step 2): ALL rows of every paper in its
-                                          pack, in the form of docs/prompts/extract.md; they REPLACE the readers' rows for the paper
-  data/extraction/adjudication.csv        the adjudicator's log: key,field,pass1,pass2,decision,reason
+  data_raw/extraction/adjudication/returned/*_rows.csv                the adjudicator's rows (docs/prompts/adjudicate.md, step 2): ALL rows of every paper in its
+                                          pack, in the form of docs/prompts/extract.md; they REPLACE the readers' rows for the paper. They are the audit record and are
+                                          never edited (standing rule 23). Read through `pem.rereadmerge`, which also applies the RE-READ
+  data_raw/extraction/reread/adjudication/reread_adj_rows.csv         of the four repaired full texts as a paper-level replacement at read time (Task 17, DEV-11); the paper is then in
+                                          the study once, on one of its two routes (adjudicated, or agreed.csv for a paper both readers agreed on: `study_routes`)
+  data_raw/extraction/adjudication/returned/*_log.csv, reread_adj_log.csv   the adjudicator's log: key,field,pass1,pass2,decision,reason. The first-reading lines of a re-read paper
+                                          are dropped (they describe rows that no longer exist) and the re-read's own lines are put into the same key form
+  data/extraction/eligibility_overrides.csv  optional: the papers the readers or the adjudicator EXCLUDED on a ground the protocol states and the deposited rule keeps (Task 22,
+                                          DEV-19, `pem.eligibilityoverride`); applied at read time in that one state only, refused anywhere else, and decided_by names it
   data/extraction/population_map.csv      label, population_id, reason (08_population_map.py)
   data/extraction/name_settlements.csv    optional: paper, pesticide_as_named, level, cls, reason; the adjudicator's placement of a
                                           pesticide name the tables could not resolve, at `class` or `unspecified` (an alias is a
@@ -60,7 +66,8 @@ what the rule cannot see: a reader's `duplicate_text` or `not_obtained_text` sta
 on the readers' coded exclusion (07 let it stay out of the pack only if both readers excluded it alike) and is otherwise refused; and a
 paper the rule routes (`ROUTING_CODES`) takes the adjudicator's coded eligibility and reason, and is refused until it has been
 adjudicated. A paper the rule keeps but the readers coded `exclude` is a conflict and is refused, because including it would be a
-guess; a rule exclusion of a paper the readers included stands (the readers supply fields, the rule decides). A retraction (any block
+guess, UNLESS the committed table of `pem.eligibilityoverride` settles it on a ground the registered protocol states (that table never turns a coded include into an
+exclusion, and a row for a paper in any other state is refused as stale); a rule exclusion of a paper the readers included stands (the readers supply fields, the rule decides). A retraction (any block
 of outputs/retractions.csv) removes the paper as `retracted`: its own line in the PRISMA flow, not a full-text exclusion.
 
 THE UNIT OF A RECORD is one extracted row: record_id is `paper | pesticide as printed | outcome group` (case and spacing aside), the
@@ -83,21 +90,23 @@ evidence map and makes that pesticide look unstudied, which inflates the primary
 is placed by an alias row (data/literature_aliases.csv, with a DEV entry) or by a `name_settlements.csv` row at class or unspecified. The
 table builders (`build_tables`, `reconcile_studies`) still carry an unresolved name so that it can be listed and tested.
 
-WRITES (data/extraction/): records.csv, paper_status.csv (one row per manifest paper, for the PRISMA flow), exclusions.csv (full-text
-exclusions only: the pool `pem.check.draw_excluded` draws from), unresolved.csv, adjudication_log.csv. Nothing is written unless
-everything is consistent: every problem found is raised together.
+WRITES (data/extraction/): records.csv, paper_status.csv (one row per manifest paper, for the PRISMA flow; `india_basis` is carried here as in records.csv), exclusions.csv
+(full-text exclusions only: the pool `pem.check.draw_excluded` draws from), unresolved.csv, adjudication_log.csv, and reconcile_counts.csv (measure,value: `included_papers` is
+what this step counts as included, the number every later table uses; `coded_include_papers` is the raw count of `include` in outputs/included_set.csv, which can be larger by
+the papers refused here, for example an included paper with no association row). Nothing is written unless everything is consistent: every problem found is raised together.
 """
 import csv
 import importlib
 import re
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import pandas as pd
 
 from import_guard import assert_pem_is_local
-from pem import indiabasis, linkage
+from pem import eligibilityoverride, indiabasis, linkage, rereadmerge
 from pem.check import VERIFY_FIELDS, _cell, verify_compare
 from pem.evidence import (_FULLTEXT_RANK, _REPORT_RANK, BIOMARKER_GROUPS, EXTRACT_COLUMNS, OUTCOME_GROUPS,
                           PAPER_COLUMNS, ROUTING_CODES, direction_rule_problem, link_reports, ohat_tier, record_layer, screen)
@@ -108,6 +117,12 @@ eb = importlib.import_module("07_extract_batches")
 
 ROOT = Path(__file__).resolve().parents[1]
 UNRESOLVED = "unresolved"
+# where the adjudication lives (Task 22): the returned files are the audit record and are never edited; the re-read of the four repaired full texts supersedes
+# its papers at READ time (`pem.rereadmerge`), and the log is the returned `*_log.csv` files plus the re-read's own
+RETURNED = Path("data_raw") / "extraction" / "adjudication" / "returned"
+REREAD = Path("data_raw") / "extraction" / "reread" / "adjudication" / "reread_adj_rows.csv"
+REREAD_LOG = Path("data_raw") / "extraction" / "reread" / "adjudication" / "reread_adj_log.csv"
+LOG_GLOB = "*_log.csv"
 # what a reader may write for an exclusion (docs/prompts/extract.md); the two a reader writes BEFORE the rules run stand on their own
 EXCLUSION_CODES = ("not_india", "diaspora", "india_not_separable", "animal_or_in_vitro", "review", "acute_poisoning",
                    "poisoning_sequelae", "out_of_scope_outcome", "no_comparison", "duplicate_text", "not_obtained_text")
@@ -119,7 +134,7 @@ EXTRA_COLUMNS = ["record_id", "paper", "primary_paper", "pesticide_as_named", "o
                  "n_participants", "exposure_route", "exposure_method", "fulltext_status", "language", "report_type", "year",
                  "linked_reports", "bm_comparison", "bm_lab_blinded", "bm_n_adequate", "bm_smoking_age", "india_basis", "key_group", "key_group_size"]
 RECORD_FILE_COLUMNS = RECORD_COLUMNS + EXTRA_COLUMNS
-STATUS_COLUMNS = ["paper", "status", "reason", "decided_by", "matched_phrase", "study_id", "rule_unrunnable", "retraction_signal"]
+STATUS_COLUMNS = ["paper", "status", "reason", "decided_by", "matched_phrase", "study_id", "rule_unrunnable", "retraction_signal", "india_basis"]
 EXCLUSION_COLUMNS = ["paper", "stage", "reason", "matched_phrase"]
 UNRESOLVED_COLUMNS = ["record_id", "paper", "pesticide_as_named", "outcome_group"]
 LOG_COLUMNS = ["key", "field", "pass1", "pass2", "decision", "reason"]
@@ -172,9 +187,20 @@ def routed_papers(rows, india_basis=None) -> set:
     return out
 
 
-def paper_decisions(rows, adjudicated, problems, india_basis=None) -> pd.DataFrame:
-    """One row per paper: paper, status (included | excluded), reason, decided_by, matched_phrase. Problems are appended to the list."""
+def _override_problem(entry, row, coded) -> str | None:
+    """Why an eligibility-override row cannot be applied to this paper row, or None. The exclusion code must be the reader's own where that is one of the frozen codes
+    (the table settles a conflict, it does not re-code a reader), and the group and words the table says the rule kept the paper on must be what the rule does."""
+    if coded[1] in EXCLUSION_CODES and entry["reason"] != coded[1]:
+        return f"the readers' own exclusion code is {coded[1]!r} and the table says {entry['reason']!r}: the table does not re-code a reader"
+    return eligibilityoverride.trace_problem(entry, row["outcome"])
+
+
+def paper_decisions(rows, adjudicated, problems, india_basis=None, overrides=None) -> pd.DataFrame:
+    """One row per paper: paper, status (included | excluded), reason, decided_by, matched_phrase. Problems are appended to the list.
+    `overrides` (`pem.eligibilityoverride.as_lookup`, or None) settles ONE state only: the readers or the adjudicator coded the paper `exclude`, the rule keeps it and
+    does not route it. It is applied there and nowhere else, and a row for a paper in any other state is a problem (a stale override)."""
     out = []
+    overrides, reached = overrides or {}, set()
     counts = rows[rows["row_type"] == "paper"]["paper"].value_counts()
     for paper in sorted(set(rows["paper"]) - set(counts.index)):
         problems.append(f"{paper}: association rows but no paper row")
@@ -212,13 +238,29 @@ def paper_decisions(rows, adjudicated, problems, india_basis=None) -> pd.DataFra
             phrase = result["matched_phrase"]
             status, reason = ("included", "include") if result["keep"] else ("excluded", result["reason"])
             if status == "included" and coded[0] == "exclude":
-                problems.append(f"{paper}: the readers coded it exclude ({row['reason']!r}) but the rule keeps it: a conflict that "
-                                "changes the study's counts, so it is not decided here")
-                continue
+                entry = overrides.get(paper)
+                if entry is None:
+                    problems.append(f"{paper}: the readers coded it exclude ({row['reason']!r}) but the rule keeps it: a conflict that "
+                                    "changes the study's counts, so it is not decided here")
+                    continue
+                reached.add(paper)
+                why = _override_problem(entry, row, coded)
+                if why:
+                    problems.append(f"{paper}: eligibility_overrides.csv cannot be applied: {why}")
+                    continue
+                decided, status, reason, phrase = eligibilityoverride.DECIDED_BY, "excluded", entry["reason"], entry["rule_matched_phrase"]
         if status == "included" and paper not in assoc_papers:
             problems.append(f"{paper}: included but has no association row")
             continue
         out.append({"paper": paper, "status": status, "reason": reason, "decided_by": decided, "matched_phrase": phrase})
+    held = {r["paper"]: r for r in rows[rows["row_type"] == "paper"].drop_duplicates("paper").to_dict("records")}
+    for paper in sorted(set(overrides) - reached):
+        if paper not in held:
+            problems.append(f"{paper}: eligibility_overrides.csv has a row for a paper that is not in the study")
+        else:
+            problems.append(f"{paper}: eligibility_overrides.csv has a row but the paper is not in the conflict it settles (readers coded it exclude, the rule keeps "
+                            f"it and does not route it): the readers coded {held[paper]['eligibility']!r} / {held[paper]['reason']!r}; a stale override, "
+                            "which would turn a decision the readers or the rule made into one the table makes")
     return pd.DataFrame(out, columns=["paper", "status", "reason", "decided_by", "matched_phrase"])
 
 
@@ -343,11 +385,13 @@ def _problems_raise(problems):
         raise ValueError("; ".join(problems))
 
 
-def build_tables(rows, population_map=None, *, adjudicated=(), corrections=None, settlements=None, retracted=None, india_basis=None) -> Tables:
+def build_tables(rows, population_map=None, *, adjudicated=(), corrections=None, settlements=None, retracted=None, india_basis=None,
+                 overrides=None) -> Tables:
     """Everything derived from the settled rows (EXTRACT_COLUMNS, both row types, optionally a `year` on paper rows).
 
     `adjudicated` is the set of papers whose rows are the adjudicator's; `retracted` maps paper -> retraction signal; `india_basis` is the lookup that
-    resolves an EMPTY `india` (`pem.indiabasis.as_lookup`; see that module) and puts each paper's basis in the records' `india_basis` column. With no
+    resolves an EMPTY `india` (`pem.indiabasis.as_lookup`; see that module) and puts each paper's basis in the records' and the status table's `india_basis` column; `overrides` is the lookup of
+    `pem.eligibilityoverride.as_lookup` (the papers the protocol excludes and the rule keeps; see that module). With no
     `population_map` it stops after deciding which papers are studies (what 08_population_map.py needs). ValueError, naming every
     problem found, rather than a guess."""
     rows = rows.astype(str).reset_index(drop=True)
@@ -355,8 +399,10 @@ def build_tables(rows, population_map=None, *, adjudicated=(), corrections=None,
         rows["year"] = ""
     adjudicated, retracted = set(adjudicated), dict(retracted or {})
     problems = []
-    decisions = paper_decisions(rows, adjudicated, problems, india_basis)
+    decisions = paper_decisions(rows, adjudicated, problems, india_basis, overrides)
     decisions["retraction_signal"] = ""
+    basis = {r["paper"]: indiabasis.resolve_row(r, india_basis)[1] for r in rows[rows["row_type"] == "paper"].drop_duplicates("paper").to_dict("records")}
+    decisions["india_basis"] = decisions["paper"].map(basis).fillna("")      # every paper's basis, so the sensitivity analysis can filter paper_status.csv too
     for i, paper in enumerate(decisions["paper"]):
         if paper in retracted:
             decisions.loc[i, ["status", "reason", "decided_by", "retraction_signal"]] = ["retracted", "retracted", "retraction check", retracted[paper]]
@@ -378,7 +424,8 @@ def build_tables(rows, population_map=None, *, adjudicated=(), corrections=None,
     exclusions = decisions[(decisions["status"] == "excluded")][["paper", "reason", "matched_phrase"]].assign(stage="full_text")[EXCLUSION_COLUMNS]
     base = Tables(None, decisions, exclusions.reset_index(drop=True), pd.DataFrame(columns=UNRESOLVED_COLUMNS), paper_rows, assoc.reset_index(drop=True),
                   {"papers": len(decisions), "included_papers": len(included), "excluded": int((decisions["status"] == "excluded").sum()),
-                   "retracted": int((decisions["status"] == "retracted").sum())})
+                   "retracted": int((decisions["status"] == "retracted").sum()),
+                   "eligibility_overrides_applied": int((decisions["decided_by"] == eligibilityoverride.DECIDED_BY).sum())})
     if population_map is None:
         _problems_raise(problems)
         return base
@@ -468,11 +515,12 @@ def _records(assoc, linked, problems):
     return records.reset_index(drop=True), int((records["key_group_size"].astype(int) > 1).sum())
 
 
-def reconcile_studies(papers, population_map, *, adjudicated=(), corrections=None, settlements=None, retracted=None, india_basis=None) -> pd.DataFrame:
+def reconcile_studies(papers, population_map, *, adjudicated=(), corrections=None, settlements=None, retracted=None, india_basis=None,
+                      overrides=None) -> pd.DataFrame:
     """The association records (RECORD_FILE_COLUMNS) of the studies in `papers`: extraction rows of both kinds, from which the rule picks
     the included papers. See `build_tables` for the arguments."""
     return build_tables(papers, population_map, adjudicated=adjudicated, corrections=corrections, settlements=settlements,
-                        retracted=retracted, india_basis=india_basis).records
+                        retracted=retracted, india_basis=india_basis, overrides=overrides).records
 
 
 # ---- the files -------------------------------------------------------------------------------------------------------
@@ -481,23 +529,65 @@ def _paths(root):
     root = Path(root)
     ex = root / "data" / "extraction"
     return {"manifest": ex / "manifest.csv", "agreed": ex / "agreed.csv", "disagreements": ex / "disagreements.csv",
-            "unrunnable": ex / "rule_unrunnable.csv", "adjudicated": ex / "adjudicated", "log": ex / "adjudication.csv",
-            "map": ex / "population_map.csv", "settlements": ex / "name_settlements.csv",
+            "unrunnable": ex / "rule_unrunnable.csv", "returned": root / RETURNED, "reread": root / REREAD, "reread_log": root / REREAD_LOG,
+            "overrides": root / eligibilityoverride.TABLE_PATH, "map": ex / "population_map.csv", "settlements": ex / "name_settlements.csv",
             "corrections": root / "data" / "verification" / "corrections.csv", "retractions": root / "outputs" / "retractions.csv",
             "india_basis": root / indiabasis.TABLE_PATH,
             "pool": root / "data" / "search" / "records.csv", "out": ex}
 
 
-def _adjudicated_papers_on_disk(folder):
-    """The papers named in the adjudicated CSVs (strict header), so that rows for a paper nobody routed are seen even when none is expected."""
-    papers = set()
-    for path in sorted(folder.glob("*.csv")) if folder.is_dir() else []:
-        with open(path, encoding="utf-8-sig", newline="") as handle:
-            reader = csv.DictReader(handle)
-            if sorted(reader.fieldnames or []) != sorted(EXTRACT_COLUMNS):
-                raise ValueError(f"{path.name}: the header is not the extraction form")
-            papers |= {r["paper"].strip() for r in reader if r["paper"].strip()}
-    return papers
+def study_routes(paths, manifest, adjudicated_all, routed_agreed) -> pd.DataFrame:
+    """One row per paper of the study with its eligibility, reason and route (`pem.rereadmerge.study_papers`, the table behind outputs/included_set.csv): the
+    adjudicated route (the returned files with the re-read superseding) and the agreed route, read together. A paper on both routes, or on neither, is refused. One
+    paper may be on both: a paper in agreed.csv that the eligibility rule routes (`routed_agreed`) and the adjudicator then read; its adjudicated rows replace the agreed ones
+    here, as in `load_inputs`, so it is counted on the adjudicated route only."""
+    agreed = rereadmerge.read_agreed(paths["agreed"])
+    return rereadmerge.study_papers(adjudicated_all, agreed[~agreed["paper"].isin(set(adjudicated_all["paper"]) & set(routed_agreed))], manifest["key"])
+
+
+def _reread_key(key) -> str:
+    """The re-read log writes its keys as `paper|paper` and `paper|assoc:<pesticide>|<group>`; the returned logs write `paper` and `paper | pesticide | group`
+    (`docs/prompts/adjudicate.md`). The first two forms are put into the second; any other key is left as written, so that the log checks name it."""
+    parts = [p.strip() for p in str(key).split("|")]
+    if len(parts) == 2 and parts[1] == "paper":
+        return parts[0]
+    if len(parts) == 3 and parts[1].startswith("assoc:"):
+        return " | ".join((parts[0], parts[1][len("assoc:"):], parts[2]))
+    return str(key)
+
+
+def _read_log(path) -> pd.DataFrame:
+    log = _read(path)
+    if list(log.columns) != LOG_COLUMNS:
+        raise ValueError(f"{Path(path).name}: the log header is {list(log.columns)}, not {LOG_COLUMNS}")
+    return log
+
+
+def read_adjudication(paths):
+    """(the adjudicated rows with the re-read superseding, as `rereadmerge.merge_reread` reads them, with a `source` column; the adjudication log; the supersession
+    log). The log is every returned `*_log.csv` WITHOUT the first-reading lines of a re-read paper (they describe rows that no longer exist) plus the re-read's own
+    log, its keys in the returned form. Nothing is written. ValueError if the returned folder, the re-read or its log is missing."""
+    for name in ("returned", "reread", "reread_log"):
+        if not paths[name].exists():
+            raise ValueError(f"{paths[name]} is missing")
+    rows, supersession = rereadmerge.merge_reread(paths["returned"], paths["reread"])
+    superseded = set(supersession["paper"])
+    first = [_read_log(p) for p in sorted(paths["returned"].glob(LOG_GLOB))]
+    first = pd.concat(first, ignore_index=True) if first else pd.DataFrame(columns=LOG_COLUMNS)
+    first = first[~first["key"].map(lambda k: str(k).split("|")[0].strip()).isin(superseded)]
+    again = _read_log(paths["reread_log"])
+    again = again.assign(key=again["key"].map(_reread_key))
+    return rows, pd.concat([first, again], ignore_index=True), supersession
+
+
+def _validated(rows, expected, sent) -> pd.DataFrame:
+    """`rows` (the merged adjudicated rows, with `source`) through `07_extract_batches.collect_extraction`, which reads a folder: each source file is written under its own
+    name into a scratch folder, so the form's checks (header, whole rows, one paper row, no repeated association row, the full-text status the reader was given) are
+    the ones every other step applies and a problem names the file it came from."""
+    with tempfile.TemporaryDirectory() as scratch:
+        for source, part in rows.groupby("source"):
+            part[EXTRACT_COLUMNS].to_csv(Path(scratch) / (source if source.endswith(".csv") else source + ".csv"), index=False, encoding="utf-8", lineterminator="\n")
+        return eb.collect_extraction(scratch, expected, fulltext_status=sent)
 
 
 def check_sources(manifest, agreed, disagreements, unrunnable, adjudicated_on_disk, routed_in_agreed) -> list:
@@ -743,21 +833,34 @@ def load_inputs(root=None, with_corrections=True, need_map=True):
     missing = [c for c in EXTRACT_COLUMNS if c not in agreed.columns]
     if missing:
         raise ValueError(f"agreed.csv lacks columns {missing}")
-    on_disk = _adjudicated_papers_on_disk(paths["adjudicated"])
+    adjudicated_all, log, supersession = read_adjudication(paths)     # the re-read already supersedes its papers (paper-level): rows and log alike
+    on_disk = set(adjudicated_all["paper"])
     india_basis = None                                  # data/extraction/india_basis.csv resolves an EMPTY india (Task 20, DEV-17); absent: nothing is resolved
     if paths["india_basis"].exists():
         try:
             india_basis = indiabasis.as_lookup(indiabasis.read_table(paths["india_basis"]))
         except ValueError as err:
             raise ValueError(f"india_basis: {err}") from err
+    overrides = None                                    # data/extraction/eligibility_overrides.csv (Task 22, DEV-19); absent: nothing is overridden
+    if paths["overrides"].exists():
+        try:
+            overrides = eligibilityoverride.as_lookup(eligibilityoverride.read_table(paths["overrides"], EXCLUSION_CODES))
+        except ValueError as err:
+            raise ValueError(f"eligibility_overrides: {err}") from err
     routed_agreed = routed_papers(agreed, india_basis)
     problems = check_sources(manifest, agreed, disagreements, unrunnable, on_disk, routed_agreed)
+    routes = None
+    if not problems:
+        try:
+            routes = study_routes(paths, manifest, adjudicated_all, routed_agreed)
+        except ValueError as err:
+            problems.append(str(err))
     expected = sorted((set(disagreements["paper"]) | routed_agreed) & set(manifest["key"]))
     sent = dict(zip(manifest["key"], manifest["fulltext_status"]))
     adjudicated = pd.DataFrame(columns=EXTRACT_COLUMNS)
     if expected and on_disk:
         try:
-            adjudicated = eb.collect_extraction(paths["adjudicated"], expected, fulltext_status=sent)
+            adjudicated = _validated(adjudicated_all, expected, sent)
         except ValueError as err:
             problems.append(f"adjudicated rows: {err}")
     if problems:
@@ -766,7 +869,6 @@ def load_inputs(root=None, with_corrections=True, need_map=True):
     year = dict(zip(*(_read(paths["pool"])[c] for c in ("key", "year")))) if paths["pool"].exists() else {}
     rows["year"] = [year.get(p, "") if t == "paper" else "" for p, t in zip(rows["paper"], rows["row_type"])]
     india_problems = indiabasis.coverage_problems(rows[rows["row_type"] == "paper"], india_basis) if india_basis is not None else []
-    log = _read(paths["log"]) if paths["log"].exists() else pd.DataFrame(columns=LOG_COLUMNS)
     kept_log, log_problems = clean_log(log, disagreements, routed_agreed | set(disagreements["paper"]))
     retracted, unreachable, checked, retraction_problems = read_retractions(paths["retractions"], manifest["key"])
     problems = (india_problems + log_problems + check_log_against_rows(kept_log, rows) + check_rows_against_log(kept_log, agreed, adjudicated)
@@ -776,8 +878,8 @@ def load_inputs(root=None, with_corrections=True, need_map=True):
     kwargs = {"rows": rows, "adjudicated": set(adjudicated["paper"]), "retracted": retracted,
               "population_map": _read(paths["map"]) if need_map else None,
               "corrections": _read(paths["corrections"]) if with_corrections and paths["corrections"].exists() else None,
-              "settlements": _read(paths["settlements"]) if paths["settlements"].exists() else None, "india_basis": india_basis}
-    return kwargs, {"log": kept_log, "unrunnable": set(unrunnable["paper"]), "manifest": manifest,
+              "settlements": _read(paths["settlements"]) if paths["settlements"].exists() else None, "india_basis": india_basis, "overrides": overrides}
+    return kwargs, {"log": kept_log, "unrunnable": set(unrunnable["paper"]), "manifest": manifest, "routes": routes, "supersession": supersession,
                     "retraction_unreachable": unreachable, "retraction_checked_on": checked}
 
 
@@ -794,8 +896,13 @@ def build(root=None) -> dict:
     for name, frame in (("records.csv", tables.records), ("paper_status.csv", status), ("exclusions.csv", tables.exclusions),
                         ("unresolved.csv", tables.unresolved), ("adjudication_log.csv", notes["log"])):
         frame.to_csv(out / name, index=False, encoding="utf-8", lineterminator="\n")
-    return {**tables.counts, "retraction_unreachable": notes["retraction_unreachable"], "retraction_checked_on": notes["retraction_checked_on"],
-            "adjudicated_papers": len(kwargs["adjudicated"]), "log_rows": len(notes["log"])}
+    summary = {**tables.counts, "coded_include_papers": int((notes["routes"]["eligibility"] == "include").sum()),
+               "retraction_unreachable": notes["retraction_unreachable"], "retraction_checked_on": notes["retraction_checked_on"],
+               "adjudicated_papers": len(kwargs["adjudicated"]), "log_rows": len(notes["log"])}
+    # THE NUMBER EVERY LATER TABLE USES comes from here, not from prose: `included_papers` is what reconcile counts as included (the rule's and the table's decisions,
+    # a paper with no association row refused), `coded_include_papers` is the readers' and adjudicator's raw count of `include` (outputs/included_set.csv).
+    pd.DataFrame(list(summary.items()), columns=["measure", "value"]).to_csv(out / "reconcile_counts.csv", index=False, encoding="utf-8", lineterminator="\n")
+    return summary
 
 
 def main(argv):

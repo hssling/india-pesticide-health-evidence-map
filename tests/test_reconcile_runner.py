@@ -6,6 +6,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from pem import eligibilityoverride as eo
 from pem.check import AUTHOR_FIELD_COLUMNS, author_key
 from pem.evidence import EXTRACT_COLUMNS
 from pem.linkage import RECORD_COLUMNS, register_to_studies
@@ -378,10 +379,17 @@ def write_csv(path, rows, header):
         writer.writerows(rows)
 
 
+LOG_HEADER = ["key", "field", "pass1", "pass2", "decision", "reason"]
+RETURNED = ("data_raw", "extraction", "adjudication", "returned")
+REREAD = ("data_raw", "extraction", "reread", "adjudication")
+
+
 def make_root(tmp_path, agreed=(), adjudicated=(), disagreements=(), unrunnable=(), log=(), retractions=None, pmap_rows=None,
-              corrections=None, settlements=None, manifest_extra=()):
-    """A repository root holding what Tasks 6, 8 and 9 leave behind. `agreed` and `adjudicated` are lists of extraction rows;
-    the manifest lists every paper in either, plus `manifest_extra`."""
+              corrections=None, settlements=None, manifest_extra=(), reread=(), reread_log=(), overrides=None):
+    """A repository root holding what Tasks 6, 8 and 9 leave behind, in the layout of the real study: the adjudication is the returned files of
+    data_raw/extraction/adjudication/returned (rows and log) and the re-read beside them, and the papers both readers agreed on are in agreed.csv only.
+    `agreed`, `adjudicated` and `reread` are lists of extraction rows (`reread` supersedes the same papers of `adjudicated`); `log` and `reread_log` are log lines;
+    the manifest lists every paper in either, plus `manifest_extra`; `overrides` (rows of the eligibility-override table) is written only when given."""
     ex = tmp_path / "data" / "extraction"
     papers = {}
     for r in list(agreed) + list(adjudicated):
@@ -393,10 +401,14 @@ def make_root(tmp_path, agreed=(), adjudicated=(), disagreements=(), unrunnable=
     write_csv(ex / "agreed.csv", list(agreed), EXTRACT_COLUMNS)
     write_csv(ex / "disagreements.csv", list(disagreements), eb.DISAGREEMENT_COLUMNS)
     write_csv(ex / "rule_unrunnable.csv", list(unrunnable), eb.UNRUNNABLE_COLUMNS)
-    if adjudicated:
-        write_csv(ex / "adjudicated" / "rows.csv", list(adjudicated), EXTRACT_COLUMNS)
+    returned = tmp_path.joinpath(*RETURNED)
+    write_csv(returned / "adj_test_rows.csv", list(adjudicated), EXTRACT_COLUMNS)      # a header-only file when nothing was adjudicated
     if log:
-        write_csv(ex / "adjudication.csv", list(log), ["key", "field", "pass1", "pass2", "decision", "reason"])
+        write_csv(returned / "adj_test_log.csv", list(log), LOG_HEADER)
+    write_csv(tmp_path.joinpath(*REREAD) / "reread_adj_rows.csv", list(reread), EXTRACT_COLUMNS)
+    write_csv(tmp_path.joinpath(*REREAD) / "reread_adj_log.csv", list(reread_log), LOG_HEADER)
+    if overrides is not None:
+        write_csv(ex / "eligibility_overrides.csv", list(overrides), eo.TABLE_COLUMNS)
     labels = list(dict.fromkeys(r["population"] for r in list(agreed) + list(adjudicated) if r["row_type"] == "paper"))
     write_csv(ex / "population_map.csv", pmap_rows if pmap_rows is not None else
               [{"label": label, "population_id": label, "reason": ""} for label in labels], ["label", "population_id", "reason"])
