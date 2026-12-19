@@ -144,7 +144,7 @@ def load_paper_rows(root):
     """({paper: paper row of the merged study rows, both routes}, {population label: population_id} or None if 08 has not been run)."""
     root = Path(root)
     runner = importlib.import_module("15_reread_merge")
-    rows, _ = rereadmerge.merge_reread(root / runner.RETURNED, root / runner.REREAD)
+    rows, _ = rereadmerge.merge_reread(root / runner.RETURNED, [(n, r) for n, r, _ in rereadmerge.present_rereads(root)])
     rows = pd.concat([rows, rereadmerge.read_agreed(root / runner.AGREED)], ignore_index=True)
     papers = {r["paper"]: r for r in rows[rows["row_type"] == "paper"].to_dict("records")}
     path = root / "data" / "extraction" / "population_map.csv"

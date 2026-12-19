@@ -20,7 +20,12 @@ from pem.evidence import EXTRACT_COLUMNS
 RETURNED_GLOB = "*_rows.csv"
 REREAD_SOURCE = "reread"
 ROW_COLUMNS = EXTRACT_COLUMNS + ["source"]
-LOG_COLUMNS = ["paper", "original_file", "original_rows", "reread_rows", "original_eligibility", "reread_eligibility", "verdict_changed"]
+FIRST_LOG_COLUMNS = ["paper", "original_file", "original_rows", "reread_rows", "original_eligibility", "reread_eligibility", "verdict_changed"]
+LOG_COLUMNS = FIRST_LOG_COLUMNS + ["reread"]
+# The re-read rounds, in the order they are merged (Task 24, DEV-21): each lives in data_raw/extraction/<name>/adjudication/. The first is the re-read of the four
+# repaired full texts (DEV-11); `reread_02` is the targeted round of two more papers. A round that has not been run yet has no adjudicator output and is skipped.
+REREAD_ROUNDS = ("reread", "reread_02")
+ROUND_ROWS, ROUND_LOG = "reread_adj_rows.csv", "reread_adj_log.csv"
 
 
 def _read_rows(path):
@@ -62,26 +67,83 @@ def read_returned(returned_dir) -> pd.DataFrame:
     return rows
 
 
-def merge_reread(returned_dir, reread_path) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """(the adjudicated rows with the re-read superseding, the supersession log). ROW_COLUMNS and LOG_COLUMNS; one log row per superseded paper.
-    ValueError if a re-read paper was never adjudicated, or has not exactly one paper row. Reads only: no file is written or changed."""
+def round_paths(root, name):
+    """(rows path, log path) of the re-read round `name` under `root`: data_raw/extraction/<name>/adjudication/reread_adj_{rows,log}.csv."""
+    folder = Path(root) / "data_raw" / "extraction" / name / "adjudication"
+    return folder / ROUND_ROWS, folder / ROUND_LOG
+
+
+def select_rounds(candidates) -> list:
+    """[(name, rows path, log path)] of the re-read rounds to merge, from the ordered `candidates` of the same form. The first is always kept (it is the registered
+    re-read: a missing file is then the reader's error, as before). A later round is kept only when its adjudicator has returned: neither file on disk means the round
+    has not run and it is skipped with nothing read; a rows file without its log, or a log without its rows, is a half-written round and ValueError."""
+    out = []
+    for index, (name, rows, log) in enumerate(candidates):
+        rows, log = Path(rows), Path(log)
+        if index and not rows.exists() and not log.exists():
+            continue
+        if index and rows.exists() != log.exists():
+            raise ValueError(f"{name}: the adjudication holds {'rows without its log' if rows.exists() else 'a log without its rows'} "
+                             f"({rows.name} / {log.name}): a round is read whole or not at all")
+        out.append((name, rows, log))
+    return out
+
+
+def present_rereads(root, rounds=REREAD_ROUNDS) -> list:
+    """`select_rounds` over the standard layout of `round_paths` under `root`."""
+    return select_rounds([(name, *round_paths(root, name)) for name in rounds])
+
+
+def _named(rereads) -> list:
+    """[(name, path)] from a path, or an ordered list of paths or (name, path). A bare path is named `reread` if it is the first, else `reread_<nn>` by position."""
+    if isinstance(rereads, (str, Path)):
+        rereads = [rereads]
+    out = []
+    for index, item in enumerate(rereads):
+        name, path = item if isinstance(item, tuple) else (REREAD_ROUNDS[0] if index == 0 else f"reread_{index + 1:02d}", item)
+        out.append((name, path))
+    if len({name for name, _ in out}) != len(out):
+        raise ValueError(f"two re-reads share a name: {[name for name, _ in out]}")
+    return out
+
+
+def merge_reread(returned_dir, rereads) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(the adjudicated rows with the re-reads superseding, the supersession log). ROW_COLUMNS and LOG_COLUMNS; one log row per superseded paper, its `reread` column
+    naming the re-read that replaced it. `rereads` is one path or an ORDERED list of paths or (name, path): each re-read's papers replace the returned papers, rows
+    taking `source` = the re-read's name. ValueError if a re-read paper was never adjudicated, has not exactly one paper row, or is in two re-reads. Reads only: no file
+    is written or changed."""
     original = read_returned(returned_dir)
-    reread = _read_rows(reread_path)
-    reread["source"] = REREAD_SOURCE
-    new_verdict = _one_paper_row(reread, "re-read rows")
     old_verdict = _one_paper_row(original, "returned adjudication rows")
-    unknown = sorted(set(new_verdict) - set(old_verdict))
-    if unknown:
-        raise ValueError(f"the re-read holds papers that were never adjudicated, so there is nothing to supersede: {unknown}")
-    log = []
-    for paper in sorted(new_verdict):
-        dropped = original[original["paper"] == paper]
-        log.append({"paper": paper, "original_file": dropped["source"].iloc[0], "original_rows": len(dropped),
-                    "reread_rows": int((reread["paper"] == paper).sum()), "original_eligibility": old_verdict[paper],
-                    "reread_eligibility": new_verdict[paper], "verdict_changed": "yes" if old_verdict[paper] != new_verdict[paper] else "no"})
-    kept = original[~original["paper"].isin(set(new_verdict))]
-    rows = pd.concat([kept, reread], ignore_index=True)[ROW_COLUMNS]
+    log, frames, seen = [], [], {}
+    for name, path in _named(rereads):
+        reread = _read_rows(path)
+        reread["source"] = name
+        new_verdict = _one_paper_row(reread, f"re-read rows ({name})")
+        unknown = sorted(set(new_verdict) - set(old_verdict))
+        if unknown:
+            raise ValueError(f"the re-read holds papers that were never adjudicated, so there is nothing to supersede: {unknown}")
+        twice = sorted(p for p in new_verdict if p in seen)
+        if twice:
+            raise ValueError(f"a paper is in more than one re-read: {[(p, seen[p], name) for p in twice]}")
+        seen.update({p: name for p in new_verdict})
+        for paper in sorted(new_verdict):
+            dropped = original[original["paper"] == paper]
+            log.append({"paper": paper, "original_file": dropped["source"].iloc[0], "original_rows": len(dropped),
+                        "reread_rows": int((reread["paper"] == paper).sum()), "original_eligibility": old_verdict[paper],
+                        "reread_eligibility": new_verdict[paper], "verdict_changed": "yes" if old_verdict[paper] != new_verdict[paper] else "no",
+                        "reread": name})
+        frames.append(reread)
+    kept = original[~original["paper"].isin(set(seen))]
+    rows = pd.concat([kept] + frames, ignore_index=True)[ROW_COLUMNS]
     return rows, pd.DataFrame(log, columns=LOG_COLUMNS)
+
+
+def committed_log(log) -> pd.DataFrame:
+    """The supersession log as outputs/reread_supersession_log.csv holds it: the `reread` column is written only once a round beyond the first has superseded a
+    paper. While the first re-read is the only one the file keeps the seven columns it was committed with (the column would repeat one value on every row)."""
+    if set(log["reread"]) <= {REREAD_ROUNDS[0]}:
+        return log[FIRST_LOG_COLUMNS]
+    return log[LOG_COLUMNS]
 
 
 def counts(rows) -> dict:

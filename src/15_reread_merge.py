@@ -4,8 +4,11 @@ Run: PYTHONPATH=src python src/15_reread_merge.py   (NOT with -I: isolated mode 
 
 READS   data_raw/extraction/adjudication/returned/*_rows.csv        the returned adjudication (the audit record; never edited, rule 23)
         data_raw/extraction/reread/adjudication/reread_adj_rows.csv the re-read of the four repaired texts (DEV-11)
+        data_raw/extraction/reread_02/adjudication/reread_adj_rows.csv  the targeted second re-read (Task 24, DEV-21), read only once its adjudicator
+                                                                    has returned rows AND log (neither: the round has not run, skipped; one: refused)
         data/extraction/agreed.csv, manifest.csv                    the OTHER route: papers both readers agreed on never go to adjudication
-WRITES  outputs/reread_supersession_log.csv   one row per superseded paper: original file, original and re-read row counts and verdicts
+WRITES  outputs/reread_supersession_log.csv   one row per superseded paper: original file, original and re-read row counts and verdicts (and, once a
+                                              second re-read has superseded a paper, a `reread` column naming the round that replaced it)
         outputs/included_set.csv              every paper of the study, with its eligibility, reason, ROUTE (adjudicated | agreed) and source
 PRINTS  the counts before and after (papers, eligibility include and exclude, and the includes of each route)
 
@@ -40,19 +43,21 @@ def build(root=ROOT):
     """Merge, write the two outputs, and return (counts before, counts after, the log), the counts of both routes together (`study_counts`).
     RuntimeError if any source file changed."""
     root = Path(root)
-    returned, reread = root / RETURNED, root / REREAD
-    before_hashes = hashes(returned, reread.parent)
+    returned = root / RETURNED
+    rounds = rereadmerge.present_rereads(root)          # the first re-read, plus any later round whose adjudicator has returned (DEV-21)
+    folders = [returned] + [rows.parent for _, rows, _ in rounds]
+    before_hashes = hashes(*folders)
     original = rereadmerge.read_returned(returned)
     agreed = rereadmerge.read_agreed(root / AGREED)
     manifest = pd.read_csv(root / MANIFEST, dtype=str, keep_default_na=False)["key"]
-    rows, log = rereadmerge.merge_reread(returned, reread)
+    rows, log = rereadmerge.merge_reread(returned, [(name, path) for name, path, _ in rounds])
     before = rereadmerge.study_papers(original, agreed, manifest)
     papers = rereadmerge.study_papers(rows, agreed, manifest)
     out = root / "outputs"
     out.mkdir(parents=True, exist_ok=True)
-    log.to_csv(out / "reread_supersession_log.csv", index=False, encoding="utf-8", lineterminator="\n")
+    rereadmerge.committed_log(log).to_csv(out / "reread_supersession_log.csv", index=False, encoding="utf-8", lineterminator="\n")
     papers.to_csv(out / "included_set.csv", index=False, encoding="utf-8", lineterminator="\n")
-    if hashes(returned, reread.parent) != before_hashes:
+    if hashes(*folders) != before_hashes:
         raise RuntimeError("a returned or re-read adjudication file changed during the merge: the audit record is broken")
     return rereadmerge.study_counts(before), rereadmerge.study_counts(papers), log
 
@@ -64,7 +69,7 @@ def main(argv):
     before, after, log = build()
     print("before:", before)
     print("after: ", after)
-    print(log.to_string(index=False))
+    print(rereadmerge.committed_log(log).to_string(index=False))
 
 
 if __name__ == "__main__":

@@ -13,6 +13,8 @@ INPUTS (all under data/ or outputs/, committed values; no source text):
                                           never edited (standing rule 23). Read through `pem.rereadmerge`, which also applies the RE-READ
   data_raw/extraction/reread/adjudication/reread_adj_rows.csv         of the four repaired full texts as a paper-level replacement at read time (Task 17, DEV-11); the paper is then in
                                           the study once, on one of its two routes (adjudicated, or agreed.csv for a paper both readers agreed on: `study_routes`)
+  data_raw/extraction/reread_02/adjudication/reread_adj_{rows,log}.csv   the targeted second re-read (Task 24, DEV-21), merged the same way once its adjudicator has returned
+                                          BOTH files; while neither exists the round has not run and is skipped, one without the other is refused
   data_raw/extraction/adjudication/returned/*_log.csv, reread_adj_log.csv   the adjudicator's log: key,field,pass1,pass2,decision,reason. The first-reading lines of a re-read paper
                                           are dropped (they describe rows that no longer exist) and the re-read's own lines are put into the same key form
   data/extraction/eligibility_overrides.csv  optional: the papers the readers or the adjudicator EXCLUDED on a ground the protocol states and the deposited rule keeps (Task 22,
@@ -564,6 +566,7 @@ def _paths(root):
     ex = root / "data" / "extraction"
     return {"manifest": ex / "manifest.csv", "agreed": ex / "agreed.csv", "disagreements": ex / "disagreements.csv",
             "unrunnable": ex / "rule_unrunnable.csv", "returned": root / RETURNED, "reread": root / REREAD, "reread_log": root / REREAD_LOG,
+            "rounds": [("reread", root / REREAD, root / REREAD_LOG)] + [(n, *rereadmerge.round_paths(root, n)) for n in rereadmerge.REREAD_ROUNDS[1:]],
             "overrides": root / eligibilityoverride.TABLE_PATH, "map": ex / "population_map.csv", "settlements": ex / "name_settlements.csv",
             "corrections": root / "data" / "verification" / "corrections.csv", "retractions": root / "outputs" / "retractions.csv",
             "india_basis": root / indiabasis.TABLE_PATH, "normalisation": root / NORMALISATION_PATH, "log_exceptions": root / EXCEPTIONS_PATH,
@@ -598,20 +601,25 @@ def _read_log(path) -> pd.DataFrame:
 
 
 def read_adjudication(paths):
-    """(the adjudicated rows with the re-read superseding, as `rereadmerge.merge_reread` reads them, with a `source` column; the adjudication log; the supersession
-    log). The log is every returned `*_log.csv` WITHOUT the first-reading lines of a re-read paper (they describe rows that no longer exist) plus the re-read's own
-    log, its keys in the returned form. Nothing is written. ValueError if the returned folder, the re-read or its log is missing."""
+    """(the adjudicated rows with the re-reads superseding, as `rereadmerge.merge_reread` reads them, with a `source` column; the adjudication log; the supersession
+    log). The log is every returned `*_log.csv` WITHOUT the first-reading lines of a re-read paper (they describe rows that no longer exist) plus each re-read's own
+    log, its keys in the returned form. The first re-read is required; a later one (`reread_02`, Task 24, DEV-21) is read once its adjudicator has returned rows and log
+    and skipped, with nothing read, while it has not (`rereadmerge.select_rounds`). Nothing is written. ValueError if the returned folder, the first re-read or its log
+    is missing, or a later round holds one of its two files only."""
     for name in ("returned", "reread", "reread_log"):
         if not paths[name].exists():
             raise ValueError(f"{paths[name]} is missing")
-    rows, supersession = rereadmerge.merge_reread(paths["returned"], paths["reread"])
+    rounds = rereadmerge.select_rounds(paths["rounds"] if "rounds" in paths else [("reread", paths["reread"], paths["reread_log"])])
+    rows, supersession = rereadmerge.merge_reread(paths["returned"], [(name, rows_path) for name, rows_path, _ in rounds])
     superseded = set(supersession["paper"])
     first = [_read_log(p) for p in sorted(paths["returned"].glob(LOG_GLOB))]
     first = pd.concat(first, ignore_index=True) if first else pd.DataFrame(columns=LOG_COLUMNS)
     first = first[~first["key"].map(lambda k: str(k).split("|")[0].strip()).isin(superseded)]
-    again = _read_log(paths["reread_log"])
-    again = again.assign(key=again["key"].map(_reread_key))
-    return rows, pd.concat([first, again], ignore_index=True), supersession
+    again = []
+    for _, _, log_path in rounds:
+        part = _read_log(log_path)
+        again.append(part.assign(key=part["key"].map(_reread_key)))
+    return rows, pd.concat([first] + again, ignore_index=True), supersession
 
 
 def _validated(rows, expected, sent) -> pd.DataFrame:
