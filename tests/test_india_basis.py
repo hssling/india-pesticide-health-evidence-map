@@ -311,6 +311,9 @@ def test_the_resolution_refuses_a_blocked_paper_the_table_does_not_cover():
         build17.resolution(rows, set(), {"A": "agreed", "B": "agreed"}, table)
     out = build17.resolution(rows, set(), {"A": "agreed", "B": "agreed"}, table_of(entry("A", "nlm_mesh"), entry("B", "affiliation_only")))
     assert out[["paper", "basis", "rule_india", "status"]].values.tolist() == [["A", "nlm_mesh", "yes", "included"], ["B", "affiliation_only", "yes", "included"]]
+    rows3 = frame([paper_row("A", india=""), assoc_row("A"), paper_row("C", india=""), assoc_row("C")])
+    no = build17.resolution(rows3, set(), {"A": "agreed", "C": "agreed"}, table_of(entry("A", "nlm_mesh"), {**entry("C", "nlm_mesh"), "india": "no"}))
+    assert no[["paper", "table_india", "rule_india", "status", "reason"]].values.tolist() == [["A", "yes", "yes", "included", "include"], ["C", "no", "no", "excluded", "not_india"]]
 
 
 def test_pubmed_is_asked_once_by_bare_pmid_with_the_contact_free_client_and_then_the_file_is_read(tmp_path, monkeypatch):
@@ -495,3 +498,19 @@ def test_rerunning_the_build_reproduces_both_committed_files_byte_for_byte():
             f.write_bytes(data)                                                      # the working tree is left as it was, whatever happened
     unix = lambda blobs: {f: data.replace(b"\r\n", b"\n") for f, data in blobs.items()}   # a Windows checkout holds CRLF where the build writes LF: no other normalisation
     assert unix(after) == unix(before)
+
+
+@needs_raw
+@pytest.mark.skipif(not PUBMED, reason="needs the PubMed efetch file under data_raw/india_basis/ (git-ignored)")
+def test_the_build_stamps_the_date_it_is_given_and_today_when_it_is_given_none():
+    import datetime
+    before = {f: f.read_bytes() for f in (TABLE_FILE, RESOLUTION_FILE)}
+    try:
+        build17.build(ROOT, checked_on="2020-01-02")
+        given = set(pd.read_csv(TABLE_FILE, dtype=str)["checked_on"])
+        build17.build(ROOT)
+        default = set(pd.read_csv(TABLE_FILE, dtype=str)["checked_on"])
+    finally:
+        for f, data in before.items():
+            f.write_bytes(data)
+    assert given == {"2020-01-02"} and default == {datetime.date.today().isoformat()}
