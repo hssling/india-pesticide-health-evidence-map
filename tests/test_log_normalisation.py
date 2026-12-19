@@ -160,6 +160,9 @@ def test_n4_a_paper_alone_names_a_row_only_where_the_paper_has_exactly_one_assoc
     wrong = make_root(tmp_path / "w", adjudicated=[paper_row("pmid:1"), assoc_row("pmid:1")], disagreements=[dispute("pmid:1", "state", p1="a", p2="b")],
                       log=[log_row("pmid:1", "state", "Kerala"), log_row("pmid:1", "direction", "inverse")])
     assert "the log decides 'inverse' but the row to be analysed says 'positive'" in build_failure(wrong)
+    unnamed = make_root(tmp_path / "u", adjudicated=[paper_row("pmid:1"), assoc_row("pmid:1")], disagreements=[dispute("pmid:1", "state", p1="a", p2="b")],
+                        log=[log_row("pmid:1", "state", "Kerala"), log_row("pmid:1", "agreed:estimate", "2.1")])
+    assert "agreed:estimate" in build_failure(unnamed) and "key must be" in build_failure(unnamed)        # an `agreed:` line must name its row; only `notes` may name the paper
     two = make_root(tmp_path / "2", adjudicated=[paper_row("pmid:1"), assoc_row("pmid:1"), assoc_row("pmid:1", "endosulfan")],
                     disagreements=[dispute("pmid:1", "state", p1="a", p2="b")], log=[log_row("pmid:1", "state", "Kerala"), log_row("pmid:1", "direction", "inverse")])
     rec.build(two)                                                                                # two rows: the line names none, so it is a note
