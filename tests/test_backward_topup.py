@@ -89,7 +89,7 @@ def test_the_seven_agreed_route_papers_are_the_ones_the_brief_names():
     """SKIPS on a clean checkout (needs data_raw/ and the extraction files)."""
     included = prov.load_included(ROOT)
     assert prov.source_papers(included, "agreed") == sorted(f"pmid:{n}" for n in (11574106, 21992855, 22899726, 24584466, 29027484, 33049096, 33894333))
-    assert len(prov.source_papers(included)) == 129
+    assert len(prov.source_papers(included)) == 127          # 129 before the targeted round excluded two (DEV-21)
 
 
 # A table measured by hand BEFORE the top-up was run. It lives here, in the test, and not in the reusable `topup()`: it is a check on this one run.

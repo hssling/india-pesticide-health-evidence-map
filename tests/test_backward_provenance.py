@@ -236,7 +236,8 @@ def test_the_shipped_rule_drops_none_of_the_129_included_papers():
     rule's permissiveness. It is the only measurement there is, and it does not validate the filter."""
     import glob
     import re
-    included = prov.source_papers(prov.load_included(ROOT))
+    from measured_on_129 import with_left
+    included = with_left(prov.source_papers(prov.load_included(ROOT)))          # the 129 DEV-14 and DEV-15 measured: the two the targeted round excluded are put back
     index = pd.read_csv(ROOT / "data" / "screening" / "batch_index.csv", dtype=str, keep_default_na=False)
     key_of = dict(zip(index.loc[index["pass"] == "1", "batch_id"], index.loc[index["pass"] == "1", "key"]))
     stored = {}

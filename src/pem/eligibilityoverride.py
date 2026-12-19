@@ -20,6 +20,15 @@ phrases are the readers' own outcome wording as the rule matched it ("cancer", "
 THE EXCLUSION CODE. `reason` is the code the paper is excluded under (one of the frozen exclusion codes). Where the reader's own code is one of them the
 table must say the same: the table settles a conflict, it does not re-code a reader. Where it is not (`no_pesticide_exposure`), the table carries it to
 the frozen code, as DEV-4 and DEV-14 carry that word at title and abstract.
+
+PROVISIONAL ROWS (Task 25, DEV-22). Two papers are the AUTHOR'S call, not the plan's: both readers coded them `exclude` and the deposited rule keeps them, but whether
+the outcome is in scope turns on a judgement the plan does not make (a sperm DNA-fragmentation test is in scope only if it was a comet assay; a tumour gene-mutation status
+among cancer patients). They are held in a SECOND table, `data/extraction/eligibility_overrides_provisional.csv` (PROVISIONAL_COLUMNS: the six columns above plus
+`author_question`, the question the author is asked), so that the six rows DEV-19 settled keep their meaning and their columns. It is read as strictly as the first
+(`read_table(..., provisional=True)`), applied in the same ONE state and refused as stale in every other, and a paper may be in at most one of the two tables
+(`merge_lookups`). What differs is the mark: `decided_by` is `DECIDED_BY_PROVISIONAL` wherever it is written (paper_status.csv), `is_provisional` recognises it, and
+`provisional_rows` is the ONE function that lists the provisional rows (the author-hold builder reads it). The readers' own exclusion is what is applied: the author may
+reverse it, which will be a DEV entry, and the table then loses the row.
 """
 import datetime
 import re
@@ -30,10 +39,14 @@ import pandas as pd
 from pem.evidence import (_BIOMARKER, _CANCER, _CHILD, _CHILD_FUNCTION, _CHILD_ONLY_TUMOUR, _CHILDREN_AS_COVARIATE, _DEMENTIA, _FUNCTION, _HAEM,
                           _MND, _NEURODEV, _NEUROPATHY, _PARKINSON, OUTCOME_GROUPS, outcome_group)
 
+ROOT = Path(__file__).resolve().parents[2]
 TABLE_PATH = Path("data") / "extraction" / "eligibility_overrides.csv"
 TABLE_COLUMNS = ["paper", "decision", "reason", "protocol_basis", "rule_group", "rule_matched_phrase", "checked_on"]
 DECISION = "exclude"
 DECIDED_BY = "eligibility override (DEV-19)"
+PROVISIONAL_PATH = Path("data") / "extraction" / "eligibility_overrides_provisional.csv"
+PROVISIONAL_COLUMNS = TABLE_COLUMNS + ["author_question"]
+DECIDED_BY_PROVISIONAL = "eligibility override (DEV-22, PROVISIONAL pending author check)"
 BIOMARKER_LAYER = "biomarker"
 RULE_GROUPS = tuple(OUTCOME_GROUPS) + (BIOMARKER_LAYER,)
 SEPARATOR = "; "
@@ -89,12 +102,13 @@ def trace_phrase(outcome) -> tuple:
     return group, SEPARATOR.join(phrases)
 
 
-def table_problems(table, exclusion_codes) -> list:
+def table_problems(table, exclusion_codes, columns=None) -> list:
     """Every problem with a loaded table, as text: wrong columns, a blank or repeated paper key, a decision that is not `exclude`, a `reason` that is not
     one of `exclusion_codes`, a `protocol_basis` that is not one or more `docs/ANALYSIS_PLAN.md L<n>[-<m>]` citations (joined by `; `), a `rule_group`
-    outside the ten outcome groups and `biomarker`, no matched phrase, a `checked_on` that is not an ISO date."""
-    if list(table.columns) != TABLE_COLUMNS:
-        return [f"the columns are {list(table.columns)}, not {TABLE_COLUMNS}"]
+    outside the ten outcome groups and `biomarker`, no matched phrase, a `checked_on` that is not an ISO date. `columns` is TABLE_COLUMNS, or PROVISIONAL_COLUMNS for the provisional table (which must also give an `author_question`)."""
+    columns = TABLE_COLUMNS if columns is None else columns
+    if list(table.columns) != columns:
+        return [f"the columns are {list(table.columns)}, not {columns}"]
     problems = []
     for paper in sorted(table.loc[table["paper"].duplicated(), "paper"].unique()):
         problems.append(f"{paper}: more than one row")
@@ -116,21 +130,51 @@ def table_problems(table, exclusion_codes) -> list:
             datetime.date.fromisoformat(row["checked_on"])
         except ValueError:
             problems.append(f"{paper}: checked_on {row['checked_on']!r} is not an ISO date")
+        if "author_question" in row and not row["author_question"].strip():
+            problems.append(f"{paper}: a provisional row has no author_question: what the author is asked is the reason it is provisional")
     return problems
 
 
-def read_table(path, exclusion_codes) -> pd.DataFrame:
-    """The committed table, strictly: ValueError naming every problem of `table_problems`."""
+def read_table(path, exclusion_codes, provisional=False) -> pd.DataFrame:
+    """The committed table, strictly: ValueError naming every problem of `table_problems` (`provisional`: the provisional table's columns)."""
     table = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8")
-    problems = table_problems(table, exclusion_codes)
+    problems = table_problems(table, exclusion_codes, PROVISIONAL_COLUMNS if provisional else TABLE_COLUMNS)
     if problems:
         raise ValueError(f"{Path(path).name}: " + "; ".join(problems))
     return table
 
 
-def as_lookup(table) -> dict:
-    """{paper: table row as a dict}. None stays None (no table: nothing is overridden)."""
-    return None if table is None else {r["paper"]: r for r in table.to_dict("records")}
+def as_lookup(table, provisional=False) -> dict:
+    """{paper: table row as a dict}. None stays None (no table: nothing is overridden). With `provisional`, every row carries `provisional` True (the rows of the first
+    table carry no such key: `entry.get("provisional")` is the one way to ask)."""
+    if table is None:
+        return None
+    return {r["paper"]: ({**r, "provisional": True} if provisional else r) for r in table.to_dict("records")}
+
+
+def merge_lookups(final, provisional) -> dict | None:
+    """One lookup from the two tables' (None where a table is absent); None if both are. ValueError if a paper is in both: a paper is settled by the plan or held for the
+    author, not both."""
+    if final is None and provisional is None:
+        return None
+    both = sorted(set(final or {}) & set(provisional or {}))
+    if both:
+        raise ValueError(f"{both} are in both eligibility_overrides.csv and eligibility_overrides_provisional.csv: a paper is settled by the plan or held for the author, not both")
+    return {**(final or {}), **(provisional or {})}
+
+
+def is_provisional(decided_by) -> bool:
+    """True for the `decided_by` a provisional row writes."""
+    return decided_by == DECIDED_BY_PROVISIONAL
+
+
+def provisional_rows(exclusion_codes, root=ROOT) -> pd.DataFrame:
+    """THE ONE LISTING of the provisional rows (PROVISIONAL_COLUMNS), as the committed table holds them, read strictly (`read_table`); an empty frame when the table does not
+    exist. `exclusion_codes` are the frozen exclusion codes (`09_reconcile.EXCLUSION_CODES`). The author-hold builder reads this."""
+    path = Path(root) / PROVISIONAL_PATH
+    if not path.exists():
+        return pd.DataFrame(columns=PROVISIONAL_COLUMNS)
+    return read_table(path, exclusion_codes, provisional=True)
 
 
 def trace_problem(entry, outcome) -> str | None:

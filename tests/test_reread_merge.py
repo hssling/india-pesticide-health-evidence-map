@@ -183,8 +183,9 @@ def test_the_real_study_counts_over_both_routes():
     original = rereadmerge.read_returned(returned)
     agreed = rereadmerge.read_agreed(_AGREED)
     manifest = pd.read_csv(ROOT / "data" / "extraction" / "manifest.csv", dtype=str, keep_default_na=False)["key"]
-    assert rereadmerge.counts(original) == {"papers": 190, "rows": 453, "include": 121, "exclude": 69}
-    assert rereadmerge.counts(rows) == {"papers": 190, "rows": 460, "include": 122, "exclude": 68}
+    # the returned folder holds adj_gap_01 (DEV-21: pmid:38449835, one paper, one row, EXCLUDE) since the targeted round: 190 -> 191 papers, 453 -> 454 rows, 69 -> 70 exclude
+    assert rereadmerge.counts(original) == {"papers": 191, "rows": 454, "include": 121, "exclude": 70}
+    assert rereadmerge.counts(rows) == {"papers": 191, "rows": 461, "include": 122, "exclude": 69}
     assert len(manifest) == 199 and len(agreed[agreed["row_type"] == "paper"]) == 9
     assert rereadmerge.study_counts(rereadmerge.study_papers(original, agreed, manifest)) == {
         "papers": 199, "include": 128, "exclude": 71, "include_adjudicated": 121, "include_agreed": 7}

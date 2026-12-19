@@ -1,0 +1,3 @@
+paper,evidence
+pmid:33090952,adj_abs_22_log.csv:pmid:33090952/rule_verdict
+pmid:35050157,adj_full_10_log.csv:pmid:35050157 | tricyclazole | other_solid_cancer/agreed:row

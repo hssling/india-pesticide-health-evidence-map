@@ -376,7 +376,7 @@ def test_the_two_papers_with_a_held_full_text_that_name_no_india_term_stay_affil
 def test_every_table_paper_is_an_included_paper_of_the_study_and_no_title_or_text_is_stored():
     included = set(included_set().loc[lambda t: t["eligibility"] == "include", "paper"])
     table = committed_table()
-    assert set(table["paper"]) <= included and len(included) == 129
+    assert set(table["paper"]) <= included and len(included) == 127          # 129 when the table was built; the targeted round (DEV-21) excluded two, neither in the table
     assert table.shape[1] == 5 and set(table["evidence"]) <= {"", "India"}          # a term or a descriptor name, never a sentence
 
 
@@ -405,7 +405,11 @@ def test_the_figures_deviations_states_are_the_figures_of_the_committed_table():
     assert re.search(r"the other 34 \((\d+) abstract-only, (\d+) full text\)", row).groups() == ("31", "3")
     assert "**6 of the 34 carry India in the paper's own words or in NLM's indexing**" in row and f"**{n_affiliation} rest on author affiliation alone**" in row
     stated = [tuple(int(x) for x in m.groups()) for m in re.finditer(r"(\d+) of the (\d+) included papers rest on author affiliation alone", DOC)]
-    assert stated and set(stated) == {(n_affiliation, n_included)}                  # every statement of the figure, DEV-14 and DEV-15 included, is the table's count
+    # every statement of the figure, DEV-14 and DEV-15 included, is the table's count of affiliation-only papers, over the 129 included when it was made. The targeted round
+    # (DEV-21) excluded two papers, neither in the table, so the numerator stands and the denominator is now 127: the entries still say 129 (a stale figure the controller corrects)
+    from measured_on_129 import LEFT, check
+    check()
+    assert stated and set(stated) == {(n_affiliation, n_included + len(LEFT))} and not set(LEFT) & set(table["paper"])
     assert "26 abstract-only, 2 full text" in row and "5 by the `India` MeSH descriptor" in row and "A first pass that matched the terms as substrings counted 7 and 27" in row
 
 
@@ -427,9 +431,9 @@ def test_the_extraction_form_is_unchanged_and_still_gives_india_only_yes_or_no()
 @needs_raw
 def test_the_included_set_agrees_with_the_raw_files_over_both_routes_and_the_blocked_set_is_the_34():
     rows, adjudicated, route = build17.merged_rows(ROOT)
-    build17.check_included_set(rows, ROOT)                                          # 129 includes, paper by paper, from both routes
+    build17.check_included_set(rows, ROOT)                                          # 127 includes (129 before DEV-21), paper by paper, from both routes
     papers = rows[rows["row_type"] == "paper"]
-    assert len(papers) == 199 and int((papers["eligibility"].str.strip() == "include").sum()) == 129
+    assert len(papers) == 199 and int((papers["eligibility"].str.strip() == "include").sum()) == 127
     assert int(papers["india"].map(indiabasis.is_empty).sum()) == 72
     blocked = build17.blocked_papers(rows)
     assert list(blocked["paper"]) == list(committed_table()["paper"]) and len(blocked) == 34
@@ -489,7 +493,9 @@ def scratch_root(tmp_path):
     """A throwaway root holding copies of what `build17.build` reads, so that a build writes ONLY under tmp_path. No test may write a tracked file under ROOT:
     a restore in `finally` does not run when a test run is killed, and it races any parallel run."""
     import shutil
-    for rel in ("data_raw/extraction/adjudication/returned", "data_raw/extraction/reread/adjudication", "data_raw/india_basis", "data_raw/fulltext/text"):
+    (tmp_path / "data_raw/extraction/reread_02").mkdir(parents=True)
+    shutil.copy2(ROOT / "data_raw/extraction/reread_02/readers.json", tmp_path / "data_raw/extraction/reread_02/readers.json")      # a round is checked against its readers.json
+    for rel in ("data_raw/extraction/adjudication/returned", "data_raw/extraction/reread/adjudication", "data_raw/extraction/reread_02/adjudication", "data_raw/india_basis", "data_raw/fulltext/text"):
         shutil.copytree(ROOT / rel, tmp_path / rel)
     for rel in ("data/extraction/agreed.csv", "data/search/evidence_map.yaml", "outputs/included_set.csv"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)

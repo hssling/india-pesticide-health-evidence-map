@@ -86,7 +86,13 @@ def test_the_document_states_the_ablation_the_file_holds():
 @NEEDS_DATA_RAW
 def test_the_committed_ablation_is_what_the_code_computes_from_the_stored_text():
     """The recomputation. SKIPS on a clean checkout; the pin above is what runs there. Together they make document -> file -> data one chain."""
-    fresh = prov.topical_ablation(ROOT)
+    from measured_on_129 import with_left
+    original = prov.source_papers
+    prov.source_papers = lambda included, route=None: with_left(original(included, route)) if route is None else original(included, route)
+    try:
+        fresh = prov.topical_ablation(ROOT)          # on the 129 the document measured: the two papers the targeted round excluded are put back (measured_on_129.py)
+    finally:
+        prov.source_papers = original
     assert dict(zip(fresh["measure"], fresh["value"])) == _ablation()
 
 
@@ -130,6 +136,9 @@ def test_the_country_file_lists_exactly_the_committed_included_set_route_by_rout
     included = pd.read_csv(ROOT / "outputs" / "included_set.csv", dtype=str, keep_default_na=False)
     assert included["paper"].is_unique, "included_set.csv must list each paper once"
     included = included[included["eligibility"] == "include"]
+    from measured_on_129 import LEFT, ROUTE, check
+    check()                                          # the file was made on the 129: exactly the two papers the targeted round excluded (DEV-21) are still in it
+    included = pd.concat([included, pd.DataFrame({"paper": list(LEFT), "route": ROUTE})], ignore_index=True)
     table = _country()
     assert len(included) > 0, "the included set is empty: this test would pass on two empty lists"
     assert len(table) == len(included), f"{len(table)} papers in the country file, {len(included)} in the included set"
@@ -144,9 +153,10 @@ def test_the_committed_country_check_covers_exactly_the_included_set_over_both_r
     SKIPS on a clean checkout, where the test above still holds the file to the filter and to the document."""
     included = prov.load_included(ROOT)
     table = _country()
-    assert sorted(table["paper"]) == prov.source_papers(included) and len(table) == 129
+    from measured_on_129 import with_left
+    assert sorted(table["paper"]) == with_left(prov.source_papers(included)) and len(table) == 129          # the file was made on the 129 (measured_on_129.py)
     assert sorted(table.loc[table["route"] == "agreed", "paper"]) == prov.source_papers(included, "agreed")
-    assert sorted(table.loc[table["route"] == "adjudicated", "paper"]) == prov.source_papers(included, "adjudicated")
+    assert sorted(table.loc[table["route"] == "adjudicated", "paper"]) == with_left(prov.source_papers(included, "adjudicated"))
 
 
 # --- what the document may claim about the country check (Task 19, fix round 5) ----------------------------------------------------------------

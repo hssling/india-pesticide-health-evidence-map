@@ -353,7 +353,12 @@ def test_the_committed_table_has_its_columns_holds_no_prose_and_matches_the_figu
     entry = [line for line in DOC.splitlines() if line.startswith("| DEV-20 |")]
     assert "**the one exception, 1 line**" in entry[0]
     assert len(entry) == 1 and "merge_reread" not in entry[0]
-    counts = table["rule"].value_counts()
+    # DEV-20 counted the lines it read on 19 December. The targeted round (DEV-21, Task 25) adds the lines of its two re-read papers (pmid:23543683, pmid:29450776: 12 N4 and
+    # 1 N6, listed in DEV-21's completion), which DEV-20's figures do not include: they are checked on the lines of every other paper.
+    from measured_on_129 import LEFT
+    older = table[~table["key"].map(lambda key: key.split("|")[0].strip()).isin(LEFT)]
+    assert table.drop(older.index)["rule"].value_counts().to_dict() == {"N4": 12, "N6": 1}
+    counts = older["rule"].value_counts()
     for rule in ("N1", "N2", "N3", "N4", "N5", "N6"):
         found = re.findall(rf"\*\*{rule}\*\* \((\d+) lines?\)", entry[0])
         assert found == [str(counts[rule])], (rule, found, counts[rule])
@@ -362,12 +367,8 @@ def test_the_committed_table_has_its_columns_holds_no_prose_and_matches_the_figu
 # ---- the real data ------------------------------------------------------------------------------------------------------------
 
 @needs_raw
-def test_on_the_real_log_the_only_problem_left_is_the_paper_nobody_adjudicated_and_the_table_is_what_the_log_reads_as(monkeypatch):
-    with pytest.raises(ValueError) as err:
-        rec.load_inputs(ROOT, with_corrections=False, need_map=False)
-    assert "pmid:38449835" in str(err.value) and str(err.value).count("pmid:") == 1        # the one correct refusal: routed to adjudication, never adjudicated
-    routed = rec.routed_papers
-    monkeypatch.setattr(rec, "routed_papers", lambda rows, ib=None: routed(rows, ib) - {"pmid:38449835"})        # past that refusal, to read the log stage
+def test_on_the_real_log_load_inputs_reads_everything_and_the_table_is_what_the_log_reads_as():
+    """Since the targeted round (DEV-21) pmid:38449835 is adjudicated, so `load_inputs` reads the whole real log with no problem (Task 22 and 23 left it the one refusal)."""
     kwargs, notes = rec.load_inputs(ROOT, with_corrections=False, need_map=False)
     committed = pd.read_csv(TABLE_FILE, dtype=str, keep_default_na=False)
     assert notes["normalisation"].astype(str).values.tolist() == committed.values.tolist()

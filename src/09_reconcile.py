@@ -19,6 +19,11 @@ INPUTS (all under data/ or outputs/, committed values; no source text):
                                           are dropped (they describe rows that no longer exist) and the re-read's own lines are put into the same key form
   data/extraction/eligibility_overrides.csv  optional: the papers the readers or the adjudicator EXCLUDED on a ground the protocol states and the deposited rule keeps (Task 22,
                                           DEV-19, `pem.eligibilityoverride`); applied at read time in that one state only, refused anywhere else, and decided_by names it
+  data/extraction/eligibility_overrides_provisional.csv  optional: the same, for the papers that are the AUTHOR'S call and not the plan's (Task 25, DEV-22): the readers' own exclusion is applied
+                                          PROVISIONALLY and `decided_by` says so (`eligibilityoverride.DECIDED_BY_PROVISIONAL`); `eligibilityoverride.provisional_rows` lists them
+  data/extraction/zero_row_includes.csv   optional: paper, evidence: the included papers that have NO association row by the adjudicator's own word (standing rule 14), each pointing at the
+                                          returned log line that says so (Task 25, DEV-22, `pem.zerorowinclude`); an included paper with no association row that is not listed is a problem, and
+                                          a listed paper that is not such a paper is refused as stale
   data/extraction/population_map.csv      label, population_id, reason (08_population_map.py)
   data/extraction/name_settlements.csv    optional: paper, pesticide_as_named, level, cls, reason; the adjudicator's placement of a
                                           pesticide name the tables could not resolve, at `class` or `unspecified` (an alias is a
@@ -76,8 +81,8 @@ what the rule cannot see: a reader's `duplicate_text` or `not_obtained_text` sta
 on the readers' coded exclusion (07 let it stay out of the pack only if both readers excluded it alike) and is otherwise refused; and a
 paper the rule routes (`ROUTING_CODES`) takes the adjudicator's coded eligibility and reason, and is refused until it has been
 adjudicated. A paper the rule keeps but the readers coded `exclude` is a conflict and is refused, because including it would be a
-guess, UNLESS the committed table of `pem.eligibilityoverride` settles it on a ground the registered protocol states (that table never turns a coded include into an
-exclusion, and a row for a paper in any other state is refused as stale); a rule exclusion of a paper the readers included stands (the readers supply fields, the rule decides). A retraction (any block
+guess, UNLESS the committed table of `pem.eligibilityoverride` settles it on a ground the registered protocol states, or its provisional twin holds it for the author (those tables
+never turn a coded include into an exclusion, and a row for a paper in any other state is refused as stale); a rule exclusion of a paper the readers included stands (the readers supply fields, the rule decides). A retraction (any block
 of outputs/retractions.csv) removes the paper as `retracted`: its own line in the PRISMA flow, not a full-text exclusion.
 
 THE UNIT OF A RECORD is one extracted row: record_id is `paper | pesticide as printed | outcome group` (case and spacing aside), the
@@ -103,7 +108,8 @@ table builders (`build_tables`, `reconcile_studies`) still carry an unresolved n
 WRITES (outputs/log_normalisation.csv; data/extraction/): records.csv, paper_status.csv (one row per manifest paper, for the PRISMA flow; `india_basis` is carried here as in records.csv), exclusions.csv
 (full-text exclusions only: the pool `pem.check.draw_excluded` draws from), unresolved.csv, adjudication_log.csv, and reconcile_counts.csv (measure,value: `included_papers` is
 what this step counts as included, the number every later table uses; `coded_include_papers` is the raw count of `include` in outputs/included_set.csv, which can be larger by
-the papers refused here, for example an included paper with no association row). Nothing is written unless everything is consistent: every problem found is raised together.
+the papers refused here, for example an included paper with no association row that `zero_row_includes.csv` does not name; `zero_row_included_papers` counts the ones it does, and
+`provisional_overrides_applied` the exclusions that are provisional). Nothing is written unless everything is consistent: every problem found is raised together.
 """
 import csv
 import importlib
@@ -116,7 +122,7 @@ from pathlib import Path
 import pandas as pd
 
 from import_guard import assert_pem_is_local
-from pem import eligibilityoverride, indiabasis, linkage, rereadmerge
+from pem import eligibilityoverride, indiabasis, linkage, rereadmerge, zerorowinclude
 from pem.check import VERIFY_FIELDS, _cell, verify_compare
 from pem.evidence import (_FULLTEXT_RANK, _REPORT_RANK, ASSOCIATION_COLUMNS, BIOMARKER_GROUPS, EXTRACT_COLUMNS, OUTCOME_GROUPS,
                           PAPER_COLUMNS, ROUTING_CODES, direction_rule_problem, link_reports, ohat_tier, record_layer, screen)
@@ -210,12 +216,14 @@ def _override_problem(entry, row, coded) -> str | None:
     return eligibilityoverride.trace_problem(entry, row["outcome"])
 
 
-def paper_decisions(rows, adjudicated, problems, india_basis=None, overrides=None) -> pd.DataFrame:
+def paper_decisions(rows, adjudicated, problems, india_basis=None, overrides=None, zero_rows=None) -> pd.DataFrame:
     """One row per paper: paper, status (included | excluded), reason, decided_by, matched_phrase. Problems are appended to the list.
     `overrides` (`pem.eligibilityoverride.as_lookup`, or None) settles ONE state only: the readers or the adjudicator coded the paper `exclude`, the rule keeps it and
-    does not route it. It is applied there and nowhere else, and a row for a paper in any other state is a problem (a stale override)."""
+    does not route it. It is applied there and nowhere else, and a row for a paper in any other state is a problem (a stale override). A row of the provisional table
+    (`pem.eligibilityoverride.merge_lookups`) is applied the same way and writes `decided_by` as provisional. `zero_rows` (`pem.zerorowinclude.as_lookup`, or None) names the
+    papers that may be INCLUDED with no association row; an included paper with none that is not named is a problem, and a name that is not such a paper is a stale row."""
     out = []
-    overrides, reached = overrides or {}, set()
+    overrides, reached, zero_rows, zero_reached = overrides or {}, set(), zero_rows or {}, set()
     counts = rows[rows["row_type"] == "paper"]["paper"].value_counts()
     for paper in sorted(set(rows["paper"]) - set(counts.index)):
         problems.append(f"{paper}: association rows but no paper row")
@@ -263,17 +271,31 @@ def paper_decisions(rows, adjudicated, problems, india_basis=None, overrides=Non
                 if why:
                     problems.append(f"{paper}: eligibility_overrides.csv cannot be applied: {why}")
                     continue
-                decided, status, reason, phrase = eligibilityoverride.DECIDED_BY, "excluded", entry["reason"], entry["rule_matched_phrase"]
+                decided = eligibilityoverride.DECIDED_BY_PROVISIONAL if entry.get("provisional") else eligibilityoverride.DECIDED_BY
+                status, reason, phrase = "excluded", entry["reason"], entry["rule_matched_phrase"]
         if status == "included" and paper not in assoc_papers:
-            problems.append(f"{paper}: included but has no association row")
-            continue
+            if paper not in zero_rows:
+                problems.append(f"{paper}: included but has no association row (an included paper with zero association rows is admitted only by name, in "
+                                "data/extraction/zero_row_includes.csv)")
+                continue
+            zero_reached.add(paper)
         out.append({"paper": paper, "status": status, "reason": reason, "decided_by": decided, "matched_phrase": phrase})
     held = {r["paper"]: r for r in rows[rows["row_type"] == "paper"].drop_duplicates("paper").to_dict("records")}
-    for paper in sorted(set(overrides) - reached):
+    decided_status = {r["paper"]: r["status"] for r in out}
+    for paper in sorted(set(zero_rows) - zero_reached):
         if paper not in held:
-            problems.append(f"{paper}: eligibility_overrides.csv has a row for a paper that is not in the study")
+            why = "the paper is not in the study"
+        elif paper in assoc_papers:
+            why = "the paper has association rows"
         else:
-            problems.append(f"{paper}: eligibility_overrides.csv has a row but the paper is not in the conflict it settles (readers coded it exclude, the rule keeps "
+            why = f"the paper is {decided_status.get(paper, 'not decided')}, not included"
+        problems.append(f"{paper}: zero_row_includes.csv has a row but the paper is not an included paper with no association row ({why}): a stale row")
+    for paper in sorted(set(overrides) - reached):
+        table = "eligibility_overrides_provisional.csv" if overrides[paper].get("provisional") else "eligibility_overrides.csv"
+        if paper not in held:
+            problems.append(f"{paper}: {table} has a row for a paper that is not in the study")
+        else:
+            problems.append(f"{paper}: {table} has a row but the paper is not in the conflict it settles (readers coded it exclude, the rule keeps "
                             f"it and does not route it): the readers coded {held[paper]['eligibility']!r} / {held[paper]['reason']!r}; a stale override, "
                             "which would turn a decision the readers or the rule made into one the table makes")
     return pd.DataFrame(out, columns=["paper", "status", "reason", "decided_by", "matched_phrase"])
@@ -401,12 +423,13 @@ def _problems_raise(problems):
 
 
 def build_tables(rows, population_map=None, *, adjudicated=(), corrections=None, settlements=None, retracted=None, india_basis=None,
-                 overrides=None) -> Tables:
+                 overrides=None, zero_rows=None) -> Tables:
     """Everything derived from the settled rows (EXTRACT_COLUMNS, both row types, optionally a `year` on paper rows).
 
     `adjudicated` is the set of papers whose rows are the adjudicator's; `retracted` maps paper -> retraction signal; `india_basis` is the lookup that
     resolves an EMPTY `india` (`pem.indiabasis.as_lookup`; see that module) and puts each paper's basis in the records' and the status table's `india_basis` column; `overrides` is the lookup of
-    `pem.eligibilityoverride.as_lookup` (the papers the protocol excludes and the rule keeps; see that module). With no
+    `pem.eligibilityoverride.merge_lookups` (the papers the protocol excludes and the rule keeps, and the provisional ones; see that module); `zero_rows` is `pem.zerorowinclude.as_lookup` (the included
+    papers with no association row; see that module). With no
     `population_map` it stops after deciding which papers are studies (what 08_population_map.py needs). ValueError, naming every
     problem found, rather than a guess."""
     rows = rows.astype(str).reset_index(drop=True)
@@ -414,7 +437,7 @@ def build_tables(rows, population_map=None, *, adjudicated=(), corrections=None,
         rows["year"] = ""
     adjudicated, retracted = set(adjudicated), dict(retracted or {})
     problems = []
-    decisions = paper_decisions(rows, adjudicated, problems, india_basis, overrides)
+    decisions = paper_decisions(rows, adjudicated, problems, india_basis, overrides, zero_rows)
     decisions["retraction_signal"] = ""
     basis = {r["paper"]: indiabasis.resolve_row(r, india_basis)[1] for r in rows[rows["row_type"] == "paper"].drop_duplicates("paper").to_dict("records")}
     decisions["india_basis"] = decisions["paper"].map(basis).fillna("")      # every paper's basis, so the sensitivity analysis can filter paper_status.csv too
@@ -440,7 +463,9 @@ def build_tables(rows, population_map=None, *, adjudicated=(), corrections=None,
     base = Tables(None, decisions, exclusions.reset_index(drop=True), pd.DataFrame(columns=UNRESOLVED_COLUMNS), paper_rows, assoc.reset_index(drop=True),
                   {"papers": len(decisions), "included_papers": len(included), "excluded": int((decisions["status"] == "excluded").sum()),
                    "retracted": int((decisions["status"] == "retracted").sum()),
-                   "eligibility_overrides_applied": int((decisions["decided_by"] == eligibilityoverride.DECIDED_BY).sum())})
+                   "eligibility_overrides_applied": int((decisions["decided_by"] == eligibilityoverride.DECIDED_BY).sum()),
+                   "provisional_overrides_applied": int(decisions["decided_by"].map(eligibilityoverride.is_provisional).sum()),
+                   "zero_row_included_papers": int((decisions["status"].eq("included") & ~decisions["paper"].isin(set(assoc["paper"]))).sum())})
     if population_map is None:
         _problems_raise(problems)
         return base
@@ -541,11 +566,11 @@ def _records(assoc, linked, problems):
 
 
 def reconcile_studies(papers, population_map, *, adjudicated=(), corrections=None, settlements=None, retracted=None, india_basis=None,
-                      overrides=None) -> pd.DataFrame:
+                      overrides=None, zero_rows=None) -> pd.DataFrame:
     """The association records (RECORD_FILE_COLUMNS) of the studies in `papers`: extraction rows of both kinds, from which the rule picks
     the included papers. See `build_tables` for the arguments."""
     return build_tables(papers, population_map, adjudicated=adjudicated, corrections=corrections, settlements=settlements,
-                        retracted=retracted, india_basis=india_basis, overrides=overrides).records
+                        retracted=retracted, india_basis=india_basis, overrides=overrides, zero_rows=zero_rows).records
 
 
 # ---- the files -------------------------------------------------------------------------------------------------------
@@ -556,7 +581,8 @@ def _paths(root):
     return {"manifest": ex / "manifest.csv", "agreed": ex / "agreed.csv", "disagreements": ex / "disagreements.csv",
             "unrunnable": ex / "rule_unrunnable.csv", "returned": root / RETURNED, "reread": root / REREAD, "reread_log": root / REREAD_LOG,
             "rounds": [("reread", root / REREAD, root / REREAD_LOG)] + [(n, *rereadmerge.round_paths(root, n)) for n in rereadmerge.REREAD_ROUNDS[1:]],
-            "overrides": root / eligibilityoverride.TABLE_PATH, "map": ex / "population_map.csv", "settlements": ex / "name_settlements.csv",
+            "overrides": root / eligibilityoverride.TABLE_PATH, "overrides_provisional": root / eligibilityoverride.PROVISIONAL_PATH,
+            "zero_rows": root / zerorowinclude.TABLE_PATH, "map": ex / "population_map.csv", "settlements": ex / "name_settlements.csv",
             "corrections": root / "data" / "verification" / "corrections.csv", "retractions": root / "outputs" / "retractions.csv",
             "india_basis": root / indiabasis.TABLE_PATH, "normalisation": root / NORMALISATION_PATH, "log_exceptions": root / EXCEPTIONS_PATH,
             "pool": root / "data" / "search" / "records.csv", "out": ex}
@@ -1045,18 +1071,35 @@ def load_inputs(root=None, with_corrections=True, need_map=True):
             india_basis = indiabasis.as_lookup(indiabasis.read_table(paths["india_basis"]))
         except ValueError as err:
             raise ValueError(f"india_basis: {err}") from err
-    overrides = None                                    # data/extraction/eligibility_overrides.csv (Task 22, DEV-19); absent: nothing is overridden
+    overrides = None                                    # data/extraction/eligibility_overrides.csv (Task 22, DEV-19) and its provisional twin (Task 25, DEV-22); absent: nothing is overridden
+    provisional = None
     if paths["overrides"].exists():
         try:
             overrides = eligibilityoverride.as_lookup(eligibilityoverride.read_table(paths["overrides"], EXCLUSION_CODES))
         except ValueError as err:
             raise ValueError(f"eligibility_overrides: {err}") from err
+    if paths["overrides_provisional"].exists():
+        try:
+            provisional = eligibilityoverride.as_lookup(eligibilityoverride.read_table(paths["overrides_provisional"], EXCLUSION_CODES, provisional=True), provisional=True)
+            overrides = eligibilityoverride.merge_lookups(overrides, provisional)
+        except ValueError as err:
+            raise ValueError(f"eligibility_overrides_provisional: {err}") from err
+    zero_rows = None                                    # data/extraction/zero_row_includes.csv (Task 25, DEV-22); absent: an included paper with no association row is a problem
+    if paths["zero_rows"].exists():
+        try:
+            zero_rows = zerorowinclude.as_lookup(zerorowinclude.read_table(paths["zero_rows"]))
+        except ValueError as err:
+            raise ValueError(f"zero_row_includes: {err}") from err
     log_exceptions = None                               # data/extraction/log_exceptions.csv (Task 23 fix 1, DEV-20); absent: no line is admitted by name
     if paths["log_exceptions"].exists():
         try:
             log_exceptions = read_log_exceptions(paths["log_exceptions"])
         except ValueError as err:
             raise ValueError(f"log_exceptions: {err}") from err
+    if zero_rows:
+        zero_problems = zerorowinclude.evidence_problems(zero_rows, paths["returned"], superseded=set(supersession["paper"]))
+        if zero_problems:
+            raise ValueError("zero_row_includes: " + "; ".join(zero_problems))
     routed_agreed = routed_papers(agreed, india_basis)
     problems = check_sources(manifest, agreed, disagreements, unrunnable, on_disk, routed_agreed)
     routes = None
@@ -1089,7 +1132,8 @@ def load_inputs(root=None, with_corrections=True, need_map=True):
     kwargs = {"rows": rows, "adjudicated": set(adjudicated["paper"]), "retracted": retracted,
               "population_map": _read(paths["map"]) if need_map else None,
               "corrections": _read(paths["corrections"]) if with_corrections and paths["corrections"].exists() else None,
-              "settlements": _read(paths["settlements"]) if paths["settlements"].exists() else None, "india_basis": india_basis, "overrides": overrides}
+              "settlements": _read(paths["settlements"]) if paths["settlements"].exists() else None, "india_basis": india_basis, "overrides": overrides,
+              "zero_rows": zero_rows}
     return kwargs, {"log": kept_log, "normalisation": normalisation, "unrunnable": set(unrunnable["paper"]), "manifest": manifest, "routes": routes, "supersession": supersession,
                     "retraction_unreachable": unreachable, "retraction_checked_on": checked}
 

@@ -35,7 +35,9 @@ needs_raw = pytest.mark.skipif(not RAW.is_dir(), reason="needs the returned adju
                                                        "where the committed-file tests above hold the same figures")
 
 SIX = ["pmid:22016051", "pmid:34155869", "pmid:34748567", "pmid:39367924", "pmid:39882387", "pmid:41252497"]
-UNRESOLVED_ON_REAL_DATA = {"pmid:38449835", "pmid:23543683", "pmid:29450776", "pmid:33090952", "pmid:35050157", "pmid:25647813", "pmid:20565773"}
+# what `paper_decisions` still reports on the real rows with the six-row table alone, after the targeted round settled pmid:38449835, 23543683 and 29450776 (DEV-21): the two
+# judgement calls (the provisional table, DEV-22) and the two zero-row includes (zero_row_includes.csv, DEV-22)
+UNRESOLVED_ON_REAL_DATA = {"pmid:33090952", "pmid:35050157", "pmid:25647813", "pmid:20565773"}
 OUTCOME = "serum enzyme activity in cancer patients"      # the rule reads `cancer`: other_solid_cancer, a main-layer outcome the paper does not study
 
 
@@ -357,9 +359,10 @@ def test_each_paper_of_the_table_is_a_reader_exclusion_in_the_included_set_and_t
     assert included.at["pmid:22016051", "reason"] == "no_pesticide_exposure" and included.at["pmid:39882387", "reason"] == "review"
 
 
-def test_the_included_set_still_holds_129_include_and_70_exclude_which_the_table_does_not_change():
+def test_the_included_set_holds_127_include_and_72_exclude_which_the_table_does_not_change():
+    """129 and 70 when DEV-19 was written; the targeted round (DEV-21) excluded pmid:23543683 and pmid:29450776, so 127 and 72."""
     included = pd.read_csv(INCLUDED_FILE, dtype=str, keep_default_na=False)
-    assert len(included) == 199 and (included["eligibility"] == "include").sum() == 129 and (included["eligibility"] == "exclude").sum() == 70
+    assert len(included) == 199 and (included["eligibility"] == "include").sum() == 127 and (included["eligibility"] == "exclude").sum() == 72
 
 
 def dev19():
@@ -408,19 +411,25 @@ def real_rows():
 
 
 @needs_raw
-def test_on_the_real_rows_paper_decisions_reports_the_seven_it_cannot_decide_and_the_six_overrides_apply():
+def test_on_the_real_rows_paper_decisions_reports_the_four_the_six_row_table_cannot_decide_and_the_two_new_tables_settle_them():
     paths, adjudicated, rows = real_rows()
     india = indiabasis.as_lookup(indiabasis.read_table(paths["india_basis"]))
     table = eo.as_lookup(committed_table())
     problems = []
     decisions = rec.paper_decisions(rows, set(adjudicated["paper"]), problems, india, table)
-    assert {p.split(": ")[0] for p in problems} == UNRESOLVED_ON_REAL_DATA and len(problems) == 7
+    assert {p.split(": ")[0] for p in problems} == UNRESOLVED_ON_REAL_DATA and len(problems) == 4
     applied = decisions[decisions["decided_by"] == eo.DECIDED_BY]
     assert sorted(applied["paper"]) == SIX and set(applied["status"]) == {"excluded"}
     assert (decisions["status"] == "included").sum() == 125
     before = []
     rec.paper_decisions(rows, set(adjudicated["paper"]), before, india, None)
-    assert len(before) == 13                                                              # the thirteen of the Task 20 dry run: the six are what the table settles
+    assert len(before) == 10                                                              # the six are what the table settles; the four are the two provisional and the two zero-row papers (DEV-22)
+    from pem import zerorowinclude
+    both, rest = rec.paper_decisions, []
+    merged = eo.merge_lookups(table, eo.as_lookup(eo.read_table(ROOT / eo.PROVISIONAL_PATH, rec.EXCLUSION_CODES, provisional=True), provisional=True))
+    zero = zerorowinclude.as_lookup(zerorowinclude.read_table(ROOT / zerorowinclude.TABLE_PATH))
+    done = both(rows, set(adjudicated["paper"]), rest, india, merged, zero)
+    assert rest == [] and (done["status"] == "included").sum() == 127
 
 
 @needs_raw
@@ -432,12 +441,12 @@ def test_every_row_of_the_table_is_what_the_rule_does_with_the_real_outcome_text
 
 
 @needs_raw
-def test_the_included_set_reconcile_reads_is_outputs_included_set_csv_129_include_70_exclude_over_199_papers():
+def test_the_included_set_reconcile_reads_is_outputs_included_set_csv_127_include_72_exclude_over_199_papers():
     paths, adjudicated, _ = real_rows()
     manifest = rec._read(paths["manifest"])
     routed = rec.routed_papers(rec._read(paths["agreed"]), indiabasis.as_lookup(indiabasis.read_table(paths["india_basis"])))
     routes = rec.study_routes(paths, manifest, adjudicated, routed)
     committed = pd.read_csv(INCLUDED_FILE, dtype=str, keep_default_na=False)
     pd.testing.assert_frame_equal(routes, committed)
-    assert len(routes) == 199 and (routes["eligibility"] == "include").sum() == 129 and (routes["eligibility"] == "exclude").sum() == 70
-    assert rereadmerge.study_counts(routes) == {"papers": 199, "include": 129, "exclude": 70, "include_adjudicated": 122, "include_agreed": 7}
+    assert len(routes) == 199 and (routes["eligibility"] == "include").sum() == 127 and (routes["eligibility"] == "exclude").sum() == 72
+    assert rereadmerge.study_counts(routes) == {"papers": 199, "include": 127, "exclude": 72, "include_adjudicated": 120, "include_agreed": 7}

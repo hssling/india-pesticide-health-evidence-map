@@ -27,6 +27,15 @@ N4,doi:10.21203/rs.3.rs-1341633/v1,population,"<text, 55 characters>",note: comp
 N4,pmid:15627680,agreed:population,"<text, 57 characters>","free text: declared, not compared with the row"
 N4,pmid:21120082 | OP pesticides | neuropathy,pesticide_as_named,"<text, 26 characters>",row looked up under the decided name; extra: compared with the row
 N4,pmid:22904031,row,β-hexachlorocyclohexane,note: compared with nothing
+N4,pmid:23543683,bm_comparison,none,extra: compared with the row
+N4,pmid:23543683,bm_lab_blinded,none,extra: compared with the row
+N4,pmid:23543683,bm_n_adequate,none,extra: compared with the row
+N4,pmid:23543683,bm_smoking_age,none,extra: compared with the row
+N4,pmid:23543683,comparison,unclear,extra: compared with the row
+N4,pmid:23543683,layer,none,extra: compared with the row
+N4,pmid:23543683,multi_country,no,extra: compared with the row
+N4,pmid:23543683,reason,out_of_scope_outcome,extra: compared with the row
+N4,pmid:23543683,report_type,full_paper,extra: compared with the row
 N4,pmid:23636596 | mixture of pesticides,row,mixture of pesticides,note: compared with nothing
 N4,pmid:23636596 | mixture of pesticides | adult_function,row,"present, reworked",note: compared with nothing
 N4,pmid:23636596 | mixture of pesticides | neuropathy,row,"present, null",note: compared with nothing
@@ -46,6 +55,9 @@ N4,pmid:27688820 | organophosphorus pesticide | adult_function,row added (pass 1
 N4,pmid:27688820 | organophosphorus pesticide | dementia_cognitive,direction,positive,extra: compared with the row
 N4,pmid:27688820 | organophosphorus pesticide | dementia_cognitive,outcome_group,dementia_cognitive,extra: compared with the row
 N4,pmid:27688820 | organophosphorus pesticide | dementia_cognitive,pesticide_as_named,"<text, 26 characters>",extra: compared with the row
+N4,pmid:29450776,multi_country,no,extra: compared with the row
+N4,pmid:29450776,reason,out_of_scope_outcome,extra: compared with the row
+N4,pmid:29450776,report_type,full_paper,extra: compared with the row
 N4,pmid:29512547,direction,mixed,resolved to the one association row of the paper
 N4,pmid:29512547,direction_rule,not_applicable,resolved to the one association row of the paper
 N4,pmid:29576811,population,"<text, 86 characters>",note: compared with nothing
@@ -80,6 +92,7 @@ N4,pmid:41296574 | pesticides | dementia_cognitive,outcome_text,"<text, 163 char
 N4,pmid:42925476,design_group,cross_sectional,extra: compared with the row
 N4,pmid:7080077,agreed:notes,"<text, 43 characters>","resolved to the one association row of the paper; free text: declared, not compared with the row"
 N5,pmid:1679651 | pesticides | neuropathy,agreed:outcome_group,adult_function,row looked up with the outcome group replaced by the decision
+N6,pmid:23543683,state,(no log line),settled by the re-read rows of the paper
 N6,pmid:23936670,rob_outcome,(no log line),settled by the re-read rows of the paper
 N6,pmid:23936670,state,(no log line),settled by the re-read rows of the paper
 N6,pmid:27688820,state,(no log line),settled by the re-read rows of the paper
