@@ -373,6 +373,24 @@ def test_deviation_19_names_each_paper_with_the_words_the_rule_matched_and_the_o
     assert "125" in row and "129" in row and "reconcile_counts.csv" in row
 
 
+def _pmid(text):
+    text = text.strip()
+    return text if text.startswith("pmid:") else f"pmid:{text}"      # DEV-19 writes the second and later ids bare
+
+
+def test_deviation_19_splits_the_six_papers_the_same_way_in_every_sentence_and_the_module_docstring():
+    row = dev19()
+    said = row.split("**Said exactly:**", 1)[1].split("In all six", 1)[0]
+    over = re.search(r"in three of the six \(([^)]*)\) the rule over-matches", said)
+    silent = re.search(r"in three \(([^)]*)\) the phrase it matched is right", said)
+    assert over and silent, said
+    assert {_pmid(p) for p in over.group(1).split(",")} == {"pmid:39367924", "pmid:41252497", "pmid:34155869"}
+    assert {_pmid(p) for p in silent.group(1).split(",")} == {"pmid:22016051", "pmid:34748567", "pmid:39882387"}
+    assert "four of the six" not in row and "in two (" not in row
+    assert "a study protocol with no results" in row and "a study protocol with no results" in eo.__doc__
+    assert "a planned outcome" not in eo.__doc__
+
+
 # ---- layer 3: the real data -------------------------------------------------------------------------------------------
 
 def real_rows():

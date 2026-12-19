@@ -3,8 +3,8 @@ A NEW module: nothing deposited at v0.1.0 is changed.
 
 THE PROBLEM. `pem.evidence.screen` decides which papers are studies from the readers' structured fields. On a few papers a reader or the adjudicator
 EXCLUDED the paper on a ground the protocol states, and the rule KEEPS it, because the rule reads the outcome text for a word and cannot read what the
-word is doing there (a patient group, a negated measure, the exposure assay, a planned outcome) or has no test at all for the ground (an absent
-exposure, an acute outbreak worded without "poison"). `src/09_reconcile.py` refuses such a conflict ("including it would be a guess"), which is right
+word is doing there (a patient group, a negated measure, the exposure assay) or has no test at all for the ground (an absent
+exposure, an acute outbreak worded without "poison", a study protocol with no results). `src/09_reconcile.py` refuses such a conflict ("including it would be a guess"), which is right
 unless the protocol itself decides it. `src/pem/evidence.py` is deposited and may not be corrected at source.
 
 THE LAYER. As for `pem.indiabasis`: `data/extraction/eligibility_overrides.csv` (TABLE_COLUMNS, one row per paper) is read strictly, and `src/09_reconcile.py`
