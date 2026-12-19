@@ -61,6 +61,12 @@ and a dropped row silently leaves the analysed set.
 (3) The log's own `pass1` and `pass2` columns are never compared with what the readers said, and are copied as written into
 outputs/adjudication_log.csv, so the published log can misstate what the readers said.
 
+HOW THE LOG IS READ (Task 23, DEV-20). The adjudicators' log was written by many hands and does not follow one form. `clean_log` reads it at READ time, never in the returned files
+(standing rule 23), by eight rules (N1-N8) each stated in its own docstring (`clean_log`, `check_sources`, `_text_read`), and writes one line per log line it read other than as
+written to outputs/log_normalisation.csv (rule, key, field, the decision as written, how it was treated). A normalisation never turns a value the log and the row DISAGREE on into
+agreement: a blank decision is `none` only where the row is blank; a bare `exclude` is accepted only where the row says exclude, with the row's own code; a line `check_log_against_rows`
+can compare with a row still is compared. `outputs/log_normalisation.csv` holds codes and short values only (a free-text value is shown by its length).
+
 WHICH PAPERS ARE STUDIES. The rule (`pem.evidence.screen`) decides, on the paper row as it stands, with three exceptions that name
 what the rule cannot see: a reader's `duplicate_text` or `not_obtained_text` stands without it; a paper the rule cannot run on stands
 on the readers' coded exclusion (07 let it stay out of the pack only if both readers excluded it alike) and is otherwise refused; and a
@@ -90,7 +96,7 @@ evidence map and makes that pesticide look unstudied, which inflates the primary
 is placed by an alias row (data/literature_aliases.csv, with a DEV entry) or by a `name_settlements.csv` row at class or unspecified. The
 table builders (`build_tables`, `reconcile_studies`) still carry an unresolved name so that it can be listed and tested.
 
-WRITES (data/extraction/): records.csv, paper_status.csv (one row per manifest paper, for the PRISMA flow; `india_basis` is carried here as in records.csv), exclusions.csv
+WRITES (outputs/log_normalisation.csv; data/extraction/): records.csv, paper_status.csv (one row per manifest paper, for the PRISMA flow; `india_basis` is carried here as in records.csv), exclusions.csv
 (full-text exclusions only: the pool `pem.check.draw_excluded` draws from), unresolved.csv, adjudication_log.csv, and reconcile_counts.csv (measure,value: `included_papers` is
 what this step counts as included, the number every later table uses; `coded_include_papers` is the raw count of `include` in outputs/included_set.csv, which can be larger by
 the papers refused here, for example an included paper with no association row). Nothing is written unless everything is consistent: every problem found is raised together.
@@ -108,7 +114,7 @@ import pandas as pd
 from import_guard import assert_pem_is_local
 from pem import eligibilityoverride, indiabasis, linkage, rereadmerge
 from pem.check import VERIFY_FIELDS, _cell, verify_compare
-from pem.evidence import (_FULLTEXT_RANK, _REPORT_RANK, BIOMARKER_GROUPS, EXTRACT_COLUMNS, OUTCOME_GROUPS,
+from pem.evidence import (_FULLTEXT_RANK, _REPORT_RANK, ASSOCIATION_COLUMNS, BIOMARKER_GROUPS, EXTRACT_COLUMNS, OUTCOME_GROUPS,
                           PAPER_COLUMNS, ROUTING_CODES, direction_rule_problem, link_reports, ohat_tier, record_layer, screen)
 from pem.linkage import RECORD_COLUMNS
 from pem.names import class_can_host_a_study, known_classes, resolve
@@ -138,6 +144,19 @@ STATUS_COLUMNS = ["paper", "status", "reason", "decided_by", "matched_phrase", "
 EXCLUSION_COLUMNS = ["paper", "stage", "reason", "matched_phrase"]
 UNRESOLVED_COLUMNS = ["record_id", "paper", "pesticide_as_named", "outcome_group"]
 LOG_COLUMNS = ["key", "field", "pass1", "pass2", "decision", "reason"]
+LOG_KINDS = ("disagreement", "routing", "agreed_changed", "alias", "extra", "note")
+# the committed record of every read-time reading of the adjudication log (Task 23, DEV-20): one line per log line touched
+NORMALISATION_PATH = Path("outputs") / "log_normalisation.csv"
+NORMALISATION_COLUMNS = ["rule", "key", "field", "decision_as_written", "treated_as"]
+# the free-text columns: the readers' wording, never agreed or compared by 07 (one reader's wording is kept, DEV-6). A log decision on one is the adjudicator's remark or
+# summary of what the row says, not a value to be matched against it (Task 23, N4)
+FREE_TEXT_COLUMNS = ("population", "exposure", "outcome", "outcome_text", "notes")
+# columns whose log values the normalisation table shows by their length: free text, and a name as printed
+NOT_SHOWN_COLUMNS = FREE_TEXT_COLUMNS + ("pesticide_as_named",)
+SHORT_VALUE = 40
+# the adjudicator's own remarks on a row, not a value of a column: `row`, `rows`, `agreed:row`, `row added (...)`, `row dropped ...`
+COLUMNS_OF_A_ROW = tuple(PAPER_COLUMNS + ASSOCIATION_COLUMNS)
+_NOTE_FIELD = re.compile(r"^(?:agreed:)?rows?(?:\s+(?:added|dropped|removed|renamed)\b.*)?$", re.IGNORECASE)
 CORRECTION_COLUMNS = ["record_id", "field", "primary", "verifier", "decision", "reason"]
 SETTLEMENT_COLUMNS = ["paper", "pesticide_as_named", "level", "cls", "reason"]
 # the verified fields on which a decision of `none` means "no value": blank the field. For effect_measure `none` is itself the
@@ -458,10 +477,20 @@ def build_tables(rows, population_map=None, *, adjudicated=(), corrections=None,
     designs = linked.groupby("study_id")["design_group"].nunique()
     base.counts.update({"studies": int(linked["study_id"].nunique()), "records": len(base.records),
                         "unresolved_rows": len(base.unresolved), "records_sharing_a_key": extra,
+                        "conference_abstract_records_not_assessable": int((base.records["report_type"].map(_n).eq("conference_abstract")
+                                                                           & base.records["fulltext_status"].ne("abstract_only")
+                                                                           & base.records["rob_tier"].ne("checklist")).sum()),
                         "settled_to_class": int((assoc["settled_to"] == "class").sum()),
                         "settled_to_unspecified": int((assoc["settled_to"] == "unspecified").sum()),
                         "studies_with_conflicting_design_group": int((designs > 1).sum())})
     return base
+
+
+def _text_read(paper) -> str:
+    """What the record's text was for the risk-of-bias tier: `abstract_only` for a conference abstract whatever the retrieval status says. The plan rates
+    `not_assessable` "any abstract-only record, whatever the ratings" (ANALYSIS_PLAN.md L198, L404): a conference abstract is abstract-only in content even where
+    the retrieval step labelled the text it found `full` (Task 23, N8, DEV-20). `pem.evidence.ohat_tier` is deposited and is not changed."""
+    return "abstract_only" if _n(paper["report_type"]) == "conference_abstract" else paper["fulltext_status"]
 
 
 def _records(assoc, linked, problems):
@@ -490,7 +519,7 @@ def _records(assoc, linked, problems):
         else:
             try:
                 tier = ohat_tier({"confounding": paper["rob_confounding"], "exposure": paper["rob_exposure"], "outcome": paper["rob_outcome"]},
-                                 paper["fulltext_status"])
+                                 _text_read(paper))
             except ValueError as err:
                 problems.append(f"{r['paper']}: risk of bias cannot be rated: {err}")
                 continue
@@ -532,7 +561,7 @@ def _paths(root):
             "unrunnable": ex / "rule_unrunnable.csv", "returned": root / RETURNED, "reread": root / REREAD, "reread_log": root / REREAD_LOG,
             "overrides": root / eligibilityoverride.TABLE_PATH, "map": ex / "population_map.csv", "settlements": ex / "name_settlements.csv",
             "corrections": root / "data" / "verification" / "corrections.csv", "retractions": root / "outputs" / "retractions.csv",
-            "india_basis": root / indiabasis.TABLE_PATH,
+            "india_basis": root / indiabasis.TABLE_PATH, "normalisation": root / NORMALISATION_PATH,
             "pool": root / "data" / "search" / "records.csv", "out": ex}
 
 
@@ -617,46 +646,153 @@ def check_sources(manifest, agreed, disagreements, unrunnable, adjudicated_on_di
         problems.append(f"{len(missing)} manifest papers are in neither the agreed rows nor the adjudicated rows, for example {missing[:5]}")
     for row in unrunnable.to_dict("records"):
         paper, where = row["paper"], ("disputed" if row["paper"] in disputed else "agreed" if row["paper"] in in_agreed else "nowhere")
-        if (row["routed"] == "yes") != (where == "disputed"):
-            problems.append(f"rule_unrunnable.csv says {paper} is routed={row['routed']} but it is {where} (routed papers must be in "
-                            "disagreements.csv, the others in agreed.csv)")
+        # `routed` says whether the eligibility RULE routed the paper (`no`: both readers excluded it alike). 07 sends a paper to adjudication for ANY field
+        # dispute, so a `no` paper may be disputed (Task 23, N7, DEV-20): only a `yes` paper must be in disagreements.csv
+        if row["routed"] == "yes" and where != "disputed":
+            problems.append(f"rule_unrunnable.csv says {paper} is routed=yes but it is {where} (a paper the rule routed must be in disagreements.csv)")
     return problems
 
 
-def clean_log(log, disagreements, routed_papers_set, adjudicated_rows=None) -> tuple[pd.DataFrame, list]:
-    """(the adjudication log restricted to real log rows with a `kind` column, problems). Dropped: the informational rule lines.
-    Kept: a decision for a disagreement on an extraction column (`disagreement`), for a routed paper's eligibility (`routing`), a change
-    to an agreed row (`agreed_changed`, field `agreed:<column>`) and the alias a name needs (`alias`). Anything else is a problem, and so
-    is a disagreement with no log row or with no decision."""
-    problems = []
+def _paper_of(key) -> str:
+    """The paper a log or disagreement key names: its first part, whether the parts are spaced (`paper | pesticide | group`) or not."""
+    return str(key).split("|")[0].strip()
+
+
+def _short(column, value) -> str:
+    """A log value as the normalisation table shows it: codes and short values only. A free-text column, or anything long, is shown by its length, never by its
+    words (no abstract or full-text wording is committed)."""
+    text = " ".join(str(value).split())
+    if not text:
+        return "(blank)"
+    return f"<text, {len(text)} characters>" if column in NOT_SHOWN_COLUMNS or len(text) > SHORT_VALUE else text
+
+
+class _Rows:
+    """The rows that will be analysed, indexed for the log reading: a paper's row, an association row by its id, and the association rows of a paper."""
+
+    def __init__(self, rows):
+        rows = rows if rows is not None else pd.DataFrame(columns=EXTRACT_COLUMNS)
+        self.papers = {r["paper"]: r for r in rows[rows["row_type"] == "paper"].to_dict("records")}
+        self.assoc, self.of_paper = {}, {}
+        for r in rows[rows["row_type"] == "association"].to_dict("records"):
+            rid = row_id(r["paper"], r["pesticide_as_named"], r["outcome_group"])
+            self.assoc[rid] = r
+            self.of_paper.setdefault(r["paper"], []).append(rid)
+
+    def locate(self, key, column, paper_alone=True):
+        """(the row a log line about `column` of `key` is about, the key written so that `row_id` of its parts is that row's id), or (None, key). A paper column is
+        the paper's row; an association column needs `paper | pesticide | outcome group`, or (`paper_alone`) a paper alone with exactly one association row."""
+        parts = [p.strip() for p in key.split(" | ")]
+        if column in PAPER_COLUMNS:
+            return self.papers.get(_paper_of(key)), key
+        if column in ASSOCIATION_COLUMNS:
+            if len(parts) == 3:
+                return self.assoc.get(row_id(*parts)), key
+            if paper_alone and len(parts) == 1 and len(self.of_paper.get(parts[0], [])) == 1:
+                row = self.assoc[self.of_paper[parts[0]][0]]
+                return row, " | ".join((row["paper"], row["pesticide_as_named"], row["outcome_group"]))
+        return None, key
+
+
+def clean_log(log, disagreements, routed_papers_set, rows=None, superseded=()) -> tuple[pd.DataFrame, list, pd.DataFrame]:
+    """(the adjudication log restricted to real log rows, with a `kind` column; problems; the normalisation table). Dropped: the informational rule lines.
+    Kept: a decision for a disagreement on an extraction column (`disagreement`), for a routed paper's eligibility (`routing`), a change to an agreed row
+    (`agreed_changed`, field `agreed:<column>`) and the alias a name needs (`alias`). Anything else is a problem, and so is a disagreement with no log row or with no
+    decision, EXCEPT the readings below, which need the rows that will be analysed (`rows`) and are applied at READ time, never in the returned files (standing
+    rule 23), each written to the normalisation table (`NORMALISATION_COLUMNS`) and counted in DEV-20 (Task 23). Given no `rows`, none is applied.
+      N1  a blank decision where the analysed row's value for that field is also blank is `none` (adjudicate.md step 1: `none` where the paper gives no value);
+          where the row holds a value the line stays a problem.
+      N2  a decision written `(empty)` is `none`.
+      N3  an `eligibility` decision `exclude` with no code, or `include` followed by a parenthetical: the VERB is compared with the row's eligibility and the
+          code is the row's (`code_from_row`); a verb that disagrees with the row is left as written, so the eligibility comparison refuses it.
+      N4  a line that is none of the kinds above: for an extraction column of an analysed row (a paper alone for an association column only where the paper has
+          exactly one association row) it is kept as `extra` and COMPARED with that row like any other; the adjudicator's own remarks on a row (`row`, `rows`,
+          `agreed:row`, `row added (...)`) are kept as `note` and compared with nothing. A decision about the eligibility of a paper nobody routed, and any other
+          field, stay problems.
+      N5  `agreed:outcome_group` changes the id of the row: the row is looked up with the outcome group REPLACED by the decision (`row_key`).
+      N6  a disagreement of a paper in `superseded` (re-read whole, `pem.rereadmerge`) with no log line is settled by the re-read rows, not unlogged.
+    The kept log carries two internal columns, `treated` (the decision as compared) and `row_key` (the key the row is looked up by); `decision` and `key` stay as written."""
+    problems, norm = [], []
+    superseded = set(superseded)
+    index = _Rows(rows)
+    use_rows = rows is not None
+
+    def record(rule, key, field_name, written, treated, column=None):
+        norm.append({"rule": rule, "key": key, "field": field_name, "decision_as_written": _short(column or field_name, written), "treated_as": treated})
+
     genuine = disagreements[~disagreements["field"].map(_informational) & (disagreements["field"] != "row")]
     notcol = sorted(set(genuine["field"]) - set(EXTRACT_COLUMNS))
     if notcol:
         problems.append(f"disagreements.csv has fields that are not extraction columns: {notcol}")
     wanted = {(" ".join(k.split()), f) for k, f in zip(genuine["key"], genuine["field"])}
-    rows, seen = [], set()
+    kept, seen = [], set()
     for r in log[~log["field"].map(_informational)].to_dict("records"):
         key, name = " ".join(r["key"].split()), r["field"].strip()
-        if (key, name) in wanted:
+        column = name[len("agreed:"):] if name.startswith("agreed:") else name
+        rkey = index.locate(key, column)[1] if use_rows and column == name else key      # a paper-alone key for an association column, as the one row's own key
+        if (key, name) in wanted or (rkey, name) in wanted:
             kind = "disagreement"
         elif name == "eligibility" and key in routed_papers_set:
             kind = "routing"
-        elif name.startswith("agreed:") and name[len("agreed:"):] in EXTRACT_COLUMNS:
+        elif name.startswith("agreed:") and column in EXTRACT_COLUMNS:
             kind = "agreed_changed"
         elif name == "pesticide_as_named_alias":
             kind = "alias"
+        elif use_rows and name != "eligibility" and name in COLUMNS_OF_A_ROW and _paper_of(key) in index.papers:
+            kind = "extra" if name not in FREE_TEXT_COLUMNS and index.locate(key, name)[0] is not None else "note"
+        elif use_rows and _NOTE_FIELD.match(name) and _paper_of(key) in index.papers:
+            kind = "note"
         else:
             problems.append(f"adjudication.csv: a row for {key!r} / {name!r}, which is not a disagreement, a routed paper's eligibility, an "
                             "agreed:<column> change or a pesticide_as_named_alias")
             continue
-        if not r["decision"].strip():
+        decision = treated = r["decision"]
+        row_key, row, resolved = key, None, False
+        if use_rows and kind in ("disagreement", "routing", "agreed_changed", "extra"):
+            # an `agreed:<column>` line must name its row (a paper alone is accepted for `notes` only, N4); the other kinds may be keyed by a paper alone
+            row, row_key = index.locate(key, column, paper_alone=kind != "agreed_changed" or column == "notes")
+            resolved = row is not None and row_key != key
+            parts = [p.strip() for p in key.split(" | ")]
+            if name == "agreed:outcome_group" and len(parts) == 3 and treated.strip():
+                moved = " | ".join((parts[0], parts[1], treated.strip()))
+                if row_id(parts[0], parts[1], treated.strip()) in index.assoc:
+                    row, row_key = index.assoc[row_id(parts[0], parts[1], treated.strip())], moved
+                    record("N5", key, name, treated, "row looked up with the outcome group replaced by the decision", column)
+        where = "resolved to the one association row of the paper; " if resolved else ""
+        if kind == "extra":
+            record("N4", key, name, decision, where + "extra: compared with the row", column)
+        elif kind == "note":
+            record("N4", key, name, decision, "note: compared with nothing", column)
+        elif kind == "agreed_changed" and use_rows and column in FREE_TEXT_COLUMNS:
+            record("N4", key, name, decision, where + "free text: declared, not compared with the row", column)
+        elif resolved:
+            record("N4", key, name, decision, "resolved to the one association row of the paper", column)
+        if treated.strip() == "(empty)":
+            treated = "none"
+            record("N2", key, name, decision, "none", column)
+        elif not treated.strip() and kind in ("disagreement", "agreed_changed", "extra") and row is not None and not str(row.get(column, "")).strip():
+            treated = "none"
+            record("N1", key, name, decision, "none", column)
+        if name == "eligibility" and use_rows:
+            paper = index.papers.get(_paper_of(key))
+            text = treated.strip().lower()
+            verb = "include" if re.fullmatch(r"include\s*\([^)]*\)", text) else ("exclude" if text == "exclude" else None)
+            if paper is not None and verb is not None and _n(paper["eligibility"]) == verb:
+                treated = verb if verb == "include" else f"exclude {_n(paper['reason'])}"
+                record("N3", key, name, decision, f"{treated} (code_from_row)", column)
+        if not treated.strip():
             problems.append(f"adjudication.csv: {key!r} / {name!r} has no decision (write `none` where the paper gives no value)")
-        seen.add((key, name))
-        rows.append({**{c: r[c] for c in LOG_COLUMNS}, "kind": kind})
+        seen.update({(key, name), (rkey, name)})
+        kept.append({**{c: r[c] for c in LOG_COLUMNS}, "kind": kind, "treated": treated, "row_key": row_key})
     unlogged = sorted(wanted - seen)
+    settled = [w for w in unlogged if _paper_of(w[0]) in superseded]
+    for w in settled:
+        record("N6", w[0], w[1], "(no log line)", "settled by the re-read rows of the paper", w[1])
+    unlogged = [w for w in unlogged if w not in settled]
     if unlogged:
         problems.append(f"{len(unlogged)} disagreements have no row in adjudication.csv, for example {unlogged[:3]}")
-    return pd.DataFrame(rows, columns=LOG_COLUMNS + ["kind"]), problems
+    return (pd.DataFrame(kept, columns=LOG_COLUMNS + ["kind", "treated", "row_key"]), problems,
+            pd.DataFrame(norm, columns=NORMALISATION_COLUMNS).sort_values(["rule", "key", "field"], kind="stable").reset_index(drop=True))
 
 
 def _eligibility_problem(decision, row) -> str | None:
@@ -668,6 +804,16 @@ def _eligibility_problem(decision, row) -> str | None:
     if _n(row["eligibility"]) != verb or (rest and _n(row["reason"]) != rest[0]):
         return f"the log says {decision!r} but the paper row says eligibility {row['eligibility']!r}, reason {row['reason']!r}"
     return None
+
+
+def _treated(line) -> str:
+    """The decision of a kept log line as it is compared: `treated` (clean_log's reading of it) where the line has one, else the decision as written."""
+    return line["treated"] if "treated" in line else line["decision"]
+
+
+def _looked_up_by(line) -> str:
+    """The key the row of a kept log line is looked up by: `row_key` (clean_log's resolution of it) where the line has one, else the key as written."""
+    return line["row_key"] if "row_key" in line else line["key"]
 
 
 def check_log_against_rows(kept_log, rows) -> list:
@@ -692,9 +838,12 @@ def check_log_against_rows(kept_log, rows) -> list:
     papers = {r["paper"]: r for r in rows[rows["row_type"] == "paper"].to_dict("records")}
     assoc = {row_id(r["paper"], r["pesticide_as_named"], r["outcome_group"]): r
              for r in rows[rows["row_type"] == "association"].to_dict("records")}
-    for r in kept_log[kept_log["kind"] != "alias"].to_dict("records"):
-        key, name = " ".join(r["key"].split()), r["field"].strip()
+    for r in kept_log[~kept_log["kind"].isin(["alias", "note"])].to_dict("records"):
+        key, name = " ".join(_looked_up_by(r).split()), r["field"].strip()
+        decided = _treated(r)
         column = name[len("agreed:"):] if r["kind"] == "agreed_changed" else name
+        if r["kind"] == "agreed_changed" and column in FREE_TEXT_COLUMNS:
+            continue                                      # declared (check_rows_against_log) but the adjudicator's summary of a free text is not a value to match (N4)
         parts = [p.strip() for p in key.split(" | ")]
         where = f"adjudication.csv: {key!r} / {name!r}"
         if column in PAPER_COLUMNS:
@@ -709,11 +858,11 @@ def check_log_against_rows(kept_log, rows) -> list:
                 problems.append(f"{where}: the rows to be analysed have no such row")
             continue
         if column == "eligibility":
-            why = _eligibility_problem(r["decision"], row)
+            why = _eligibility_problem(decided, row)
             if why:
                 problems.append(f"{where}: {why}")
             continue
-        decision = "" if r["decision"].strip().lower() == "none" and column != "effect_measure" else r["decision"]
+        decision = "" if decided.strip().lower() == "none" and column != "effect_measure" else decided
         left.append({"record_id": str(len(left)), "value": eb._canonical(column, decision), "_where": where, "_log": r["decision"]})
         right.append({"record_id": str(len(right)), "value": eb._canonical(column, row[column]), "_row": row[column]})
     if left:
@@ -747,8 +896,8 @@ def check_rows_against_log(kept_log, agreed, adjudicated) -> list:
     NOT covered, by construction: a paper the readers disputed has no agreed rows, so a row the adjudicator adds there has nothing to be
     compared with in this table (07's pass1.csv and pass2.csv hold the readers' rows; they are not read here)."""
     problems, declared, named, aliased = [], set(), set(), set()
-    for r in kept_log.to_dict("records"):
-        key, name = " ".join(r["key"].split()), r["field"].strip()
+    for r in kept_log[~kept_log["kind"].isin(["extra", "note"])].to_dict("records"):      # a remark or a call on an undisputed field names no new row
+        key, name = " ".join(_looked_up_by(r).split()), r["field"].strip()
         parts = [p.strip() for p in key.split(" | ")]
         if len(parts) == 3:
             named.add(row_id(*parts))
@@ -869,7 +1018,8 @@ def load_inputs(root=None, with_corrections=True, need_map=True):
     year = dict(zip(*(_read(paths["pool"])[c] for c in ("key", "year")))) if paths["pool"].exists() else {}
     rows["year"] = [year.get(p, "") if t == "paper" else "" for p, t in zip(rows["paper"], rows["row_type"])]
     india_problems = indiabasis.coverage_problems(rows[rows["row_type"] == "paper"], india_basis) if india_basis is not None else []
-    kept_log, log_problems = clean_log(log, disagreements, routed_agreed | set(disagreements["paper"]))
+    kept_log, log_problems, normalisation = clean_log(log, disagreements, routed_agreed | set(disagreements["paper"]), rows=rows,
+                                                      superseded=set(supersession["paper"]))
     retracted, unreachable, checked, retraction_problems = read_retractions(paths["retractions"], manifest["key"])
     problems = (india_problems + log_problems + check_log_against_rows(kept_log, rows) + check_rows_against_log(kept_log, agreed, adjudicated)
                 + retraction_problems)
@@ -879,7 +1029,7 @@ def load_inputs(root=None, with_corrections=True, need_map=True):
               "population_map": _read(paths["map"]) if need_map else None,
               "corrections": _read(paths["corrections"]) if with_corrections and paths["corrections"].exists() else None,
               "settlements": _read(paths["settlements"]) if paths["settlements"].exists() else None, "india_basis": india_basis, "overrides": overrides}
-    return kwargs, {"log": kept_log, "unrunnable": set(unrunnable["paper"]), "manifest": manifest, "routes": routes, "supersession": supersession,
+    return kwargs, {"log": kept_log, "normalisation": normalisation, "unrunnable": set(unrunnable["paper"]), "manifest": manifest, "routes": routes, "supersession": supersession,
                     "retraction_unreachable": unreachable, "retraction_checked_on": checked}
 
 
@@ -894,8 +1044,10 @@ def build(root=None) -> dict:
     out = _paths(root)["out"]
     out.mkdir(parents=True, exist_ok=True)
     for name, frame in (("records.csv", tables.records), ("paper_status.csv", status), ("exclusions.csv", tables.exclusions),
-                        ("unresolved.csv", tables.unresolved), ("adjudication_log.csv", notes["log"])):
+                        ("unresolved.csv", tables.unresolved), ("adjudication_log.csv", notes["log"][LOG_COLUMNS + ["kind"]])):
         frame.to_csv(out / name, index=False, encoding="utf-8", lineterminator="\n")
+    _paths(root)["normalisation"].parent.mkdir(parents=True, exist_ok=True)
+    notes["normalisation"].to_csv(_paths(root)["normalisation"], index=False, encoding="utf-8", lineterminator="\n")
     summary = {**tables.counts, "coded_include_papers": int((notes["routes"]["eligibility"] == "include").sum()),
                "retraction_unreachable": notes["retraction_unreachable"], "retraction_checked_on": notes["retraction_checked_on"],
                "adjudicated_papers": len(kwargs["adjudicated"]), "log_rows": len(notes["log"])}

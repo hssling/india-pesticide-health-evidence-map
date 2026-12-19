@@ -270,11 +270,17 @@ def test_the_adjudication_is_read_from_the_returned_files_with_the_reread_supers
     assert set(log["key"]) == {"pmid:2", "pmid:3"}
 
 
-def test_without_the_reread_log_line_the_first_reading_log_would_contradict_the_superseding_rows(tmp_path):
+def test_a_superseded_papers_disputes_need_no_line_once_the_reread_rows_settle_them_but_another_papers_do(tmp_path):
+    """Task 23, N6 (DEV-20): the first reading of a re-read paper is dropped from the log, and its disagreements are settled by the re-read rows, so a re-read
+    log with no line for one is not an 'unlogged' dispute (Task 22 refused it). A paper that was NOT re-read still needs its line."""
     world = adjudicated_world()
     world["reread_log"] = []
-    root = make_root(tmp_path, **world)
-    assert "1 disagreements have no row in adjudication.csv" in build_failure(root)                      # pmid:2's state has no line once its first reading is superseded
+    root = make_root(tmp_path / "a", **world)
+    rec.build(root)                                                                       # pmid:2 was re-read: its state dispute is settled by the re-read row
+    table = pd.read_csv(root / "outputs" / "log_normalisation.csv", dtype=str, keep_default_na=False)
+    assert table[["rule", "key", "field"]].values.tolist() == [["N6", "pmid:2", "state"]]
+    world["log"] = world["log"][:1]                                                       # now pmid:3's line is missing too, and pmid:3 was not re-read
+    assert "1 disagreements have no row in adjudication.csv" in build_failure(make_root(tmp_path / "b", **world))
 
 
 def test_rows_in_the_old_folder_are_not_read(tmp_path):

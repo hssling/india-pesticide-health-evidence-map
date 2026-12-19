@@ -831,7 +831,8 @@ def test_a_log_decision_that_is_not_include_or_exclude_with_a_code_is_refused_fo
     cases = {"because": ("exclude acute_poisoning because it is acute", excluded), "keep": ("keep", included),
              "madeup": ("exclude made_up_code", paper_row("pmid:1", **ROUTED, eligibility="exclude", reason="made_up_code")),
              "none": ("none", included), "inccode": ("include acute_poisoning", included),
-             "bare": ("exclude", paper_row("pmid:1", **ROUTED, eligibility="exclude", reason="poisoning_sequelae"))}   # no code: the reason would go uncompared
+             # a bare `exclude` on a row with NO code is still refused; where the row has a code it is read as that code (Task 23, N3: tests/test_log_normalisation.py)
+             "bare": ("exclude", paper_row("pmid:1", **ROUTED, eligibility="exclude", reason=""))}
     for name, (bad, row) in cases.items():
         root = routed_root(tmp_path / name, [log_row("pmid:1", "eligibility", bad)], [row, assoc_row("pmid:1")])
         text = build_failure(root)

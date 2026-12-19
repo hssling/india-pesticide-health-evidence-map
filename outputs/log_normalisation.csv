@@ -1,0 +1,88 @@
+rule,key,field,decision_as_written,treated_as
+N1,pmid:33621901,agreed:india,(blank),none
+N1,pmid:34329638,agreed:india,(blank),none
+N1,pmid:35314937,agreed:india,(blank),none
+N1,pmid:35835248,india,(blank),none
+N1,pmid:35835248,multi_country,(blank),none
+N1,pmid:36460110,agreed:india,(blank),none
+N1,pmid:36460110,comparison,(blank),none
+N1,pmid:36637646,agreed:india,(blank),none
+N1,pmid:36637646,comparison,(blank),none
+N1,pmid:36637646,exposure_route,(blank),none
+N1,pmid:36637646,layer,(blank),none
+N1,pmid:37245816,multi_country,(blank),none
+N1,pmid:37248931,state,(blank),none
+N1,pmid:37391457,agreed:india,(blank),none
+N2,pmid:23936670,agreed:state,(empty),none
+N2,pmid:27688820,agreed:state,(empty),none
+N2,pmid:29576811,agreed:india,(empty),none
+N2,pmid:29576811,state,(empty),none
+N3,pmid:1577521,eligibility,exclude,exclude out_of_scope_outcome (code_from_row)
+N3,pmid:16130962,eligibility,exclude,exclude acute_poisoning (code_from_row)
+N3,pmid:29576811,eligibility,include (india empty),include (code_from_row)
+N3,pmid:34155869,eligibility,exclude,exclude out_of_scope_outcome (code_from_row)
+N3,pmid:35372380,eligibility,exclude,exclude no_comparison (code_from_row)
+N3,pmid:39882387,eligibility,exclude,exclude review (code_from_row)
+N4,doi:10.21203/rs.3.rs-1341633/v1,population,"<text, 55 characters>",note: compared with nothing
+N4,pmid:15627680,agreed:population,"<text, 57 characters>","free text: declared, not compared with the row"
+N4,pmid:21120082 | OP pesticides | neuropathy,pesticide_as_named,"<text, 26 characters>",note: compared with nothing
+N4,pmid:22904031,row,β-hexachlorocyclohexane,note: compared with nothing
+N4,pmid:23636596 | mixture of pesticides,row,mixture of pesticides,note: compared with nothing
+N4,pmid:23636596 | mixture of pesticides | adult_function,row,"present, reworked",note: compared with nothing
+N4,pmid:23636596 | mixture of pesticides | neuropathy,row,"present, null",note: compared with nothing
+N4,pmid:23936093 | OP pesticides | adult_function,row,absent,note: compared with nothing
+N4,pmid:23936093 | OP pesticides | cholinesterase,row,absent,note: compared with nothing
+N4,pmid:23936093 | organophosphate pesticides | cholinesterase,row,present,note: compared with nothing
+N4,pmid:23936670,exposure,"<text, 30 characters>",note: compared with nothing
+N4,pmid:23936670,population,"<text, 80 characters>",note: compared with nothing
+N4,pmid:23936670 | OCP count | parkinson,pesticide_as_named,"<text, 25 characters>",note: compared with nothing
+N4,pmid:23936670 | pp′-DDE | parkinson,direction,null,extra: compared with the row
+N4,pmid:24240585 | total HCH | other_solid_cancer,row,present,note: compared with nothing
+N4,pmid:2430350 | combination of pesticides | cholinesterase,row,"combination of pesticides, unspecified",note: compared with nothing
+N4,pmid:26625778,design_group,none,extra: compared with the row
+N4,pmid:27688820,outcome,"<text, 80 characters>",note: compared with nothing
+N4,pmid:27688820,population,"<text, 72 characters>",note: compared with nothing
+N4,pmid:27688820 | organophosphorus pesticide | adult_function,row added (pass 1 wrote it as neuropathy; pass 2 wrote none),"adult_function row, estimate empty",note: compared with nothing
+N4,pmid:27688820 | organophosphorus pesticide | dementia_cognitive,direction,positive,extra: compared with the row
+N4,pmid:27688820 | organophosphorus pesticide | dementia_cognitive,outcome_group,dementia_cognitive,extra: compared with the row
+N4,pmid:27688820 | organophosphorus pesticide | dementia_cognitive,pesticide_as_named,"<text, 26 characters>",extra: compared with the row
+N4,pmid:29512547,direction,mixed,resolved to the one association row of the paper
+N4,pmid:29512547,direction_rule,not_applicable,resolved to the one association row of the paper
+N4,pmid:29576811,population,"<text, 86 characters>",note: compared with nothing
+N4,pmid:29576811,rob_outcome,probably_low,extra: compared with the row
+N4,"pmid:29576811 | HTEB, HTEA | other_solid_cancer",pesticide_as_named,"<text, 10 characters>",note: compared with nothing
+N4,"pmid:29576811 | o,p’-DDE | other_solid_cancer",pesticide_as_named,"<text, 8 characters>",extra: compared with the row
+N4,pmid:29576811|assoc:all ten rows,rows,10 rows accepted,note: compared with nothing
+N4,pmid:31569996 | beta-HCH | other_solid_cancer,notes,"<text, 20 characters>",note: compared with nothing
+N4,pmid:31569996 | endosulfan-I | other_solid_cancer,notes,"<text, 20 characters>",note: compared with nothing
+N4,pmid:31569996 | endosulfan-II | other_solid_cancer,notes,"<text, 20 characters>",note: compared with nothing
+N4,"pmid:31569996 | p,p'-DDE | other_solid_cancer",notes,"<text, 20 characters>",note: compared with nothing
+N4,"pmid:31569996 | p,p'-DDE | other_solid_cancer",pesticide_as_named,"<text, 8 characters>",extra: compared with the row
+N4,"pmid:31569996 | p,p'-DDT | other_solid_cancer",notes,"<text, 20 characters>",note: compared with nothing
+N4,"pmid:31569996 | p,p'-DDT | other_solid_cancer",pesticide_as_named,"<text, 8 characters>",extra: compared with the row
+N4,pmid:32167062 | insecticide | adult_function,row,present,note: compared with nothing
+N4,pmid:33947422,design_group,none,extra: compared with the row
+N4,pmid:33947422,india,none,extra: compared with the row
+N4,pmid:33951636 | pesticides | parkinson,row,present,note: compared with nothing
+N4,pmid:3464342 | pesticides | childhood_cancer,row,present,note: compared with nothing
+N4,pmid:35050157 | tricyclazole | other_solid_cancer,agreed:row,"<text, 50 characters>",note: compared with nothing
+N4,pmid:36528879,population,"<text, 114 characters>",note: compared with nothing
+N4,pmid:36584091,population,"<text, 97 characters>",note: compared with nothing
+N4,pmid:37508933,outcome,"<text, 57 characters>",note: compared with nothing
+N4,pmid:37508933,population,"<text, 97 characters>",note: compared with nothing
+N4,pmid:37508933,rob_outcome,probably_low,extra: compared with the row
+N4,pmid:37508933 | pesticides | parkinson,direction,null,extra: compared with the row
+N4,pmid:37508933 | pesticides | parkinson,row,1 null row,note: compared with nothing
+N4,pmid:40887174,direction,not_reported,resolved to the one association row of the paper
+N4,pmid:40887174,direction_rule,not_applicable,resolved to the one association row of the paper
+N4,pmid:41296574,outcome,"<text, 251 characters>",note: compared with nothing
+N4,pmid:41296574 | pesticides | dementia_cognitive,outcome_text,"<text, 163 characters>",note: compared with nothing
+N4,pmid:42925476,design_group,cross_sectional,extra: compared with the row
+N4,pmid:7080077,agreed:notes,"<text, 43 characters>","resolved to the one association row of the paper; free text: declared, not compared with the row"
+N5,pmid:1679651 | pesticides | neuropathy,agreed:outcome_group,adult_function,row looked up with the outcome group replaced by the decision
+N6,pmid:23936670,rob_outcome,(no log line),settled by the re-read rows of the paper
+N6,pmid:23936670,state,(no log line),settled by the re-read rows of the paper
+N6,pmid:27688820,state,(no log line),settled by the re-read rows of the paper
+N6,pmid:29576811,india,(no log line),settled by the re-read rows of the paper
+N6,pmid:29576811,rob_exposure,(no log line),settled by the re-read rows of the paper
+N6,pmid:37508933,layer,(no log line),settled by the re-read rows of the paper

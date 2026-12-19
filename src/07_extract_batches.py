@@ -45,7 +45,7 @@ matters to the code: `pem.evidence.screen` reads `exposure` and `outcome`, so it
 compared field agrees, and the paper then has NO row in agreed.csv. An error is a verdict: the same error on both passes is no difference.
 The rule checks design_group and the yes/no fields before any exclusion, so it cannot run on a paper whose readers left them blank.
 Such a paper is routed to adjudication (it has no row in agreed.csv) UNLESS both readers excluded it with the same, non-blank
-coded reason: that exclusion does not depend on the rule. An included paper the rule cannot run on is routed, because nothing else
+coded reason: that exclusion does not depend on the rule (it is still sent if the two readers disagree on ANY field: `routed` in rule_unrunnable.csv says only whether the rule routed it). An included paper the rule cannot run on is routed, because nothing else
 decides its eligibility. rule_unrunnable.csv lists every such paper, routed or not (column `routed`), for the PRISMA counts. `collect` writes, in data/extraction/ (committed: values, no source text):
   pass1.csv, pass2.csv   each reader's rows as read
   agreed.csv             ALL the rows of every paper that is not routed to adjudication, as the primary reader (pass 1) wrote them (so the
@@ -489,8 +489,9 @@ UNRUNNABLE_COLUMNS = ["paper", "pass1_error", "pass2_error", "eligibility1", "re
 def unrunnable_papers(pass1, pass2):
     """Every paper on which the eligibility rule cannot run in EITHER pass (a required yes/no field or the design group is not
     usable: `eligible` checks them before any exclusion), routed or not, as a frame of UNRUNNABLE_COLUMNS: the error of each pass
-    (empty where the rule ran), the readers' coded eligibility and reason, and `routed` (yes: it is in disagreements.csv for
-    adjudication; no: both readers excluded it alike, so it stays out of the pack). The PRISMA flow needs the total, and `routed`
+    (empty where the rule ran), the readers' coded eligibility and reason, and `routed` (yes: the eligibility rule routed it, so it
+    is in disagreements.csv for adjudication; no: the rule did not route it, because both readers excluded it alike. A `no` paper is still sent to adjudication, and so
+    is in disagreements.csv, if the readers disagree on ANY field; 09_reconcile.py `check_sources` allows that). The PRISMA flow needs the total, and `routed`
     keeps the two uses apart."""
     two = {r["paper"]: r for r in pass2[pass2["row_type"] == "paper"].to_dict("records")}
     rows = []
