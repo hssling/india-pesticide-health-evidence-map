@@ -313,6 +313,22 @@ def test_the_resolution_refuses_a_blocked_paper_the_table_does_not_cover():
     assert out[["paper", "basis", "rule_india", "status"]].values.tolist() == [["A", "nlm_mesh", "yes", "included"], ["B", "affiliation_only", "yes", "included"]]
 
 
+def test_pubmed_is_asked_once_by_bare_pmid_with_the_contact_free_client_and_then_the_file_is_read(tmp_path, monkeypatch):
+    calls = []
+
+    def fake_get(url, raw=False, **kwargs):
+        calls.append((url, raw))
+        return b"<PubmedArticleSet/>"
+
+    monkeypatch.setattr(build17, "http_get", fake_get)
+    assert build17.pubmed_file(tmp_path, ["pmid:11", "pmid:22"]) == b"<PubmedArticleSet/>"
+    assert len(calls) == 1 and calls[0][1] is True and calls[0][0].endswith("efetch.fcgi?db=pubmed&retmode=xml&id=11,22")
+    assert build17.pubmed_file(tmp_path, ["pmid:11", "pmid:22"]) == b"<PubmedArticleSet/>" and len(calls) == 1        # the saved file is read, not asked for again
+    assert len(list((tmp_path / "data_raw" / "india_basis").glob("pubmed_efetch_*.xml"))) == 1
+    with pytest.raises(ValueError, match="no PMID"):
+        build17.pubmed_file(tmp_path / "other", ["doi:10.1/x"])
+
+
 def test_check_included_set_refuses_a_committed_file_that_disagrees_with_the_raw_rows(tmp_path):
     (tmp_path / "outputs").mkdir()
     rows = frame([paper_row("P1"), assoc_row("P1"), paper_row("P2", eligibility="exclude", reason="review")])
@@ -464,3 +480,17 @@ def test_the_table_is_what_the_pubmed_record_and_the_stored_full_text_give():
     rebuilt = build17.build_table(blocked, records, TERMS, lambda p: (ROOT / "data_raw" / "fulltext" / "text" / f"{p.replace(':', '_')}.txt").read_text(encoding="utf-8"),
                                   "2026-12-19")
     pd.testing.assert_frame_equal(rebuilt, committed_table(), check_dtype=False)
+
+
+@needs_raw
+@pytest.mark.skipif(not PUBMED, reason="needs the PubMed efetch file under data_raw/india_basis/ (git-ignored)")
+def test_rerunning_the_build_reproduces_both_committed_files_byte_for_byte():
+    files = (TABLE_FILE, RESOLUTION_FILE)
+    before = {f: f.read_bytes() for f in files}
+    try:
+        build17.build(ROOT, checked_on="2026-12-19")
+        after = {f: f.read_bytes() for f in files}
+    finally:
+        for f, data in before.items():
+            f.write_bytes(data)                                                      # the working tree is left as it was, whatever happened
+    assert after == before

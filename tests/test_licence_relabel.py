@@ -73,6 +73,15 @@ def test_probe_one_asks_all_three_questions_and_writes_flags_sizes_and_codes_not
     assert not any(isinstance(v, str) and ("publisher of this article" in v or "Internal Server" in v) for v in row.values())
 
 
+def test_probe_one_reads_a_missing_europe_pmc_record_as_zero_hits_and_still_finds_the_licence():
+    row = probe.probe_one("pmid:2", "PMC7682268", "arm_record", get=fake_services(0, 500, JSON_ERROR, NCBI_RESTRICTED), today="2026-12-19")
+    assert (row["epmc_hits"], row["epmc_is_open_access"], row["epmc_in_epmc"], row["verdict"]) == (0, "", "", "licence_restricted")
+    outage = probe.probe_one("pmid:2", "PMC7682268", "arm_record", get=fake_services(0, 500, OUTAGE_PAGE, NCBI_RESTRICTED), today="2026-12-19")
+    assert outage["epmc_hits"] == 0 and outage["verdict"] == "inconclusive"
+    control = probe.probe_one("", "PMC2927996", "control", get=fake_services(1, 200, JATS, JATS), today="2026-12-19")
+    assert (control["epmc_hits"], control["epmc_xml_kind"], control["verdict"]) == (1, "jats", "retrievable")
+
+
 def test_probe_one_does_not_call_an_outage_a_licence():
     row = probe.probe_one("pmid:1", "PMC2366574", "arm_record", get=fake_services(1, 500, OUTAGE_PAGE, NCBI_RESTRICTED), today="2026-12-19")
     assert row["epmc_xml_kind"] == "html" and row["verdict"] == "inconclusive"
