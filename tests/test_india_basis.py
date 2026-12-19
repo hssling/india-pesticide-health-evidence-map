@@ -298,6 +298,21 @@ def test_the_two_full_text_papers_get_the_string_test_and_an_abstract_only_paper
         build17.build_table(blocked, {"1": records["1"]}, TERMS, text_of, "2026-12-19")
 
 
+def test_blocked_papers_are_the_include_coded_papers_with_an_empty_india_and_no_others():
+    rows = frame([paper_row("A", india=""), paper_row("B", india="", eligibility="exclude", reason="review"), paper_row("C", india="yes"),
+                  paper_row("D", india="no", eligibility="exclude", reason="not_india"), paper_row("E", india=" "), assoc_row("A"), assoc_row("C")])
+    assert list(build17.blocked_papers(rows)["paper"]) == ["A", "E"]
+
+
+def test_the_resolution_refuses_a_blocked_paper_the_table_does_not_cover():
+    rows = frame([paper_row("A", india=""), assoc_row("A"), paper_row("B", india=""), assoc_row("B")])
+    table = table_of(entry("A", "nlm_mesh"))
+    with pytest.raises(ValueError, match="the rule still cannot run on: B"):
+        build17.resolution(rows, set(), {"A": "agreed", "B": "agreed"}, table)
+    out = build17.resolution(rows, set(), {"A": "agreed", "B": "agreed"}, table_of(entry("A", "nlm_mesh"), entry("B", "affiliation_only")))
+    assert out[["paper", "basis", "rule_india", "status"]].values.tolist() == [["A", "nlm_mesh", "yes", "included"], ["B", "affiliation_only", "yes", "included"]]
+
+
 def test_check_included_set_refuses_a_committed_file_that_disagrees_with_the_raw_rows(tmp_path):
     (tmp_path / "outputs").mkdir()
     rows = frame([paper_row("P1"), assoc_row("P1"), paper_row("P2", eligibility="exclude", reason="review")])
@@ -336,6 +351,7 @@ def test_the_two_papers_with_a_held_full_text_that_name_no_india_term_stay_affil
     assert table.at["pmid:36584091", "basis"] == "affiliation_only" and table.at["pmid:29576811", "basis"] == "affiliation_only"
     assert table.at["pmid:29576811", "evidence"] == ""                              # `Goa` in "goal" is not an India mention
     assert table.at["pmid:25759745", "basis"] == "paper_text"
+    assert sorted(table.index[table["basis"] == "nlm_mesh"]) == sorted(["pmid:1679651", "pmid:16887377", "pmid:17984143", "pmid:21787695", "pmid:7251184"])
 
 
 def test_every_table_paper_is_an_included_paper_of_the_study_and_no_title_or_text_is_stored():
