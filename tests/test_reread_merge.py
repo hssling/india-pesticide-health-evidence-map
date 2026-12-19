@@ -175,7 +175,7 @@ _REAL = ROOT / "data_raw" / "extraction" / "reread" / "adjudication" / "reread_a
 _AGREED = ROOT / "data" / "extraction" / "agreed.csv"
 
 
-@pytest.mark.skipif(not (_REAL.exists() and _AGREED.exists()), reason="data_raw/ is git-ignored and data/extraction/ uncommitted: absent from a clean checkout")
+@pytest.mark.skipif(not (_REAL.exists() and _AGREED.exists()), reason="data_raw/ is git-ignored: absent from a clean checkout, so this test does not run in CI (data/extraction/ is tracked since Task 19)")
 def test_the_real_study_counts_over_both_routes():
     root = ROOT / "data_raw" / "extraction"
     returned = root / "adjudication" / "returned"
