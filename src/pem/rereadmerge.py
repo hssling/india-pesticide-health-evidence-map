@@ -228,7 +228,7 @@ def load_india_basis(root):
 def settle_agreed(adjudicated_rows, agreed_rows, india_basis=None, routed=None) -> pd.DataFrame:
     """The agreed rows WITHOUT those of a paper that is on the adjudicated route too and that the eligibility rule routes: the adjudicator's rows replace the readers'
     (a paper both readers excluded alike that the rule sends on is adjudicated, and is then in the study once, on the adjudicated route). A paper on both routes that the
-    rule did NOT route is left in, and `study_papers` refuses it. The ONE place this is decided: `study_papers` calls it, as do `09_reconcile.study_routes` and the steps
+    rule did NOT route is REFUSED here (ValueError), so every caller inherits the refusal. The ONE place this is decided: `study_papers` calls it, as do `09_reconcile.study_routes` and the steps
     that read the two routes themselves (14f, 17). `routed` (a set of papers) is used as given; otherwise it is `routed_papers` of the agreed rows that are also adjudicated,
     with `india_basis`."""
     on_disk = set(adjudicated_rows["paper"]) & set(agreed_rows["paper"])
@@ -236,7 +236,10 @@ def settle_agreed(adjudicated_rows, agreed_rows, india_basis=None, routed=None) 
         return agreed_rows
     if routed is None:
         routed = routed_papers(agreed_rows[agreed_rows["paper"].isin(on_disk)], india_basis)
-    return agreed_rows[~agreed_rows["paper"].isin(on_disk & set(routed))]
+    unrouted = sorted(on_disk - set(routed))
+    if unrouted:                                                                    # refused HERE, so every caller of the two routes inherits it
+        raise ValueError(f"a paper is on both the adjudicated and the agreed route: {unrouted}")
+    return agreed_rows[~agreed_rows["paper"].isin(on_disk)]
 
 
 def study_papers(adjudicated_rows, agreed_rows, manifest_keys=None, india_basis=None, routed=None) -> pd.DataFrame:

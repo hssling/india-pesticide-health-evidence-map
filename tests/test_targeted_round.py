@@ -468,13 +468,54 @@ def test_the_five_steps_share_one_routing_function_and_agree_on_the_included_set
     assert rec.routed_papers(agreed) == rereadmerge.routed_papers(agreed) == {"pmid:5"}      # 09 delegates to the shared rule, it keeps no copy
 
 
-def test_an_agreed_and_adjudicated_paper_the_rule_does_not_route_is_still_refused_by_every_step(tmp_path):
+def _unrouted_overlap_root(tmp_path):
+    """pmid:1 is agreed and the rule does NOT route it; a returned batch adjudicates it as well: on both routes with no ground to prefer one."""
     root = _gap_root(tmp_path)
-    write_csv(root.joinpath(*RETURNED) / "adj_gap_01_rows.csv", [paper_row("pmid:1", eligibility="include"), assoc_row("pmid:1", "DDT")], EXTRACT_COLUMNS)    # pmid:1 is agreed, not routed
-    with pytest.raises(ValueError, match="both"):
-        build15.build(root)
-    with pytest.raises(ValueError, match="both"):
-        importlib.import_module("14g_backward_provenance").load_included(root)
+    write_csv(root.joinpath(*RETURNED) / "adj_gap_01_rows.csv", [paper_row("pmid:1", eligibility="include"), assoc_row("pmid:1", "DDT")], EXTRACT_COLUMNS)
+    return root
+
+
+BOTH = "a paper is on both the adjudicated and the agreed route.*pmid:1"
+
+
+def test_step_15_refuses_an_agreed_and_adjudicated_paper_the_rule_does_not_route(tmp_path):
+    with pytest.raises(ValueError, match=BOTH):
+        build15.build(_unrouted_overlap_root(tmp_path))
+
+
+def test_step_14g_refuses_an_agreed_and_adjudicated_paper_the_rule_does_not_route(tmp_path):
+    with pytest.raises(ValueError, match=BOTH):
+        importlib.import_module("14g_backward_provenance").load_included(_unrouted_overlap_root(tmp_path))
+
+
+def test_step_14f_refuses_an_agreed_and_adjudicated_paper_the_rule_does_not_route(tmp_path):
+    with pytest.raises(ValueError, match=BOTH):
+        importlib.import_module("14f_backward_coverage").load_paper_rows(_unrouted_overlap_root(tmp_path))
+
+
+def test_step_17_refuses_an_agreed_and_adjudicated_paper_the_rule_does_not_route(tmp_path):
+    with pytest.raises(ValueError, match=BOTH):
+        importlib.import_module("17_india_basis").merged_rows(_unrouted_overlap_root(tmp_path))
+
+
+def test_step_09_refuses_an_agreed_and_adjudicated_paper_the_rule_does_not_route(tmp_path):
+    root = _unrouted_overlap_root(tmp_path)
+    paths = rec._paths(root)
+    manifest = pd.read_csv(paths["manifest"], dtype=str, keep_default_na=False)
+    adjudicated, _, _ = rec.read_adjudication(paths)
+    with pytest.raises(ValueError, match=BOTH):
+        rec.study_routes(paths, manifest, adjudicated, rec.routed_papers(rec._read(paths["agreed"])))
+
+
+def test_settle_agreed_itself_refuses_the_unrouted_overlap_and_a_given_routed_set_decides(tmp_path):
+    root = _unrouted_overlap_root(tmp_path)
+    returned = rereadmerge.read_returned(root.joinpath(*RETURNED))
+    agreed = rereadmerge.read_agreed(root / "data" / "extraction" / "agreed.csv")
+    with pytest.raises(ValueError, match=BOTH):
+        rereadmerge.settle_agreed(returned, agreed)
+    assert "pmid:1" not in set(rereadmerge.settle_agreed(returned, agreed, routed={"pmid:1", "pmid:5"})["paper"])      # a routed set given by the caller is used as given
+    with pytest.raises(ValueError, match="pmid:1"):
+        rereadmerge.settle_agreed(returned, agreed, routed={"pmid:5"})
 
 
 # ---- a round's adjudication covers exactly the papers its readers were given (Task 24 fix 1, I2) -----------------------------------------------
