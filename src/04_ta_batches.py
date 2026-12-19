@@ -68,7 +68,7 @@ from pathlib import Path
 import pandas as pd
 
 from import_guard import assert_pem_is_local
-from pem.review import agreement
+from pem.agreement import agreement
 from pem.screen import collect, make_batches, routes
 from pem.search import is_non_english
 
