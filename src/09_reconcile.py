@@ -796,12 +796,11 @@ def clean_log(log, disagreements, routed_papers_set, rows=None, superseded=(), e
                             "agreed:<column> change or a pesticide_as_named_alias")
             continue
         decision = treated = r["decision"]
-        row_key, row, resolved = key, None, False
+        row_key, row, resolved, renamed = key, None, False, False
         if use_rows and kind in ("disagreement", "routing", "agreed_changed", "extra"):
             # an `agreed:<column>` line must name its row (a paper alone is accepted for `notes` only, N4); the other kinds may be keyed by a paper alone
             row, row_key = index.locate(key, column, paper_alone=kind != "agreed_changed" or column == "notes")
             resolved = row is not None and row_key != key
-            renamed = False
             if kind == "extra" and row is None and name == "pesticide_as_named":
                 row, row_key = index.renamed(key, treated)
                 renamed = row is not None
