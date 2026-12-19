@@ -41,7 +41,6 @@ ROOT = Path(__file__).resolve().parents[1]
 ROUND = "reread_02"
 KEYS = ("pmid:23543683", "pmid:29450776")
 EXTRACTION = Path("data_raw") / "extraction"
-RETURNED = EXTRACTION / "adjudication" / "returned"
 MANIFEST = Path("data") / "extraction" / "manifest.csv"
 
 WHY = {
@@ -114,8 +113,8 @@ def _paper_text(pack, key) -> str:
 
 def write_adjudication_packs(root, keys=KEYS) -> pd.DataFrame:
     """Write the adjudicator's pack of each key into reread_02/packs_adj/ (+ reread_02.json) and return (key, file, fulltext_status, bytes). Reads both readers' CSVs
-    through `07.collect_extraction` (the form's own checks, against the status each was given), compares them with `07.reconcile_passes`, and shows the first
-    adjudication's rows (read through `rereadmerge.read_returned`) as reference. ValueError if a reader's output is missing or malformed, or if the round has
+    through `07.collect_extraction` (the form's own checks, against the status each was given), compares them with `07.reconcile_passes`. The pack is BLIND to the first
+    adjudication: its rows are not shown (the second reading exists because that adjudication is in doubt). ValueError if a reader's output is missing or malformed, or if the round has
     already been adjudicated."""
     root = Path(root)
     folders = _folders(root)
@@ -134,7 +133,6 @@ def write_adjudication_packs(root, keys=KEYS) -> pd.DataFrame:
     adjudicate = (prompts / "prompts" / "adjudicate.md").read_text(encoding="utf-8")
     extract = (prompts / "prompts" / "extract.md").read_text(encoding="utf-8")
     form = (prompts / "EXTRACTION_FORM.md").read_text(encoding="utf-8")
-    first = rereadmerge.read_returned(root / RETURNED)
     columns = list(rereadmerge.EXTRACT_COLUMNS)
     folders["packs_adj"].mkdir(parents=True, exist_ok=True)
     index = []
@@ -152,9 +150,6 @@ def write_adjudication_packs(root, keys=KEYS) -> pd.DataFrame:
                  f"matched_phrase={verdict['matched_phrase']!r}\n",
                  f"\n### Disagreements to settle ({len(lines)})\n\n```\nkey,field,pass1,pass2\n{shown}```\n",
                  "\n### Reader 1 rows\n\n```\n" + _as_csv(one, columns) + "```\n\n### Reader 2 rows\n\n```\n" + _as_csv(two, columns) + "```\n"]
-        earlier = first[first["paper"] == key]
-        if len(earlier):
-            parts.append("\n### The first adjudication's rows (for reference; yours replace them)\n\n```\n" + _as_csv(earlier, columns) + "```\n")
         parts.append(f"\n### The paper\n\n### {key}\n\n" + _paper_text(folders["pass1"] / f"{_file_name(key)}.txt", key) + "\n")
         path = folders["packs_adj"] / f"{_file_name(key)}.txt"
         path.write_text("".join(parts), encoding="utf-8", newline="\n")

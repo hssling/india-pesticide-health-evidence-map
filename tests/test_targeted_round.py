@@ -260,6 +260,9 @@ def test_the_reader_packs_refuse_an_unknown_paper_and_a_round_that_has_been_read
     assert not (tmp_path / "data_raw" / "extraction" / "reread_02" / "pass1").exists(), "nothing was written"
 
 
+FIRST_ADJUDICATION_MARKER = "Zz-first-adjudication-marker-91731"      # a value no reader row carries
+
+
 def _adjudication_world(tmp_path):
     keys = ("pmid:7", "pmid:8")
     targeted.write_reader_packs(tmp_path, keys=keys, papers=_papers())
@@ -270,7 +273,8 @@ def _adjudication_world(tmp_path):
     write_csv(base / "pass1" / "p1.csv", one, EXTRACT_COLUMNS)
     write_csv(base / "pass2" / "p2.csv", two, EXTRACT_COLUMNS)
     write_csv(tmp_path / "data" / "extraction" / "manifest.csv", [{"key": k, "file": f"{k}.txt", "fulltext_status": s} for k, s in status.items()], eb.MANIFEST_COLUMNS)
-    write_csv(tmp_path.joinpath(*RETURNED) / "adj_x_rows.csv", [paper_row("pmid:7", "abstract_only", eligibility="exclude", reason="review")], EXTRACT_COLUMNS)
+    write_csv(tmp_path.joinpath(*RETURNED) / "adj_x_rows.csv", [paper_row("pmid:7", "abstract_only", eligibility="exclude", reason="review", population=FIRST_ADJUDICATION_MARKER),
+                                                                      assoc_row("pmid:7", "FIRSTADJPESTICIDE")], EXTRACT_COLUMNS)
     return keys
 
 
@@ -284,15 +288,27 @@ def test_the_adjudication_pack_carries_the_frozen_prompts_the_disagreements_both
     for prompt in ("prompts/adjudicate.md", "prompts/extract.md", "EXTRACTION_FORM.md"):
         assert (ROOT / "docs" / prompt).read_text(encoding="utf-8") in pack, f"{prompt}, unedited"
     assert '"pmid:7","state","Kerala","Assam"' in pack.split("### Disagreements")[1].split("### Reader 1")[0]
-    assert pack.index("### Reader 1 rows") < pack.index("### Reader 2 rows") < pack.index("### The first adjudication's rows") < pack.index("### The paper")
+    assert pack.index("### Reader 1 rows") < pack.index("### Reader 2 rows") < pack.index("### The paper")
     assert "Kerala" in pack.split("### Reader 1 rows")[1].split("### Reader 2 rows")[0] and "Assam" in pack.split("### Reader 2 rows")[1]
     assert pack.rstrip().endswith("An abstract about exposure.") and "fulltext: abstract_only" in pack.split("### The paper")[1]
     assert "Standing rules" not in pack, "the controller adds the standing rules at dispatch"
     other = (folder / "pmid_8.txt").read_text(encoding="utf-8")
-    assert "The first adjudication's rows" not in other, "no earlier adjudication for pmid:8"
+    assert "first adjudication's rows" not in pack and "first adjudication's rows" not in other
     index = json.loads((folder / "reread_02.json").read_text(encoding="utf-8"))
     assert index["expected_returns"] == ["reread_adj_rows.csv", "reread_adj_log.csv"] and index["save_to"] == "data_raw/extraction/reread_02/adjudication"
     assert [p["key"] for p in index["papers"]] == ["pmid:7", "pmid:8"]
+
+
+def test_the_adjudication_pack_is_blind_to_the_first_adjudication(tmp_path):
+    """The second reading exists because the first adjudication is in doubt: none of its rows may be in the pack (the synthetic first adjudication of pmid:7 carries
+    a population label and a pesticide no reader row has)."""
+    keys = _adjudication_world(tmp_path)
+    assert (tmp_path.joinpath(*RETURNED) / "adj_x_rows.csv").exists()
+    targeted.write_adjudication_packs(tmp_path, keys=keys)
+    for pack in (tmp_path / "data_raw" / "extraction" / "reread_02" / "packs_adj").glob("*.txt"):
+        text = pack.read_text(encoding="utf-8")
+        assert FIRST_ADJUDICATION_MARKER not in text and "FIRSTADJPESTICIDE" not in text, pack.name
+        assert "first adjudication" not in text.lower().replace("the first adjudicator", ""), pack.name
 
 
 def test_the_adjudication_pack_is_refused_before_the_readers_return_and_after_the_adjudicator_has(tmp_path):
