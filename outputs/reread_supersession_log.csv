@@ -1,5 +1,7 @@
-paper,original_file,original_rows,reread_rows,original_eligibility,reread_eligibility,verdict_changed
-pmid:23936670,adj_full_05_rows.csv,4,5,include,include,no
-pmid:27688820,adj_full_07_rows.csv,3,3,include,include,no
-pmid:29576811,adj_full_08_rows.csv,6,11,include,include,no
-pmid:37508933,adj_full_12_rows.csv,1,2,exclude,include,yes
+paper,original_file,original_rows,reread_rows,original_eligibility,reread_eligibility,verdict_changed,reread
+pmid:23936670,adj_full_05_rows.csv,4,5,include,include,no,reread
+pmid:27688820,adj_full_07_rows.csv,3,3,include,include,no,reread
+pmid:29576811,adj_full_08_rows.csv,6,11,include,include,no,reread
+pmid:37508933,adj_full_12_rows.csv,1,2,exclude,include,yes,reread
+pmid:23543683,adj_abs_19_rows.csv,1,1,include,exclude,yes,reread_02
+pmid:29450776,adj_abs_20_rows.csv,1,1,include,exclude,yes,reread_02

@@ -65,7 +65,7 @@ pmid:22899726,include,,agreed,agreed.csv
 pmid:22904031,include,,adjudicated,adj_abs_19_rows.csv
 pmid:22912943,include,,adjudicated,adj_full_04_rows.csv
 pmid:23424210,include,,adjudicated,adj_abs_19_rows.csv
-pmid:23543683,include,,adjudicated,adj_abs_19_rows.csv
+pmid:23543683,exclude,out_of_scope_outcome,adjudicated,reread_02
 pmid:23621236,include,,adjudicated,adj_full_04_rows.csv
 pmid:23636596,include,,adjudicated,adj_abs_19_rows.csv
 pmid:23706883,include,,adjudicated,adj_abs_19_rows.csv
@@ -98,7 +98,7 @@ pmid:28260960,exclude,no_comparison,adjudicated,adj_full_07_rows.csv
 pmid:28412655,exclude,review,adjudicated,adj_abs_20_rows.csv
 pmid:29027484,include,,agreed,agreed.csv
 pmid:2911275,include,,adjudicated,adj_abs_20_rows.csv
-pmid:29450776,include,,adjudicated,adj_abs_20_rows.csv
+pmid:29450776,exclude,out_of_scope_outcome,adjudicated,reread_02
 pmid:29512547,include,,adjudicated,adj_abs_20_rows.csv
 pmid:29576811,include,,adjudicated,reread
 pmid:29681023,exclude,animal_or_in_vitro,adjudicated,adj_abs_21_rows.csv
@@ -166,7 +166,7 @@ pmid:37391457,exclude,animal_or_in_vitro,adjudicated,adj_full_12_rows.csv
 pmid:37508933,include,,adjudicated,reread
 pmid:37962435,include,,adjudicated,adj_abs_24_rows.csv
 pmid:38019237,include,,adjudicated,adj_full_12_rows.csv
-pmid:38449835,exclude,out_of_scope_outcome,agreed,agreed.csv
+pmid:38449835,exclude,out_of_scope_outcome,adjudicated,adj_gap_01_rows.csv
 pmid:38642639,include,,adjudicated,adj_abs_24_rows.csv
 pmid:38691483,include,,adjudicated,adj_abs_25_rows.csv
 pmid:39040553,include,,adjudicated,adj_full_13_rows.csv
