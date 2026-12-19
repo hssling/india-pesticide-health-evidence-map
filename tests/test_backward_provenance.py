@@ -1,7 +1,7 @@
 """Phase 2, Task 19, part A: the backward arm's fetch-and-prefilter step is in the repository (src/14g_backward_provenance.py).
 
-WHICH OF THESE RUN ON A CLEAN CHECKOUT. Every test that builds its own world in tmp_path runs there: all but one. The exception,
-`test_the_rebuild_reproduces_the_committed_candidates_file`, reads data_raw/ (git-ignored) and SKIPS on a clean checkout: it does not protect CI.
+WHICH OF THESE RUN ON A CLEAN CHECKOUT. Every test that builds its own world in tmp_path runs there: all but two. The exceptions,
+`test_the_rebuild_reproduces_the_committed_candidates_file` and `test_the_shipped_rule_drops_none_of_the_129_included_papers`, read data_raw/ (git-ignored) and SKIP on a clean checkout: they do not protect CI. The published ablation and country figures are pinned on a clean checkout by tests/test_prefilter_figures_pinned.py.
 The topical rule was NOT recovered: the shipped one is the registered vocabulary, unedited, and disagrees with the record on 90 rows; the replay test pins how far it agrees (1,967 of 2,057). The top-up (part B)
 is tested in tests/test_backward_topup.py, which also uses this file's fixtures."""
 import importlib
@@ -230,7 +230,8 @@ def test_the_committed_list_of_the_ninety_disagreements_is_the_list_replay_write
 @pytest.mark.skipif(not (ROOT / "data_raw" / "screening" / "batches" / "pass1").exists() or not (ROOT / "data_raw" / "extraction").exists(),
                     reason="data_raw/ is git-ignored: absent from a clean checkout, so this test does not run in CI")
 def test_the_shipped_rule_drops_none_of_the_129_included_papers():
-    """SKIPS on a clean checkout. The one reproducible figure for the prefilter's recall (DEV-14, DEV-15), and a weak one: low power and partly circular
+    """SKIPS on a clean checkout, where tests/test_prefilter_figures_pinned.py pins the same numbers (document <-> committed outputs/backward_topical_ablation.csv)
+    and this test is the recomputation behind them. The one reproducible figure for the prefilter's recall (DEV-14, DEV-15), and a weak one: low power and partly circular
     (the 129 were found by searches built on the same vocabulary), insensitive to removing three of the four term groups, and near-guaranteed by the
     rule's permissiveness. It is the only measurement there is, and it does not validate the filter."""
     import glob

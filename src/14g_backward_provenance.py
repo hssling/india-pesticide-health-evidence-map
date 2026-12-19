@@ -1,6 +1,6 @@
 """Phase 2, Task 19, part A: the fetch-and-prefilter step of the backward arm, written down so that it can be run and checked.
 
-Run: PYTHONPATH=src python src/14g_backward_provenance.py topup | replay      (NOT with -I, see import_guard; `topup` needs the network)
+Run: PYTHONPATH=src python src/14g_backward_provenance.py topup | replay | country | ablation      (NOT with -I, see import_guard; `topup` and `country` need the network)
 
 WHY THIS FILE EXISTS, AND WHAT IT IS NOT. data_raw/backward/candidates.csv, refs_included.csv, refs_reviews.csv and review_relevance.csv were
 written by throwaway scripts that were never kept. `14_backward_arm.py` reads candidates.csv and checks it against the pool, but nothing in the
@@ -49,6 +49,9 @@ CANDIDATE_COLUMNS = ["ref_id", "pmid", "doi", "year", "type", "countries", "indi
 REFS_COLUMNS = ["source_key", "ref_id", "pmid", "doi", "year", "type", "countries", "india_signal", "title"]
 POOL_COLUMNS = ["key", "pmid", "doi", "title", "year", "journal", "language", "pmcid", "pub_types", "sources"]
 LOG_COLUMNS = ["stage", "count"]
+COUNTRY_CHECK = "outputs/included_country_check.csv"
+COUNTRY_COLUMNS = ["paper", "route", "openalex_id", "has_metadata", "countries", "title_names_india", "india_signal", "kept"]
+ABLATION = "outputs/backward_topical_ablation.csv"
 KEEP_NO_ABSTRACT, KEEP_TOPICAL, DROP = "keep_no_abstract", "keep_topical", "drop_not_topical"
 
 # --- the topical vocabulary -----------------------------------------------------------------------------------------------------------------
@@ -92,7 +95,8 @@ _PATTERN = {}
 
 def topical_verdict(title, abstract, terms=None):
     """`keep_no_abstract` when there is no abstract to test; else `keep_topical` if the title or the abstract holds a vocabulary term, else
-    `drop_not_topical`. The title is searched as well as the abstract (a title-only filter was measured to drop 6 of 122 known-included papers)."""
+    `drop_not_topical`. The title is searched as well as the abstract (the registered vocabulary read as AND on the title alone drops 58 of the 129 included papers; the earlier
+    six-of-122 figure for a title-only filter is withdrawn, DEV-14/DEV-15)."""
     if not str(abstract or "").strip():
         return KEEP_NO_ABSTRACT
     if terms is None:
@@ -377,10 +381,97 @@ def topup(root=ROOT, get=get_json, route="agreed", pubmed=pubmed_abstracts, writ
     return candidates, records, log
 
 
+# --- the country filter, run over the included papers (DEV-14: the figure that replaces "keeps 120 of 120 testable") ----------------------------
+def country_check(included, pool, get=get_json):
+    """Run the repository's own country filter (`india_signal`, `keep_country`) over every included paper: each paper's OpenAlex record is fetched by
+    the single-entity route (as `topup` does) and classified exactly as a reference is. `included` is `load_included`'s table (paper, eligibility,
+    route); `pool` the registered pool table. Returns one row per included paper in COUNTRY_COLUMNS: the country codes of its institutions, whether its
+    title names India (a yes/no, NOT the title: no third-party text is kept), the signal, and whether the filter keeps it. The paper list is the
+    INCLUDED SET OVER BOTH ROUTES (`source_papers`)."""
+    by_key = {r["key"]: r for r in pool.to_dict("records")}
+    route_of = dict(zip(included["paper"], included["route"]))
+    rows = []
+    for key in source_papers(included):
+        url = work_url(key, by_key.get(key, {}))
+        parsed = parse_work(get(url) if url else None, "")
+        signal = india_signal(parsed["countries"], parsed["title"], parsed["has_metadata"])
+        rows.append({"paper": key, "route": route_of[key], "openalex_id": parsed["ref_id"], "has_metadata": "yes" if parsed["has_metadata"] else "no",
+                     "countries": parsed["countries"], "title_names_india": "yes" if "india" in parsed["title"].lower() else "no",
+                     "india_signal": signal, "kept": "yes" if keep_country(signal) else "no"})
+    return pd.DataFrame(rows, columns=COUNTRY_COLUMNS)
+
+
+def country_signal_of(row):
+    """The signal the country filter gives a committed check row, recomputed from its countries and its title flag (so a check on the file is a check
+    on the filter, not on the file's own `india_signal` column)."""
+    return india_signal(row["countries"], "india" if row["title_names_india"] == "yes" else "", row["has_metadata"] == "yes")
+
+
+# --- the topical rule's ablation on the included papers (DEV-14 correction, DEV-15) -----------------------------------------------------------
+def stored_title_abstract(root=ROOT):
+    """{paper: (title, abstract)} for every paper the registered-pool screening readers saw, from data_raw/screening/batches/pass1 joined to the
+    paper through data/screening/batch_index.csv. An abstract of '(no abstract)' is ''. Needs data_raw/."""
+    root = Path(root)
+    index = pd.read_csv(root / "data" / "screening" / "batch_index.csv", dtype=str, keep_default_na=False)
+    key_of = dict(zip(index.loc[index["pass"] == "1", "batch_id"], index.loc[index["pass"] == "1", "key"]))
+    stored = {}
+    for path in sorted((root / "data_raw" / "screening" / "batches" / "pass1").glob("*.txt")):
+        for m in re.finditer(r"### (R\d+)\nT: ([^\n]*)\nA: (.*?)(?=\n### R|\Z)", path.read_text(encoding="utf-8"), re.S):
+            stored[key_of[m[1]]] = (m[2], "" if m[3].strip() == "(no abstract)" else m[3])
+    return stored
+
+
+def topical_ablation(root=ROOT):
+    """The topical rule measured against the included papers, and with each term group removed or kept alone, as a `measure,value` table. Counts only.
+    A paper with no stored abstract is kept untested (as the rule keeps it). Needs data_raw/. Rows: included_papers, tested_on_abstract,
+    no_abstract_kept_untested, dropped_full_vocabulary, dropped_without_<group>, dropped_only_<group>, dropped_and_title_abstract, dropped_and_title_only, dropped_or_title_only, candidates_testable, candidates_kept_by_rule."""
+    root = Path(root)
+    included = source_papers(load_included(root))
+    stored = stored_title_abstract(root)
+    with open(root / "data" / "search" / "evidence_map.yaml", encoding="utf-8") as handle:
+        spec = yaml.safe_load(handle)
+
+    def dropped(use):
+        pattern = topical_pattern([str(t) for g in use for t in spec[g]])
+        return sum(1 for p in included if stored[p][1].strip() and not pattern.search(f"{stored[p][0]} {stored[p][1]}"))
+
+    tested = sum(1 for p in included if stored[p][1].strip())
+    # The operator and field variants DEV-14's correction reports (pesticide group AND any outcome group; OR is the shipped rule). `and_*` and `or_*`
+    # count papers the variant would drop: with the abstract, only the papers that have one are tested; on the title alone, all of them are.
+    pest = topical_pattern([str(t) for t in spec["pesticides"]])
+    outcome = topical_pattern([str(t) for g in TOPICAL_GROUPS[1:] for t in spec[g]])
+    anyterm = topical_pattern([str(t) for g in TOPICAL_GROUPS for t in spec[g]])
+    and_ta = sum(1 for p in included if stored[p][1].strip() and not (pest.search(f"{stored[p][0]} {stored[p][1]}") and outcome.search(f"{stored[p][0]} {stored[p][1]}")))
+    and_t = sum(1 for p in included if not (pest.search(stored[p][0]) and outcome.search(stored[p][0])))
+    or_t = sum(1 for p in included if not anyterm.search(stored[p][0]))
+    rebuilt, _, _ = replay(root)
+    verdicts = rebuilt["topical"].value_counts().to_dict()
+    rows = [("included_papers", len(included)), ("tested_on_abstract", tested), ("no_abstract_kept_untested", len(included) - tested),
+            ("dropped_full_vocabulary", sum(1 for p in included if topical_verdict(*stored[p]) == DROP))]
+    rows += [(f"dropped_without_{g}", dropped([x for x in TOPICAL_GROUPS if x != g])) for g in TOPICAL_GROUPS]
+    rows += [(f"dropped_only_{g}", dropped([g])) for g in TOPICAL_GROUPS]
+    rows += [("dropped_and_title_abstract", and_ta), ("dropped_and_title_only", and_t), ("dropped_or_title_only", or_t)]
+    rows += [("candidates_testable", verdicts[KEEP_TOPICAL] + verdicts[DROP]), ("candidates_kept_by_rule", verdicts[KEEP_TOPICAL])]
+    return pd.DataFrame(rows, columns=["measure", "value"]).astype({"value": int})
+
+
 def main(argv):
     assert_pem_is_local()
-    if len(argv) != 1 or argv[0] not in ("topup", "replay"):
-        sys.exit("usage: PYTHONPATH=src python src/14g_backward_provenance.py topup|replay")
+    if len(argv) != 1 or argv[0] not in ("topup", "replay", "country", "ablation"):
+        sys.exit("usage: PYTHONPATH=src python src/14g_backward_provenance.py topup|replay|country|ablation")
+    if argv[0] == "country":
+        pool = pd.read_csv(ROOT / "data" / "search" / "records.csv", dtype=str, keep_default_na=False)
+        table = country_check(load_included(ROOT), pool)
+        table.to_csv(ROOT / COUNTRY_CHECK, index=False, encoding="utf-8", lineterminator="\n")
+        print(table["india_signal"].value_counts().to_string())
+        print(f"the country filter keeps {(table['kept'] == 'yes').sum()} of {len(table)} included papers; wrote {COUNTRY_CHECK}")
+        return
+    if argv[0] == "ablation":
+        table = topical_ablation()
+        table.to_csv(ROOT / ABLATION, index=False, encoding="utf-8", lineterminator="\n")
+        print(table.to_string(index=False))
+        print(f"wrote {ABLATION}")
+        return
     if argv[0] == "topup":
         _, records, log = topup()
         print(log.to_string(index=False))
