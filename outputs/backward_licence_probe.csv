@@ -1,0 +1,10 @@
+key,pmcid,role,epmc_hits,epmc_is_open_access,epmc_in_epmc,epmc_xml_http,epmc_xml_bytes,epmc_xml_kind,ncbi_http,ncbi_bytes,ncbi_kind,verdict,probed_on
+pmid:1088113,PMC2366574,arm_record,1,N,Y,500,150,json,200,4988,publisher_restricted,licence_restricted,2026-12-19
+pmid:1842579,PMC7682268,arm_record,0,,,500,150,json,200,3914,publisher_restricted,licence_restricted,2026-12-19
+pmid:1842588,PMC7681602,arm_record,0,,,500,150,json,200,3950,publisher_restricted,licence_restricted,2026-12-19
+pmid:20938028,PMC3013482,arm_record,1,N,Y,500,150,json,200,10149,publisher_restricted,licence_restricted,2026-12-19
+pmid:23105387,PMC3453870,arm_record,1,N,Y,500,150,json,200,6340,publisher_restricted,licence_restricted,2026-12-19
+pmid:4548390,PMC2481028,arm_record,1,N,Y,500,150,json,200,5460,publisher_restricted,licence_restricted,2026-12-19
+pmid:5294993,PMC2475895,arm_record,1,N,Y,500,150,json,200,5554,publisher_restricted,licence_restricted,2026-12-19
+,PMC2927996,control,1,Y,Y,200,121834,jats,200,121984,jats,retrievable,2026-12-19
+,PMC6618179,control,1,Y,Y,200,82169,jats,200,81923,jats,retrievable,2026-12-19

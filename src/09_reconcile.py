@@ -16,6 +16,9 @@ INPUTS (all under data/ or outputs/, committed values; no source text):
                                           pesticide name the tables could not resolve, at `class` or `unspecified` (an alias is a
                                           data/literature_aliases.csv edit with a DEV entry instead)
   data/verification/corrections.csv       optional: the verification disagreements with the adjudicator's `decision` (10_verify.py)
+  data/extraction/india_basis.csv         optional: the basis of each EMPTY `india` answer of a paper coded include (Task 20, DEV-17, `pem.indiabasis`);
+                                          it fills the empty cell in the dict `_rule` hands to `screen`, never overwrites a reader's own answer, and its
+                                          basis reaches records.csv as `india_basis` (so the primary measure can be taken with and without affiliation-only papers)
   outputs/retractions.csv                 05_retractions.py; data/search/records.csv for each paper's year
 
 WHAT IS CHECKED, NOT ASSUMED. Task 8 withholds every row of a paper that has any line in disagreements.csv from agreed.csv, so the
@@ -94,7 +97,7 @@ from pathlib import Path
 import pandas as pd
 
 from import_guard import assert_pem_is_local
-from pem import linkage
+from pem import indiabasis, linkage
 from pem.check import VERIFY_FIELDS, _cell, verify_compare
 from pem.evidence import (_FULLTEXT_RANK, _REPORT_RANK, BIOMARKER_GROUPS, EXTRACT_COLUMNS, OUTCOME_GROUPS,
                           PAPER_COLUMNS, ROUTING_CODES, direction_rule_problem, link_reports, ohat_tier, record_layer, screen)
@@ -114,7 +117,7 @@ VALID_OUTCOME_GROUPS = tuple(OUTCOME_GROUPS) + tuple(BIOMARKER_GROUPS)
 EXTRA_COLUMNS = ["record_id", "paper", "primary_paper", "pesticide_as_named", "outcome_text", "comparison", "effect_measure",
                  "estimate", "ci_low", "ci_high", "direction_rule", "notes", "population", "population_id", "state", "period",
                  "n_participants", "exposure_route", "exposure_method", "fulltext_status", "language", "report_type", "year",
-                 "linked_reports", "bm_comparison", "bm_lab_blinded", "bm_n_adequate", "bm_smoking_age", "key_group", "key_group_size"]
+                 "linked_reports", "bm_comparison", "bm_lab_blinded", "bm_n_adequate", "bm_smoking_age", "india_basis", "key_group", "key_group_size"]
 RECORD_FILE_COLUMNS = RECORD_COLUMNS + EXTRA_COLUMNS
 STATUS_COLUMNS = ["paper", "status", "reason", "decided_by", "matched_phrase", "study_id", "rule_unrunnable", "retraction_signal"]
 EXCLUSION_COLUMNS = ["paper", "stage", "reason", "matched_phrase"]
@@ -147,27 +150,29 @@ def _informational(field_name) -> bool:
 
 # ---- which papers are studies ----------------------------------------------------------------------------------------
 
-def _rule(row):
-    """(screen result, None) or (None, error text) for one paper row."""
+def _rule(row, india_basis=None):
+    """(screen result, None) or (None, error text) for one paper row. `india_basis` (`pem.indiabasis.as_lookup` of data/extraction/india_basis.csv, or None)
+    fills an EMPTY `india` before the rule runs (Task 20, DEV-17); a reader's own non-empty answer is never touched."""
     try:
+        row, _ = indiabasis.resolve_row(row, india_basis)
         return screen({**row, "design": row["design_group"]}), None
     except (ValueError, KeyError, TypeError) as err:
         return None, f"{type(err).__name__}: {err}"
 
 
-def routed_papers(rows) -> set:
+def routed_papers(rows, india_basis=None) -> set:
     """The papers whose row the eligibility rule routes by one of its own codes: they need the adjudicator whatever the two readers said."""
     out = set()
     for row in rows[rows["row_type"] == "paper"].to_dict("records"):
         if _n(row["eligibility"]) == "exclude" and _n(row["reason"]) in CODED_BEFORE_RULES:
             continue                                  # the text is not the paper: the rule is never consulted, so it routes nothing
-        result, _ = _rule(row)
+        result, _ = _rule(row, india_basis)
         if result is not None and result["adjudicate"]:
             out.add(row["paper"])
     return out
 
 
-def paper_decisions(rows, adjudicated, problems) -> pd.DataFrame:
+def paper_decisions(rows, adjudicated, problems, india_basis=None) -> pd.DataFrame:
     """One row per paper: paper, status (included | excluded), reason, decided_by, matched_phrase. Problems are appended to the list."""
     out = []
     counts = rows[rows["row_type"] == "paper"]["paper"].value_counts()
@@ -178,7 +183,7 @@ def paper_decisions(rows, adjudicated, problems) -> pd.DataFrame:
     assoc_papers = set(rows.loc[rows["row_type"] == "association", "paper"])
     for row in rows[rows["row_type"] == "paper"].drop_duplicates("paper").to_dict("records"):
         paper, coded = row["paper"], (_n(row["eligibility"]), _n(row["reason"]))
-        result, error = _rule(row)
+        result, error = _rule(row, india_basis)
         decided, status, reason, phrase = "rule", "included", "include", ""
         if coded[0] == "exclude" and coded[1] in CODED_BEFORE_RULES:
             decided, status, reason = "reader_code", "excluded", coded[1]
@@ -338,10 +343,11 @@ def _problems_raise(problems):
         raise ValueError("; ".join(problems))
 
 
-def build_tables(rows, population_map=None, *, adjudicated=(), corrections=None, settlements=None, retracted=None) -> Tables:
+def build_tables(rows, population_map=None, *, adjudicated=(), corrections=None, settlements=None, retracted=None, india_basis=None) -> Tables:
     """Everything derived from the settled rows (EXTRACT_COLUMNS, both row types, optionally a `year` on paper rows).
 
-    `adjudicated` is the set of papers whose rows are the adjudicator's; `retracted` maps paper -> retraction signal. With no
+    `adjudicated` is the set of papers whose rows are the adjudicator's; `retracted` maps paper -> retraction signal; `india_basis` is the lookup that
+    resolves an EMPTY `india` (`pem.indiabasis.as_lookup`; see that module) and puts each paper's basis in the records' `india_basis` column. With no
     `population_map` it stops after deciding which papers are studies (what 08_population_map.py needs). ValueError, naming every
     problem found, rather than a guess."""
     rows = rows.astype(str).reset_index(drop=True)
@@ -349,13 +355,14 @@ def build_tables(rows, population_map=None, *, adjudicated=(), corrections=None,
         rows["year"] = ""
     adjudicated, retracted = set(adjudicated), dict(retracted or {})
     problems = []
-    decisions = paper_decisions(rows, adjudicated, problems)
+    decisions = paper_decisions(rows, adjudicated, problems, india_basis)
     decisions["retraction_signal"] = ""
     for i, paper in enumerate(decisions["paper"]):
         if paper in retracted:
             decisions.loc[i, ["status", "reason", "decided_by", "retraction_signal"]] = ["retracted", "retracted", "retraction check", retracted[paper]]
     included = set(decisions.loc[decisions["status"] == "included", "paper"])
     paper_rows = rows[(rows["row_type"] == "paper") & rows["paper"].isin(included)].drop_duplicates("paper").reset_index(drop=True)
+    paper_rows["india_basis"] = [indiabasis.resolve_row(r, india_basis)[1] for r in paper_rows.to_dict("records")]
     assoc = rows[(rows["row_type"] == "association") & rows["paper"].isin(included)].copy()
     assoc["row_id"] = [row_id(p, n, g) for p, n, g in zip(assoc["paper"], assoc["pesticide_as_named"], assoc["outcome_group"])]
     bad = sorted(set(assoc.loc[~assoc["outcome_group"].map(_n).isin(VALID_OUTCOME_GROUPS), "outcome_group"]))
@@ -451,6 +458,7 @@ def _records(assoc, linked, problems):
                      "fulltext_status": paper["fulltext_status"], "language": paper["language"], "report_type": paper["report_type"],
                      "year": paper["year"], "linked_reports": paper["linked_reports"], "bm_comparison": paper["bm_comparison"],
                      "bm_lab_blinded": paper["bm_lab_blinded"], "bm_n_adequate": paper["bm_n_adequate"], "bm_smoking_age": paper["bm_smoking_age"],
+                     "india_basis": paper["india_basis"],
                      "key_group": " | ".join((r["study_id"], r["level"], r["_key"][2], r["outcome_group"]))})
     records = pd.DataFrame(rows, columns=[c for c in RECORD_FILE_COLUMNS if c != "key_group_size"])
     records["key_group_size"] = records.groupby("key_group")["record_id"].transform("size").astype(str) if len(records) else []
@@ -460,11 +468,11 @@ def _records(assoc, linked, problems):
     return records.reset_index(drop=True), int((records["key_group_size"].astype(int) > 1).sum())
 
 
-def reconcile_studies(papers, population_map, *, adjudicated=(), corrections=None, settlements=None, retracted=None) -> pd.DataFrame:
+def reconcile_studies(papers, population_map, *, adjudicated=(), corrections=None, settlements=None, retracted=None, india_basis=None) -> pd.DataFrame:
     """The association records (RECORD_FILE_COLUMNS) of the studies in `papers`: extraction rows of both kinds, from which the rule picks
     the included papers. See `build_tables` for the arguments."""
     return build_tables(papers, population_map, adjudicated=adjudicated, corrections=corrections, settlements=settlements,
-                        retracted=retracted).records
+                        retracted=retracted, india_basis=india_basis).records
 
 
 # ---- the files -------------------------------------------------------------------------------------------------------
@@ -476,6 +484,7 @@ def _paths(root):
             "unrunnable": ex / "rule_unrunnable.csv", "adjudicated": ex / "adjudicated", "log": ex / "adjudication.csv",
             "map": ex / "population_map.csv", "settlements": ex / "name_settlements.csv",
             "corrections": root / "data" / "verification" / "corrections.csv", "retractions": root / "outputs" / "retractions.csv",
+            "india_basis": root / indiabasis.TABLE_PATH,
             "pool": root / "data" / "search" / "records.csv", "out": ex}
 
 
@@ -735,7 +744,13 @@ def load_inputs(root=None, with_corrections=True, need_map=True):
     if missing:
         raise ValueError(f"agreed.csv lacks columns {missing}")
     on_disk = _adjudicated_papers_on_disk(paths["adjudicated"])
-    routed_agreed = routed_papers(agreed)
+    india_basis = None                                  # data/extraction/india_basis.csv resolves an EMPTY india (Task 20, DEV-17); absent: nothing is resolved
+    if paths["india_basis"].exists():
+        try:
+            india_basis = indiabasis.as_lookup(indiabasis.read_table(paths["india_basis"]))
+        except ValueError as err:
+            raise ValueError(f"india_basis: {err}") from err
+    routed_agreed = routed_papers(agreed, india_basis)
     problems = check_sources(manifest, agreed, disagreements, unrunnable, on_disk, routed_agreed)
     expected = sorted((set(disagreements["paper"]) | routed_agreed) & set(manifest["key"]))
     sent = dict(zip(manifest["key"], manifest["fulltext_status"]))
@@ -750,17 +765,18 @@ def load_inputs(root=None, with_corrections=True, need_map=True):
     rows = pd.concat([agreed[~agreed["paper"].isin(set(adjudicated["paper"]))][EXTRACT_COLUMNS], adjudicated], ignore_index=True)
     year = dict(zip(*(_read(paths["pool"])[c] for c in ("key", "year")))) if paths["pool"].exists() else {}
     rows["year"] = [year.get(p, "") if t == "paper" else "" for p, t in zip(rows["paper"], rows["row_type"])]
+    india_problems = indiabasis.coverage_problems(rows[rows["row_type"] == "paper"], india_basis) if india_basis is not None else []
     log = _read(paths["log"]) if paths["log"].exists() else pd.DataFrame(columns=LOG_COLUMNS)
     kept_log, log_problems = clean_log(log, disagreements, routed_agreed | set(disagreements["paper"]))
     retracted, unreachable, checked, retraction_problems = read_retractions(paths["retractions"], manifest["key"])
-    problems = (log_problems + check_log_against_rows(kept_log, rows) + check_rows_against_log(kept_log, agreed, adjudicated)
+    problems = (india_problems + log_problems + check_log_against_rows(kept_log, rows) + check_rows_against_log(kept_log, agreed, adjudicated)
                 + retraction_problems)
     if problems:
         raise ValueError("; ".join(problems))
     kwargs = {"rows": rows, "adjudicated": set(adjudicated["paper"]), "retracted": retracted,
               "population_map": _read(paths["map"]) if need_map else None,
               "corrections": _read(paths["corrections"]) if with_corrections and paths["corrections"].exists() else None,
-              "settlements": _read(paths["settlements"]) if paths["settlements"].exists() else None}
+              "settlements": _read(paths["settlements"]) if paths["settlements"].exists() else None, "india_basis": india_basis}
     return kwargs, {"log": kept_log, "unrunnable": set(unrunnable["paper"]), "manifest": manifest,
                     "retraction_unreachable": unreachable, "retraction_checked_on": checked}
 

@@ -230,14 +230,15 @@ def test_an_owed_not_obtained_record_has_its_own_reason_so_grouping_by_reason_ca
 
 
 def test_the_committed_not_obtained_table_splits_the_owed_records_from_the_settled_ones_on_a_clean_checkout():
-    """Reads only TRACKED files (not_obtained_backward.csv, status_backward.csv), so it runs in CI. A Europe PMC top-up that settles
-    the two owed records changes the table and these counts together."""
+    """Reads only TRACKED files (not_obtained_backward.csv, status_backward.csv), so it runs in CI. DEV-18 (Task 20): the two records that were
+    owed a Europe PMC top-up (source `epmc_unavailable`) were never retrievable, an outage label that was false, and are settled absences labelled
+    `licence_restricted`; the table and these counts changed together, and a record that is owed again changes them again."""
     listed = pd.read_csv(ROOT / "data/extraction/not_obtained_backward.csv", dtype=str, keep_default_na=False)
     status = pd.read_csv(ROOT / "data/fulltext/status_backward.csv", dtype=str, keep_default_na=False).set_index("key")
     assert len(listed) == 87 and listed["key"].is_unique
     owed_now = {k for k in listed["key"] if status.at[k, "source"].endswith("_unavailable")}
     assert owed_now == set(listed.loc[listed["reason"] == eb.OWED_REASON, "key"]) == set(listed.loc[listed["owed_top_up"] == "yes", "key"])
-    assert listed["reason"].value_counts().to_dict() == {"not_obtained_text": 85, eb.OWED_REASON: 2}
+    assert listed["reason"].value_counts().to_dict() == {"not_obtained_text": 87}
     assert set(listed["reason"]) <= {"not_obtained_text", eb.OWED_REASON}
 
 
