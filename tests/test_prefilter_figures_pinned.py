@@ -123,6 +123,21 @@ def test_the_document_states_the_country_figures_the_file_holds():
     assert (table["route"] == "adjudicated").sum() == 122 and (table["route"] == "agreed").sum() == 7
 
 
+def test_the_country_file_lists_exactly_the_committed_included_set_route_by_route():
+    """ON EVERY CHECKOUT, data_raw/ or not: the paper list of outputs/included_country_check.csv equals the papers of outputs/included_set.csv whose
+    eligibility is `include`, and each paper's route agrees. Without this, a change to the included set (a paper added, dropped or swapped) turned
+    nothing red on a clean checkout: the data_raw test below skips there, and the file was held only to the filter and the document."""
+    included = pd.read_csv(ROOT / "outputs" / "included_set.csv", dtype=str, keep_default_na=False)
+    assert included["paper"].is_unique, "included_set.csv must list each paper once"
+    included = included[included["eligibility"] == "include"]
+    table = _country()
+    assert len(included) > 0, "the included set is empty: this test would pass on two empty lists"
+    assert len(table) == len(included), f"{len(table)} papers in the country file, {len(included)} in the included set"
+    assert set(table["paper"]) == set(included["paper"]), (
+        f"only in the country file: {sorted(set(table['paper']) - set(included['paper']))}; only in the included set: {sorted(set(included['paper']) - set(table['paper']))}")
+    assert dict(zip(table["paper"], table["route"])) == dict(zip(included["paper"], included["route"])), "a paper's route differs between the two files"
+
+
 @NEEDS_DATA_RAW
 def test_the_committed_country_check_covers_exactly_the_included_set_over_both_routes():
     """With data_raw/ present: the file's papers are the included set `load_included` names (adjudicated + agreed, re-read merged), route by route.
@@ -132,6 +147,55 @@ def test_the_committed_country_check_covers_exactly_the_included_set_over_both_r
     assert sorted(table["paper"]) == prov.source_papers(included) and len(table) == 129
     assert sorted(table.loc[table["route"] == "agreed", "paper"]) == prov.source_papers(included, "agreed")
     assert sorted(table.loc[table["route"] == "adjudicated", "paper"]) == prov.source_papers(included, "adjudicated")
+
+
+# --- what the document may claim about the country check (Task 19, fix round 5) ----------------------------------------------------------------
+AFFILIATION_ALONE = (28, 129)  # included papers whose only evidence of being Indian is the authors' address (counted 19 Dec 2026; see DEV-14)
+
+
+def test_the_affiliation_alone_figure_is_stated_the_same_wherever_it_appears():
+    """28 of the 129 included papers rest on author affiliation alone. It is stated at every place the country filter's result is stated (the premise
+    in DEV-14, the DEV-14 country bracket, DEV-15, the section's intro, the table row, the country paragraph): six sites. This pins the figure the
+    sites share, not its derivation: the per-paper layer that would derive it from a committed file is a later task."""
+    _each(r"(\d+) of the (\d+) included papers rest on author affiliation alone", AFFILIATION_ALONE, minimum=6)
+
+
+def test_the_country_result_is_never_stated_without_the_affiliation_caveat_beside_it():
+    """A caveat that appears only further down does not qualify a claim the reader meets earlier. Every statement that the filter keeps 129 carries
+    `affiliation alone` within the next 1,000 characters, and the two DEV rows that make the reproducibility claim also carry the fetch limit
+    (`live OpenAlex service`)."""
+    sites = [m.start() for m in re.finditer(r"keeps (?:all )?129\b", DOC)]
+    assert len(sites) >= 4, "the document no longer states the country result in the places this test guards"
+    for at in sites:
+        assert "affiliation alone" in DOC[at:at + 1000] or "affiliation alone" in DOC[max(0, at - 1500):at], f"no affiliation caveat beside: {DOC[at:at + 80]!r}"
+    rows = [line for line in DOC.splitlines() if line.startswith("| DEV-14 |") or line.startswith("| DEV-15 |")]
+    assert len(rows) == 2
+    for row in rows:
+        for m in re.finditer(r"keeps (?:all )?129\b", row):
+            assert "affiliation alone" in row[m.start():m.start() + 1000], row[m.start():m.start() + 80]
+            assert "live OpenAlex service" in row[m.start():m.start() + 1200], "the fetch limit is missing beside the reproducibility claim"
+        assert re.search(r"keeps (?:all )?129\b", row), "each of DEV-14 and DEV-15 states the country result"
+
+
+def test_the_document_does_not_overstate_reproducibility_or_assert_the_unproven_premise():
+    for phrase in ("keeps 129 of 129, reproducibly", "reproducibly", "a figure anyone can re-run", "Every included paper is an Indian human study",
+                   "every one of which is an Indian human study", "every one an Indian human study"):
+        assert phrase not in DOC, f"the document still says {phrase!r}"
+    # the absent-data paper is described as it is: a record that exists, with no country on any institution
+    assert "has_metadata` yes) in which no institution carries a country" in DOC
+    assert "128 kept on a recorded Indian institution, 1 kept on absent data and 0 foreign" in DOC
+
+
+def test_the_table_row_for_the_country_filter_is_marked_as_the_historical_record_it_is():
+    lines = DOC.splitlines()
+    header = next(line for line in lines if line.startswith("| filter | result"))
+    row = next(line for line in lines if line.startswith("| country: keep if affiliations name India"))
+    cells = [c.strip() for c in header.strip("|").split("|")]
+    assert "122 included papers" not in header and "as reported" in cells[1], "the header still presents 122 papers as the current result"
+    cells = [c.strip() for c in row.strip("|").split("|")]
+    assert len(cells) == 3
+    assert "SUPERSEDED" in cells[1] and "keeps 120 of 120" in cells[1] and "keeps 129 of 129" in cells[1]
+    assert cells[2] != "accepted" and "superseded" in cells[2], "the verdict cell reads as a current verdict on a superseded row"
 
 
 # --- the check's own code ----------------------------------------------------------------------------------------------------------------------
