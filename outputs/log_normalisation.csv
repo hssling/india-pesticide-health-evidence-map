@@ -25,7 +25,7 @@ N3,pmid:35372380,eligibility,exclude,exclude no_comparison (code_from_row)
 N3,pmid:39882387,eligibility,exclude,exclude review (code_from_row)
 N4,doi:10.21203/rs.3.rs-1341633/v1,population,"<text, 55 characters>",note: compared with nothing
 N4,pmid:15627680,agreed:population,"<text, 57 characters>","free text: declared, not compared with the row"
-N4,pmid:21120082 | OP pesticides | neuropathy,pesticide_as_named,"<text, 26 characters>",note: compared with nothing
+N4,pmid:21120082 | OP pesticides | neuropathy,pesticide_as_named,"<text, 26 characters>",row looked up under the decided name; extra: compared with the row
 N4,pmid:22904031,row,β-hexachlorocyclohexane,note: compared with nothing
 N4,pmid:23636596 | mixture of pesticides,row,mixture of pesticides,note: compared with nothing
 N4,pmid:23636596 | mixture of pesticides | adult_function,row,"present, reworked",note: compared with nothing
@@ -35,7 +35,7 @@ N4,pmid:23936093 | OP pesticides | cholinesterase,row,absent,note: compared with
 N4,pmid:23936093 | organophosphate pesticides | cholinesterase,row,present,note: compared with nothing
 N4,pmid:23936670,exposure,"<text, 30 characters>",note: compared with nothing
 N4,pmid:23936670,population,"<text, 80 characters>",note: compared with nothing
-N4,pmid:23936670 | OCP count | parkinson,pesticide_as_named,"<text, 25 characters>",note: compared with nothing
+N4,pmid:23936670 | OCP count | parkinson,pesticide_as_named,"<text, 25 characters>",row looked up under the decided name; extra: compared with the row
 N4,pmid:23936670 | pp′-DDE | parkinson,direction,null,extra: compared with the row
 N4,pmid:24240585 | total HCH | other_solid_cancer,row,present,note: compared with nothing
 N4,pmid:2430350 | combination of pesticides | cholinesterase,row,"combination of pesticides, unspecified",note: compared with nothing
@@ -50,7 +50,7 @@ N4,pmid:29512547,direction,mixed,resolved to the one association row of the pape
 N4,pmid:29512547,direction_rule,not_applicable,resolved to the one association row of the paper
 N4,pmid:29576811,population,"<text, 86 characters>",note: compared with nothing
 N4,pmid:29576811,rob_outcome,probably_low,extra: compared with the row
-N4,"pmid:29576811 | HTEB, HTEA | other_solid_cancer",pesticide_as_named,"<text, 10 characters>",note: compared with nothing
+N4,"pmid:29576811 | HTEB, HTEA | other_solid_cancer",pesticide_as_named,"<text, 10 characters>","note: listed in log_exceptions.csv, compared with nothing"
 N4,"pmid:29576811 | o,p’-DDE | other_solid_cancer",pesticide_as_named,"<text, 8 characters>",extra: compared with the row
 N4,pmid:29576811|assoc:all ten rows,rows,10 rows accepted,note: compared with nothing
 N4,pmid:31569996 | beta-HCH | other_solid_cancer,notes,"<text, 20 characters>",note: compared with nothing

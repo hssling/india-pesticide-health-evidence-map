@@ -22,6 +22,8 @@ INPUTS (all under data/ or outputs/, committed values; no source text):
                                           pesticide name the tables could not resolve, at `class` or `unspecified` (an alias is a
                                           data/literature_aliases.csv edit with a DEV entry instead)
   data/verification/corrections.csv       optional: the verification disagreements with the adjudicator's `decision` (10_verify.py)
+  data/extraction/log_exceptions.csv      optional: key,field,reason: the log lines that name no row the rules can find and are admitted one by one (Task 23 fix 1, DEV-20); each must match a line of
+                                          the log that is a problem without it, or it is itself a problem
   data/extraction/india_basis.csv         optional: the basis of each EMPTY `india` answer of a paper coded include (Task 20, DEV-17, `pem.indiabasis`);
                                           it fills the empty cell in the dict `_rule` hands to `screen`, never overwrites a reader's own answer, and its
                                           basis reaches records.csv as `india_basis` (so the primary measure can be taken with and without affiliation-only papers)
@@ -148,6 +150,9 @@ LOG_KINDS = ("disagreement", "routing", "agreed_changed", "alias", "extra", "not
 # the committed record of every read-time reading of the adjudication log (Task 23, DEV-20): one line per log line touched
 NORMALISATION_PATH = Path("outputs") / "log_normalisation.csv"
 NORMALISATION_COLUMNS = ["rule", "key", "field", "decision_as_written", "treated_as"]
+# the log lines an adjudicator wrote that no rule can compare with a row and that are admitted one by one, with the reason (Task 23 fix 1, DEV-20)
+EXCEPTIONS_PATH = Path("data") / "extraction" / "log_exceptions.csv"
+EXCEPTION_COLUMNS = ["key", "field", "reason"]
 # the free-text columns: the readers' wording, never agreed or compared by 07 (one reader's wording is kept, DEV-6). A log decision on one is the adjudicator's remark or
 # summary of what the row says, not a value to be matched against it (Task 23, N4)
 FREE_TEXT_COLUMNS = ("population", "exposure", "outcome", "outcome_text", "notes")
@@ -561,7 +566,7 @@ def _paths(root):
             "unrunnable": ex / "rule_unrunnable.csv", "returned": root / RETURNED, "reread": root / REREAD, "reread_log": root / REREAD_LOG,
             "overrides": root / eligibilityoverride.TABLE_PATH, "map": ex / "population_map.csv", "settlements": ex / "name_settlements.csv",
             "corrections": root / "data" / "verification" / "corrections.csv", "retractions": root / "outputs" / "retractions.csv",
-            "india_basis": root / indiabasis.TABLE_PATH, "normalisation": root / NORMALISATION_PATH,
+            "india_basis": root / indiabasis.TABLE_PATH, "normalisation": root / NORMALISATION_PATH, "log_exceptions": root / EXCEPTIONS_PATH,
             "pool": root / "data" / "search" / "records.csv", "out": ex}
 
 
@@ -679,6 +684,15 @@ class _Rows:
             self.assoc[rid] = r
             self.of_paper.setdefault(r["paper"], []).append(rid)
 
+    def renamed(self, key, decision):
+        """(the association row of `paper | pesticide | group` with the pesticide replaced by the DECIDED name, and its key), or (None, key)."""
+        parts = [p.strip() for p in key.split(" | ")]
+        if len(parts) == 3 and str(decision).strip():
+            rid = row_id(parts[0], str(decision).strip(), parts[2])
+            if rid in self.assoc:
+                return self.assoc[rid], " | ".join((parts[0], str(decision).strip(), parts[2]))
+        return None, key
+
     def locate(self, key, column, paper_alone=True):
         """(the row a log line about `column` of `key` is about, the key written so that `row_id` of its parts is that row's id), or (None, key). A paper column is
         the paper's row; an association column needs `paper | pesticide | outcome group`, or (`paper_alone`) a paper alone with exactly one association row."""
@@ -694,7 +708,38 @@ class _Rows:
         return None, key
 
 
-def clean_log(log, disagreements, routed_papers_set, rows=None, superseded=()) -> tuple[pd.DataFrame, list, pd.DataFrame]:
+def read_log_exceptions(path) -> dict:
+    """{(key, field): reason} of data/extraction/log_exceptions.csv, read strictly: the header is EXCEPTION_COLUMNS, no cell is blank, no (key, field) twice. The key is
+    written as `clean_log` sees it (`paper | pesticide as printed | outcome group`, spaces as single spaces). ValueError otherwise."""
+    table = _read(path)
+    if list(table.columns) != EXCEPTION_COLUMNS:
+        raise ValueError(f"{Path(path).name}: the header is {list(table.columns)}, not {EXCEPTION_COLUMNS}")
+    out = {}
+    for r in table.to_dict("records"):
+        key, name, reason = " ".join(r["key"].split()), r["field"].strip(), r["reason"].strip()
+        if not (key and name and reason):
+            raise ValueError(f"{Path(path).name}: a row with a blank key, field or reason: {r}")
+        if (key, name) in out:
+            raise ValueError(f"{Path(path).name}: {key!r} / {name!r} is listed twice")
+        out[(key, name)] = reason
+    return out
+
+
+def _column_line_kind(index, key, name, decision, exceptions, admitted):
+    """The kind of a log line on a column of a row that is not a disagreement, a routing line or an alias: `note` for a free-text column (the adjudicator's summary of
+    a text, compared with nothing), `extra` where its row can be found (for `pesticide_as_named`, under the decided name too), `note` where the line is listed in
+    `exceptions` (and is then marked `admitted`), else None: the line is a problem."""
+    if name in FREE_TEXT_COLUMNS:
+        return "note"
+    if index.locate(key, name)[0] is not None or (name == "pesticide_as_named" and index.renamed(key, decision)[0] is not None):
+        return "extra"
+    if (key, name) in exceptions:
+        admitted.add((key, name))
+        return "note"
+    return None
+
+
+def clean_log(log, disagreements, routed_papers_set, rows=None, superseded=(), exceptions=None) -> tuple[pd.DataFrame, list, pd.DataFrame]:
     """(the adjudication log restricted to real log rows, with a `kind` column; problems; the normalisation table). Dropped: the informational rule lines.
     Kept: a decision for a disagreement on an extraction column (`disagreement`), for a routed paper's eligibility (`routing`), a change to an agreed row
     (`agreed_changed`, field `agreed:<column>`) and the alias a name needs (`alias`). Anything else is a problem, and so is a disagreement with no log row or with no
@@ -710,10 +755,13 @@ def clean_log(log, disagreements, routed_papers_set, rows=None, superseded=()) -
           `agreed:row`, `row added (...)`) are kept as `note` and compared with nothing. A decision about the eligibility of a paper nobody routed, and any other
           field, stay problems.
       N5  `agreed:outcome_group` changes the id of the row: the row is looked up with the outcome group REPLACED by the decision (`row_key`).
+      N4 does NOT keep a line on a compared column as a `note` because its row cannot be found: that is a problem, as it was before Task 23. The one search beyond the key
+          is for `pesticide_as_named`, which is looked up under the DECIDED name as N5 does for the outcome group. A line that still has no row is admitted only if
+          `exceptions` (`read_log_exceptions`, data/extraction/log_exceptions.csv) lists its key and field, and an exception that admits no line is itself a problem.
       N6  a disagreement of a paper in `superseded` (re-read whole, `pem.rereadmerge`) with no log line is settled by the re-read rows, not unlogged.
     The kept log carries two internal columns, `treated` (the decision as compared) and `row_key` (the key the row is looked up by); `decision` and `key` stay as written."""
     problems, norm = [], []
-    superseded = set(superseded)
+    superseded, exceptions, admitted = set(superseded), dict(exceptions or {}), set()
     index = _Rows(rows)
     use_rows = rows is not None
 
@@ -738,8 +786,9 @@ def clean_log(log, disagreements, routed_papers_set, rows=None, superseded=()) -
             kind = "agreed_changed"
         elif name == "pesticide_as_named_alias":
             kind = "alias"
-        elif use_rows and name != "eligibility" and name in COLUMNS_OF_A_ROW and _paper_of(key) in index.papers:
-            kind = "extra" if name not in FREE_TEXT_COLUMNS and index.locate(key, name)[0] is not None else "note"
+        elif use_rows and name != "eligibility" and name in COLUMNS_OF_A_ROW and _paper_of(key) in index.papers and (
+                kind := _column_line_kind(index, key, name, r["decision"], exceptions, admitted)) is not None:
+            pass
         elif use_rows and _NOTE_FIELD.match(name) and _paper_of(key) in index.papers:
             kind = "note"
         else:
@@ -752,17 +801,22 @@ def clean_log(log, disagreements, routed_papers_set, rows=None, superseded=()) -
             # an `agreed:<column>` line must name its row (a paper alone is accepted for `notes` only, N4); the other kinds may be keyed by a paper alone
             row, row_key = index.locate(key, column, paper_alone=kind != "agreed_changed" or column == "notes")
             resolved = row is not None and row_key != key
+            renamed = False
+            if kind == "extra" and row is None and name == "pesticide_as_named":
+                row, row_key = index.renamed(key, treated)
+                renamed = row is not None
             parts = [p.strip() for p in key.split(" | ")]
             if name == "agreed:outcome_group" and len(parts) == 3 and treated.strip():
                 moved = " | ".join((parts[0], parts[1], treated.strip()))
                 if row_id(parts[0], parts[1], treated.strip()) in index.assoc:
                     row, row_key = index.assoc[row_id(parts[0], parts[1], treated.strip())], moved
                     record("N5", key, name, treated, "row looked up with the outcome group replaced by the decision", column)
-        where = "resolved to the one association row of the paper; " if resolved else ""
+        where = "resolved to the one association row of the paper; " if resolved else ("row looked up under the decided name; " if renamed else "")
         if kind == "extra":
             record("N4", key, name, decision, where + "extra: compared with the row", column)
         elif kind == "note":
-            record("N4", key, name, decision, "note: compared with nothing", column)
+            listed = (key, name) in admitted
+            record("N4", key, name, decision, "note: listed in log_exceptions.csv, compared with nothing" if listed else "note: compared with nothing", column)
         elif kind == "agreed_changed" and use_rows and column in FREE_TEXT_COLUMNS:
             record("N4", key, name, decision, where + "free text: declared, not compared with the row", column)
         elif resolved:
@@ -784,6 +838,11 @@ def clean_log(log, disagreements, routed_papers_set, rows=None, superseded=()) -
             problems.append(f"adjudication.csv: {key!r} / {name!r} has no decision (write `none` where the paper gives no value)")
         seen.update({(key, name), (rkey, name)})
         kept.append({**{c: r[c] for c in LOG_COLUMNS}, "kind": kind, "treated": treated, "row_key": row_key})
+    if use_rows:
+        every = {(" ".join(r["key"].split()), r["field"].strip()) for r in log.to_dict("records")}
+        for key, name in sorted(set(exceptions) - admitted):
+            problems.append(f"log_exceptions.csv: {key!r} / {name!r} " + (
+                "admits no line: the line is not a problem without it (a stale exception)" if (key, name) in every else "matches no line of the adjudication log (a stale exception)"))
     unlogged = sorted(wanted - seen)
     settled = [w for w in unlogged if _paper_of(w[0]) in superseded]
     for w in settled:
@@ -996,6 +1055,12 @@ def load_inputs(root=None, with_corrections=True, need_map=True):
             overrides = eligibilityoverride.as_lookup(eligibilityoverride.read_table(paths["overrides"], EXCLUSION_CODES))
         except ValueError as err:
             raise ValueError(f"eligibility_overrides: {err}") from err
+    log_exceptions = None                               # data/extraction/log_exceptions.csv (Task 23 fix 1, DEV-20); absent: no line is admitted by name
+    if paths["log_exceptions"].exists():
+        try:
+            log_exceptions = read_log_exceptions(paths["log_exceptions"])
+        except ValueError as err:
+            raise ValueError(f"log_exceptions: {err}") from err
     routed_agreed = routed_papers(agreed, india_basis)
     problems = check_sources(manifest, agreed, disagreements, unrunnable, on_disk, routed_agreed)
     routes = None
@@ -1019,7 +1084,7 @@ def load_inputs(root=None, with_corrections=True, need_map=True):
     rows["year"] = [year.get(p, "") if t == "paper" else "" for p, t in zip(rows["paper"], rows["row_type"])]
     india_problems = indiabasis.coverage_problems(rows[rows["row_type"] == "paper"], india_basis) if india_basis is not None else []
     kept_log, log_problems, normalisation = clean_log(log, disagreements, routed_agreed | set(disagreements["paper"]), rows=rows,
-                                                      superseded=set(supersession["paper"]))
+                                                      superseded=set(supersession["paper"]), exceptions=log_exceptions)
     retracted, unreachable, checked, retraction_problems = read_retractions(paths["retractions"], manifest["key"])
     problems = (india_problems + log_problems + check_log_against_rows(kept_log, rows) + check_rows_against_log(kept_log, agreed, adjudicated)
                 + retraction_problems)

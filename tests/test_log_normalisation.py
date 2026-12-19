@@ -165,8 +165,7 @@ def test_n4_a_paper_alone_names_a_row_only_where_the_paper_has_exactly_one_assoc
     assert "agreed:estimate" in build_failure(unnamed) and "key must be" in build_failure(unnamed)        # an `agreed:` line must name its row; only `notes` may name the paper
     two = make_root(tmp_path / "2", adjudicated=[paper_row("pmid:1"), assoc_row("pmid:1"), assoc_row("pmid:1", "endosulfan")],
                     disagreements=[dispute("pmid:1", "state", p1="a", p2="b")], log=[log_row("pmid:1", "state", "Kerala"), log_row("pmid:1", "direction", "inverse")])
-    rec.build(two)                                                                                # two rows: the line names none, so it is a note
-    assert table_of(two)["treated_as"].tolist() == ["note: compared with nothing"]
+    assert "'pmid:1' / 'direction'" in build_failure(two)                                         # two rows: the line names none, so it is a problem again (S2)
 
 
 def test_n4_a_dispute_logged_under_the_paper_alone_is_logged_where_the_paper_has_one_association_row(tmp_path):
@@ -188,6 +187,76 @@ def test_n4_does_not_let_through_a_field_that_is_not_a_column_nor_a_paper_nobody
     nobody = make_root(tmp_path / "c", agreed=[paper_row("pmid:2"), assoc_row("pmid:2")], adjudicated=[paper_row("pmid:1"), assoc_row("pmid:1")],
                        disagreements=[dispute("pmid:1", "state", p1="a", p2="b")], log=[log_row("pmid:1", "state", "Kerala"), log_row("pmid:2", "eligibility", "include")])
     assert "routed paper's eligibility" in build_failure(nobody)
+
+
+def with_extra_line(tmp_path, line, extra_assoc=(), exceptions=None, extra_rows=()):
+    """pmid:1 with one DDT row, a dispute on `state` and its line, and `line` as the extra log line under test."""
+    root = make_root(tmp_path, adjudicated=[paper_row("pmid:1"), assoc_row("pmid:1"), *extra_assoc], disagreements=[dispute("pmid:1", "state", p1="a", p2="b")],
+                     log=[log_row("pmid:1", "state", "Kerala"), line])
+    if exceptions is not None:
+        from test_reconcile_runner import write_csv
+        write_csv(root / "data" / "extraction" / "log_exceptions.csv", exceptions, rec.EXCEPTION_COLUMNS)
+    return root
+
+
+def test_n4_a_line_on_a_compared_column_whose_row_cannot_be_found_is_a_problem(tmp_path):
+    # S1: a row that does not exist; S1b: the same on another column and group
+    assert "'pmid:1 | Ghost | haem_cancer' / 'estimate'" in build_failure(with_extra_line(tmp_path / "1", log_row("pmid:1 | Ghost | haem_cancer", "estimate", "9.9")))
+    assert "'pmid:1 | DDT | parkinson' / 'direction'" in build_failure(with_extra_line(tmp_path / "1b", log_row("pmid:1 | DDT | parkinson", "direction", "inverse")))
+    # S3: a rename to a name no row has
+    assert "'pesticide_as_named'" in build_failure(with_extra_line(tmp_path / "3", log_row("pmid:1 | DDT | haem_cancer", "pesticide_as_named", "Ghost compound")))
+
+
+def test_n4_a_pesticide_name_line_is_looked_up_under_the_decided_name(tmp_path):
+    root = with_extra_line(tmp_path, log_row("pmid:1 | OP pesticides | haem_cancer", "pesticide_as_named", "DDT"))
+    rec.build(root)
+    assert table_of(root).values.tolist() == [["N4", "pmid:1 | OP pesticides | haem_cancer", "pesticide_as_named", "<text, 3 characters>",
+                                               "row looked up under the decided name; extra: compared with the row"]]
+
+
+def test_n4_a_free_text_line_on_a_row_that_cannot_be_found_stays_a_note(tmp_path):
+    root = with_extra_line(tmp_path, log_row("pmid:1 | Ghost | haem_cancer", "notes", "a summary"))
+    rec.build(root)
+    assert table_of(root)["treated_as"].tolist() == ["note: compared with nothing"]
+
+
+# ---- the exceptions table ----------------------------------------------------------------------------------------------------
+
+GHOST = log_row("pmid:1 | Ghost | haem_cancer", "estimate", "9.9")
+EXC = {"key": "pmid:1 | Ghost | haem_cancer", "field": "estimate", "reason": "names a pair of rows that are both present; a naming remark, not a value"}
+
+
+def test_a_listed_exception_admits_exactly_its_line_as_an_uncompared_note(tmp_path):
+    root = with_extra_line(tmp_path, GHOST, exceptions=[EXC])
+    rec.build(root)
+    assert table_of(root).values.tolist() == [["N4", "pmid:1 | Ghost | haem_cancer", "estimate", "9.9", "note: listed in log_exceptions.csv, compared with nothing"]]
+    other = with_extra_line(tmp_path / "o", log_row("pmid:1 | Ghost | haem_cancer", "direction", "inverse"), exceptions=[EXC])     # same key, another field
+    text = build_failure(other)
+    assert "'direction'" in text and "matches no line" in text
+
+
+def test_an_exception_that_matches_no_line_or_admits_a_line_that_is_no_problem_is_itself_a_problem(tmp_path):
+    stale = with_extra_line(tmp_path / "s", log_row("pmid:1", "period", "2008"), exceptions=[EXC])
+    assert "'pmid:1 | Ghost | haem_cancer' / 'estimate' matches no line of the adjudication log" in build_failure(stale)
+    needless = with_extra_line(tmp_path / "n", log_row("pmid:1 | DDT | haem_cancer", "estimate", "2.1"),
+                               exceptions=[{**EXC, "key": "pmid:1 | DDT | haem_cancer"}])
+    assert "admits no line: the line is not a problem without it" in build_failure(needless)
+
+
+def test_the_exceptions_table_is_read_strictly(tmp_path):
+    from test_reconcile_runner import write_csv
+    path = tmp_path / "e.csv"
+    write_csv(path, [EXC, EXC], rec.EXCEPTION_COLUMNS)
+    with pytest.raises(ValueError, match="listed twice"):
+        rec.read_log_exceptions(path)
+    write_csv(path, [{**EXC, "reason": ""}], rec.EXCEPTION_COLUMNS)
+    with pytest.raises(ValueError, match="blank key, field or reason"):
+        rec.read_log_exceptions(path)
+    write_csv(path, [{"key": "k", "field": "f"}], ["key", "field"])
+    with pytest.raises(ValueError, match="header"):
+        rec.read_log_exceptions(path)
+    write_csv(path, [EXC], rec.EXCEPTION_COLUMNS)
+    assert rec.read_log_exceptions(path) == {(EXC["key"], EXC["field"]): EXC["reason"]}
 
 
 # ---- N5: agreed:outcome_group moves the row ------------------------------------------------------------------------------
@@ -278,7 +347,11 @@ def test_the_committed_table_has_its_columns_holds_no_prose_and_matches_the_figu
     assert set(table["rule"]) <= {"N1", "N2", "N3", "N4", "N5", "N6"}
     assert max(len(v) for v in table["decision_as_written"]) <= rec.SHORT_VALUE + 25 and max(len(v) for v in table["treated_as"]) <= 120
     assert not table.duplicated(["rule", "key", "field"]).any()
+    exceptions = pd.read_csv(ROOT / "data" / "extraction" / "log_exceptions.csv", dtype=str, keep_default_na=False)
+    assert list(exceptions.columns) == ["key", "field", "reason"] and len(exceptions) == 1
+    assert (table["treated_as"] == "note: listed in log_exceptions.csv, compared with nothing").sum() == len(exceptions)
     entry = [line for line in DOC.splitlines() if line.startswith("| DEV-20 |")]
+    assert "**the one exception, 1 line**" in entry[0]
     assert len(entry) == 1 and "merge_reread" not in entry[0]
     counts = table["rule"].value_counts()
     for rule in ("N1", "N2", "N3", "N4", "N5", "N6"):
