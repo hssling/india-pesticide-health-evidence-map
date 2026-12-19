@@ -485,32 +485,60 @@ def test_the_table_is_what_the_pubmed_record_and_the_stored_full_text_give():
     pd.testing.assert_frame_equal(rebuilt, committed_table(), check_dtype=False)
 
 
-@needs_raw
-@pytest.mark.skipif(not PUBMED, reason="needs the PubMed efetch file under data_raw/india_basis/ (git-ignored)")
-def test_rerunning_the_build_reproduces_both_committed_files_byte_for_byte():
-    files = (TABLE_FILE, RESOLUTION_FILE)
-    before = {f: f.read_bytes() for f in files}
-    try:
-        build17.build(ROOT, checked_on="2026-12-19")
-        after = {f: f.read_bytes() for f in files}
-    finally:
-        for f, data in before.items():
-            f.write_bytes(data)                                                      # the working tree is left as it was, whatever happened
-    unix = lambda blobs: {f: data.replace(b"\r\n", b"\n") for f, data in blobs.items()}   # a Windows checkout holds CRLF where the build writes LF: no other normalisation
-    assert unix(after) == unix(before)
+def scratch_root(tmp_path):
+    """A throwaway root holding copies of what `build17.build` reads, so that a build writes ONLY under tmp_path. No test may write a tracked file under ROOT:
+    a restore in `finally` does not run when a test run is killed, and it races any parallel run."""
+    import shutil
+    for rel in ("data_raw/extraction/adjudication/returned", "data_raw/extraction/reread/adjudication", "data_raw/india_basis", "data_raw/fulltext/text"):
+        shutil.copytree(ROOT / rel, tmp_path / rel)
+    for rel in ("data/extraction/agreed.csv", "data/search/evidence_map.yaml", "outputs/included_set.csv"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / rel, tmp_path / rel)
+    return tmp_path
+
+
+def tracked_bytes():
+    return {f: f.read_bytes() for f in (TABLE_FILE, RESOLUTION_FILE)}
 
 
 @needs_raw
 @pytest.mark.skipif(not PUBMED, reason="needs the PubMed efetch file under data_raw/india_basis/ (git-ignored)")
-def test_the_build_stamps_the_date_it_is_given_and_today_when_it_is_given_none():
+def test_rerunning_the_build_in_a_scratch_root_reproduces_both_committed_files_and_touches_no_tracked_file(tmp_path):
+    before = tracked_bytes()
+    root = scratch_root(tmp_path)
+    build17.build(root, checked_on="2026-12-19")
+    unix = lambda blob: blob.replace(b"\r\n", b"\n")      # a Windows checkout holds CRLF where the build writes LF: no other normalisation
+    assert unix((root / indiabasis.TABLE_PATH).read_bytes()) == unix(before[TABLE_FILE])
+    assert unix((root / build17.RESOLUTION).read_bytes()) == unix(before[RESOLUTION_FILE])
+    assert tracked_bytes() == before
+
+
+@needs_raw
+@pytest.mark.skipif(not PUBMED, reason="needs the PubMed efetch file under data_raw/india_basis/ (git-ignored)")
+def test_the_build_stamps_the_date_it_is_given_and_today_when_it_is_given_none(tmp_path):
     import datetime
-    before = {f: f.read_bytes() for f in (TABLE_FILE, RESOLUTION_FILE)}
-    try:
-        build17.build(ROOT, checked_on="2020-01-02")
-        given = set(pd.read_csv(TABLE_FILE, dtype=str)["checked_on"])
-        build17.build(ROOT)
-        default = set(pd.read_csv(TABLE_FILE, dtype=str)["checked_on"])
-    finally:
-        for f, data in before.items():
-            f.write_bytes(data)
+    before = tracked_bytes()
+    root = scratch_root(tmp_path)
+    build17.build(root, checked_on="2020-01-02")
+    given = set(pd.read_csv(root / indiabasis.TABLE_PATH, dtype=str)["checked_on"])
+    build17.build(root)
+    default = set(pd.read_csv(root / indiabasis.TABLE_PATH, dtype=str)["checked_on"])
     assert given == {"2020-01-02"} and default == {datetime.date.today().isoformat()}
+    assert tracked_bytes() == before
+
+
+def test_no_test_of_this_task_writes_a_tracked_file_under_root():
+    """The guard for I-1, on every checkout: the test modules of Task 20 contain no write to TABLE_FILE, RESOLUTION_FILE or a path under ROOT, and no
+    build called with the real root (a build writes the files under the root it is given)."""
+    for name in ("test_india_basis.py", "test_licence_relabel.py"):
+        text = (ROOT / "tests" / name).read_text(encoding="utf-8")
+        assert "build17.build(" + "ROOT" not in text and "write_bytes(" + "data)" not in text, name
+        assert not re.search(r"(TABLE_FILE|RESOLUTION_FILE|ROOT\s*/[^\n]*)\.(write_bytes|write_text|unlink)\(", text), name
+        assert not re.search(r"\.to_csv\((TABLE_FILE|RESOLUTION_FILE|ROOT)", text), name
+
+
+def test_the_country_paragraph_no_longer_says_the_per_paper_layer_is_a_later_task_without_saying_it_is_superseded():
+    claim = "until it exists this number is stated here"
+    assert DOC.count(claim) == 1
+    at = DOC.index(claim)
+    assert "Superseded 19 December 2026, Task 20, DEV-17" in DOC[at:at + 400]
