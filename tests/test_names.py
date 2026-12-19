@@ -7,6 +7,9 @@ import pytest
 
 from pem.names import class_of, fig3_group, resolve, status_today
 
+needs_raw = pytest.mark.skipif(not (Path(__file__).resolve().parents[1] / "data_raw" / "sources" / "iarc_list.csv").exists(),
+                               reason="raw sources not on this machine: studies_to_register reads the hazard sources under data_raw/")
+
 DATA = Path(__file__).resolve().parents[1] / "data"
 CLASSES = {"organochlorine", "organophosphate", "carbamate", "dithiocarbamate", "pyrethroid", "neonicotinoid", "azole",
            "phenoxy", "bipyridyl", "triazine", "other"}
@@ -163,6 +166,7 @@ def test_class_of_unknown_active_raises():
         class_of("not-a-pesticide")
 
 
+@needs_raw
 def test_a_literature_molecule_india_never_registered_can_be_recorded_at_molecule_level():
     from pem.linkage import status_shares, studies_to_register
     for printed, active, cls in [("Hexachlorobenzene", "hexachlorobenzene", "organochlorine"), ("HCB", "hexachlorobenzene", "organochlorine"),

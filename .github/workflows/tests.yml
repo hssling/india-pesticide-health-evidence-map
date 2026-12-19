@@ -1,0 +1,30 @@
+# Runs the whole suite on a clean checkout, so that every "runs on a clean checkout" claim in tests/ is exercised by a machine and not only when a
+# person remembers to run pytest. The runner has no data_raw/ (git-ignored) and no untracked file, so the tests that need them SKIP here, with
+# their reasons printed (-rs): the skip list is the honest measure of what the suite guarantees a reader who clones the published repository.
+#
+# The repository declares no dependency file, so the list below was derived from the imports in src/ and tests/ and checked by running the suite
+# in a fresh virtual environment holding only these packages. The versions are the ones the suite was last run with locally.
+#
+# fetch-depth 0 and fetch-tags: tests/test_deposited_files_unchanged.py compares the deposited files with their blobs at tag v0.1.0, and GitHub's
+# default checkout is shallow and carries no tags (that test would then skip and protect nothing).
+name: tests
+on:
+  push:
+  pull_request:
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install the packages the code and tests import
+        run: python -m pip install pandas==2.3.3 pyyaml==6.0.3 pytest==9.0.0 matplotlib==3.10.7 openpyxl==3.1.5 pymupdf==1.27.2.3 pdfplumber==0.11.8
+      - name: The deposited tag is reachable
+        run: git rev-parse --verify v0.1.0^{commit}
+      - name: Run the suite
+        run: python -m pytest -q -rs
