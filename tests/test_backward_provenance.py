@@ -141,14 +141,19 @@ def test_a_record_with_no_abstract_is_kept_not_dropped():
 
 
 def _deposited_yaml():
-    """The registered search vocabulary as deposited at tag v0.1.0 (`git show`), parsed; None when git or the tag is unavailable."""
+    """The registered search vocabulary as deposited at tag v0.1.0 (`git show`), parsed; None when git or the tag is unavailable. A `git show` that
+    fails for any OTHER reason (the tag is reachable but the file is not in it, a broken call) raises: only an unreachable tag is a reason to stand
+    down, and only outside CI (see `test_the_vocabulary_equals_the_deposited_one_not_the_working_tree_file`)."""
     import subprocess
     import yaml
     try:
+        if subprocess.run(["git", "rev-parse", "--verify", "--quiet", "v0.1.0^{commit}"], cwd=ROOT, capture_output=True, check=False).returncode != 0:
+            return None
         shown = subprocess.run(["git", "show", "v0.1.0:data/search/evidence_map.yaml"], cwd=ROOT, capture_output=True, check=False)
     except FileNotFoundError:
         return None
-    return yaml.safe_load(shown.stdout.decode("utf-8")) if shown.returncode == 0 else None
+    assert shown.returncode == 0, f"the tag is reachable but `git show v0.1.0:data/search/evidence_map.yaml` failed: {shown.stderr.decode()[:200]}"
+    return yaml.safe_load(shown.stdout.decode("utf-8"))
 
 
 def test_the_shipped_vocabulary_is_the_registered_one_unedited():
@@ -163,11 +168,16 @@ def test_the_shipped_vocabulary_is_the_registered_one_unedited():
     assert prov.topical_verdict("A study", "Evidence on carcinogenic risk") == prov.KEEP_TOPICAL, "carcinogen* is a word-initial stem"
 
 
-@pytest.mark.skipif(_deposited_yaml() is None, reason="tag v0.1.0 is not reachable here (a shallow clone, or no git): the deposit is not checked")
 def test_the_vocabulary_equals_the_deposited_one_not_the_working_tree_file():
     # compared with `git show v0.1.0:data/search/evidence_map.yaml`, so the test pins the DEPOSIT and not whatever is on disk (they are identical
-    # today, which is when to fix it). Runs where the tag is reachable (CI fetches tags); skips, protecting nothing, where it is not.
+    # today, which is when to fix it). Where the tag is unreachable it SKIPS and protects nothing, EXCEPT when the CI environment variable is set:
+    # there it FAILS, because a guard that stands down in the one environment meant to enforce it is a hollow guard wearing a skip marker.
+    import os
     spec = _deposited_yaml()
+    if spec is None:
+        if os.environ.get("CI"):
+            pytest.fail("CI is set but tag v0.1.0 is not reachable: the workflow must fetch tags; the deposit comparison cannot stand down here")
+        pytest.skip("tag v0.1.0 is not reachable here (a shallow clone, or no git): the deposit is not checked")
     deposited = [str(t) for group in ("pesticides", "cancers", "neurological", "biomarkers") for t in spec[group]]
     assert prov.topical_terms() == deposited
 
@@ -220,8 +230,9 @@ def test_the_committed_list_of_the_ninety_disagreements_is_the_list_replay_write
 @pytest.mark.skipif(not (ROOT / "data_raw" / "screening" / "batches" / "pass1").exists() or not (ROOT / "data_raw" / "extraction").exists(),
                     reason="data_raw/ is git-ignored: absent from a clean checkout, so this test does not run in CI")
 def test_the_shipped_rule_drops_none_of_the_129_included_papers():
-    """SKIPS on a clean checkout. The one reproducible figure for the prefilter's recall (DEV-14, DEV-15). LOW POWER and partly circular: the 129
-    were found by searches built on the same vocabulary, so a paper the vocabulary names is bound to pass. It is the only measurement there is."""
+    """SKIPS on a clean checkout. The one reproducible figure for the prefilter's recall (DEV-14, DEV-15), and a weak one: low power and partly circular
+    (the 129 were found by searches built on the same vocabulary), insensitive to removing three of the four term groups, and near-guaranteed by the
+    rule's permissiveness. It is the only measurement there is, and it does not validate the filter."""
     import glob
     import re
     included = prov.source_papers(prov.load_included(ROOT))
@@ -235,3 +246,17 @@ def test_the_shipped_rule_drops_none_of_the_129_included_papers():
     verdicts = [prov.topical_verdict(*stored[p]) for p in included]
     assert verdicts.count(prov.DROP) == 0
     assert verdicts.count(prov.KEEP_NO_ABSTRACT) == 2 and verdicts.count(prov.KEEP_TOPICAL) == 127, "127 tested on an abstract, 2 kept untested"
+    # ... and HOW LITTLE that 0 says: removing any one of three of the four term groups still gives 0, and the cancer group alone drops 88. The figure is
+    # insensitive to losing the pesticide, neurological or biomarker group, and the rule's permissiveness makes a 0 near-guaranteed (it keeps 1,219 of
+    # 1,584 testable candidates). The named-term tests and the deposit comparison, not this figure, guard the vocabulary.
+    import yaml
+    with open(ROOT / "data" / "search" / "evidence_map.yaml", encoding="utf-8") as handle:
+        spec = yaml.safe_load(handle)
+    groups = ("pesticides", "cancers", "neurological", "biomarkers")
+
+    def dropped(use):
+        pattern = prov.topical_pattern([str(t) for g in use for t in spec[g]])
+        return sum(1 for p in included if stored[p][1].strip() and not pattern.search(f"{stored[p][0]} {stored[p][1]}"))
+
+    assert {g: dropped([x for x in groups if x != g]) for g in groups} == {"pesticides": 0, "cancers": 2, "neurological": 0, "biomarkers": 0}
+    assert {g: dropped([g]) for g in groups} == {"pesticides": 2, "cancers": 88, "neurological": 93, "biomarkers": 52}

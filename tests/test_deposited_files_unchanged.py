@@ -43,6 +43,14 @@ DEPOSITED = _deposited()
 UNREACHABLE = f"tag {TAG} is not reachable here (a shallow clone, or no git): this test protects nothing in this checkout"
 
 
+def test_in_ci_the_tag_must_be_reachable():
+    """Where CI is set, an unreachable tag is a FAILURE, not a skip: the other tests here stand down when the listing is empty, and a guard that
+    stands down in the one environment meant to enforce it is a hollow guard wearing a skip marker."""
+    import os
+    if os.environ.get("CI"):
+        assert DEPOSITED, f"CI is set but {UNREACHABLE}: the workflow must fetch tags"
+
+
 @pytest.mark.skipif(not DEPOSITED, reason=UNREACHABLE)
 def test_the_deposit_lists_the_registered_method_and_plan():
     # a listing that came back short would let every check below pass over fewer files: pin what must be in it

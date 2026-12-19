@@ -59,7 +59,9 @@ KEEP_NO_ABSTRACT, KEEP_TOPICAL, DROP = "keep_no_abstract", "keep_topical", "drop
 # (an inference from the counts, not a measurement of the lost rule): the AND reading agrees with 499 of the 1,584 testable verdicts (at most 608 over
 # the eight AND variants tried), the OR with 1,494, and 1,044 of the 1,211 keep_topical records name only one of the two classes while 41 name neither.
 # THE RECALL OF THIS PREFILTER WAS NEVER MEASURED ON A REPRODUCIBLE SET (DEV-14, "The two prefilters"); the one reproducible figure is that this rule
-# drops 0 of the 129 included papers, a low-power and partly circular test, since those papers were found by searches built on the same vocabulary.
+# drops 0 of the 129 included papers, but that figure is insensitive to removing three of the four term groups and near-guaranteed by the rule's
+# permissiveness (it keeps 1,219 of 1,584 testable candidates), and it is partly circular, since those papers were found by searches built on the same
+# vocabulary: it does not validate the filter.
 #
 # IT DISAGREES WITH THE COMMITTED `topical` COLUMN ON 90 OF THE 2,057 ROWS (1,967 agree; the 473 without an abstract are exact). `replay` lists the 90,
 # and DEV-15 lists them in the repository's record. The original rule was not recovered and this is not claimed to be it.
