@@ -97,7 +97,7 @@ def test_deviation_24_states_the_figures_of_the_committed_tables():
     assert ", ".join(f"{k} {reasons[k]}" for k in sorted(reasons)) in row
     for key, form in [("paper_text", "paper_text 1"), ("nlm_mesh", "nlm_mesh 2"), ("fulltext", "fulltext 1"), ("affiliation_only", "affiliation_only 11")]:
         assert form in row and said[("backward", f"india_basis_{key}")] == form.split()[1]
-    assert f"**{said[('backward', 'india_basis_rows')]} rows:" in row and "**14 papers have NO basis.**" in row
+    assert f"**{said[('backward', 'india_basis_rows')]} rows:" in row and f"**{said[('backward', 'india_no_basis_papers')]} papers have NO basis**" in row
     assert f"**{said[('backward', 'held_included_without_india_basis')]} `included_without_india_basis`**" in row
     assert f"**{said[('backward', 'held_eligibility_blank_without_india_basis')]} `eligibility_blank_without_india_basis`**" in row
     assert f"**{said[('backward', 'held_eligibility_blank_rule_cannot_decide')]} `eligibility_blank_rule_cannot_decide`**" in row
@@ -124,3 +124,131 @@ def test_deviation_24_states_the_prisma_and_agreement_figures():
 def test_the_registered_round_tables_are_not_among_the_arms_outputs():
     arm = {p.name for p in EXTRACTION.glob("*_backward*.csv")}
     assert "records.csv" not in arm and "paper_status.csv" not in arm and "reconcile_counts.csv" not in arm
+
+
+# ---- Task 28 fix 1 (I1, I2): every remaining figure of DEV-24 is held to a committed file ------------------------------------------------------
+
+def sources():
+    frame = table("india_basis_backward_sources.csv")
+    assert list(frame.columns) == ["paper", "id_kind", "pubmed_address", "openalex_address", "basis", "checked_on"] and frame["paper"].is_unique
+    assert set(frame["id_kind"]) <= {"pmid", "no_pmid"} and set(frame["pubmed_address"]) | set(frame["openalex_address"]) <= {"yes", "no"}
+    return frame
+
+
+def n(measure, source="backward"):
+    return int(counts()[(source, measure)])
+
+
+def test_the_sources_table_is_the_basis_table_plus_the_papers_with_no_basis_and_says_where_each_address_came_from():
+    src, basis, held, stat = sources(), table("india_basis_backward.csv"), table("provisional_backward.csv"), status().set_index("paper")
+    assert {p: b for p, b in zip(src["paper"], src["basis"]) if b != "none"} == dict(zip(basis["paper"], basis["basis"]))
+    no_basis = set(src.loc[src["basis"] == "none", "paper"])
+    assert no_basis == set(held.loc[held["state"] != "eligibility_blank_rule_cannot_decide", "paper"])
+    assert set(held.loc[held["state"] == "eligibility_blank_rule_cannot_decide", "paper"]) <= set(basis["paper"])
+    assert (src["id_kind"] == "pmid").eq(src["paper"].str.startswith("pmid:")).all()
+    # an affiliation_only basis always rests on a recorded address, from at least one source; a paper with no basis has neither
+    only = src[src["basis"] == "affiliation_only"]
+    assert ((only["pubmed_address"] == "yes") | (only["openalex_address"] == "yes")).all()
+    assert ((src["basis"] == "none") <= ((src["pubmed_address"] == "no") & (src["openalex_address"] == "no"))).all()
+    assert set(src["paper"]) <= set(stat.index)
+
+
+def test_the_counts_file_carries_each_figure_of_the_basis_split_under_a_name_that_says_what_it_counts():
+    src = sources()
+    assert "india_no_basis_held" not in {m for _, m in counts()}                     # the old name counted the 14 and the 2 rule-routed papers together
+    assert n("india_needs_basis_papers") == len(src) == 29
+    for kind in ("pmid", "no_pmid"):
+        part = src[src["id_kind"] == kind]
+        assert n(f"india_needs_basis_{kind}_papers") == len(part) and n(f"india_no_basis_{kind}_papers") == int((part["basis"] == "none").sum())
+        for basis in ("paper_text", "nlm_mesh", "fulltext", "affiliation_only"):
+            assert n(f"india_basis_{kind}_{basis}") == int((part["basis"] == basis).sum())
+        only = part[part["basis"] == "affiliation_only"]
+        pm, oa = only["pubmed_address"] == "yes", only["openalex_address"] == "yes"
+        assert n(f"india_affiliation_only_{kind}_pubmed_only") == int((pm & ~oa).sum())
+        assert n(f"india_affiliation_only_{kind}_openalex_only") == int((~pm & oa).sum())
+        assert n(f"india_affiliation_only_{kind}_both") == int((pm & oa).sum())
+    assert n("india_no_basis_papers") == 14 == n("india_no_basis_pmid_papers") + n("india_no_basis_no_pmid_papers")
+    # 16 provisional holds = 14 with no basis + 2 with a basis that the rule routes back; the two names count different things
+    assert n("provisional_holds") == 16 == n("india_no_basis_papers") + n("held_eligibility_blank_rule_cannot_decide")
+    assert n("held_included_without_india_basis") + n("held_eligibility_blank_without_india_basis") == n("india_no_basis_papers")
+    assert n("india_basis_rows") == n("india_needs_basis_papers") - n("india_no_basis_papers") == 15
+
+
+def test_deviation_24_c_states_the_basis_split_and_the_cost_of_the_departure_in_both_directions():
+    row, src, stat = dev24(), sources(), status().set_index("paper")
+    assert f"The {n('india_needs_basis_papers')} that are not excluded on a coded reason ({n('india_needs_basis_pmid_papers')} with a PMID, {n('india_needs_basis_no_pmid_papers')} without)" in row
+    assert f"the {n('india_needs_basis_pmid_papers')} PMIDs" in row
+    assert (f"**{n('india_no_basis_papers')} papers have NO basis** ({n('india_no_basis_pmid_papers')} with a PMID, {n('india_no_basis_no_pmid_papers')} without)") in row
+    assert f"`india_no_basis_papers` {n('india_no_basis_papers')}, `provisional_holds` {n('provisional_holds')}" in row
+    assert (f"with a PMID, affiliation_only {n('india_basis_pmid_affiliation_only')} ({n('india_affiliation_only_pmid_openalex_only')} by OpenAlex alone, "
+            f"{n('india_affiliation_only_pmid_both')} by a PubMed affiliation and OpenAlex, {n('india_affiliation_only_pmid_pubmed_only')} by PubMed alone), "
+            f"fulltext {n('india_basis_pmid_fulltext')}, nlm_mesh {n('india_basis_pmid_nlm_mesh')}, no basis {n('india_no_basis_pmid_papers')}") in row
+    assert (f"without a PMID, paper_text {n('india_basis_no_pmid_paper_text')}, affiliation_only {n('india_basis_no_pmid_affiliation_only')} (both by OpenAlex alone), "
+            f"no basis {n('india_no_basis_no_pmid_papers')}") in row
+    assert n("india_affiliation_only_no_pmid_openalex_only") == n("india_basis_no_pmid_affiliation_only")
+    # direction 1: PMID papers held here that the literal wording would have given a basis
+    held_pmid = src[(src["id_kind"] == "pmid") & (src["basis"] == "none")]["paper"]
+    assert n("literal_wording_pmid_papers_held_here") == len(held_pmid) and f"**{len(held_pmid)} PMID papers are held here**" in row
+    assert all("PROVISIONAL" in stat.at[p, "decided_by"] for p in held_pmid)
+    # direction 2: no-PMID papers given a basis here on an OpenAlex address that the literal wording would have held (they are INCLUDED)
+    gained = src[(src["id_kind"] == "no_pmid") & (src["basis"] == "affiliation_only")]["paper"]
+    assert n("literal_wording_no_pmid_papers_given_a_basis_here_on_openalex") == len(gained)
+    assert all(stat.at[p, "status"] == "included" and p in row for p in gained)
+    assert f"**{len(gained)} no-PMID papers are INCLUDED here**" in row
+    net = n("india_no_basis_papers") - len(held_pmid) + len(gained)
+    assert n("literal_wording_papers_held") == net == 7
+    assert f"{n('india_no_basis_papers')} - {len(held_pmid)} + {len(gained)} = **{net} holds under the literal wording instead of {n('india_no_basis_papers')}**" in row
+    assert "the 7 extra holds are PMID papers" not in row
+
+
+def test_deviation_24_states_the_empty_india_split_and_the_blank_eligibilities_from_the_counts_file():
+    row = dev24()
+    assert f"{n('india_empty_papers')} of the {n('papers')} papers ({n('india_empty_coded_include')} coded include, {n('india_empty_coded_blank')} coded blank, {n('india_empty_coded_exclude')} coded exclude on a reason)" in row
+    assert (n("india_empty_papers"), n("india_empty_coded_include"), n("india_empty_coded_blank"), n("india_empty_coded_exclude")) == (39, 19, 10, 10)
+    assert n("coded_blank_papers") == n("india_empty_coded_blank") == 10      # every blank eligibility is a paper whose india is empty
+    held = table("provisional_backward.csv")
+    blank_states = held["state"].isin(["eligibility_blank_without_india_basis", "eligibility_blank_rule_cannot_decide"]).sum()
+    assert n("coded_blank_held") == int(blank_states) == 7
+    assert n("coded_blank_included_by_rule") + n("coded_blank_excluded_by_rule") + n("coded_blank_held") == n("coded_blank_papers")
+    assert (f"The {n('coded_blank_papers')} blank eligibilities settle as: {n('coded_blank_included_by_rule')} included by the rule, "
+            f"{n('held_eligibility_blank_without_india_basis')} + {n('held_eligibility_blank_rule_cannot_decide')} held, {n('coded_blank_excluded_by_rule')} excluded by the rule") in row
+    assert f"{n('coded_include_papers')} include" not in row or n("coded_include_papers") == 34
+    assert (n("coded_include_papers"), n("coded_exclude_papers"), n("coded_blank_papers")) == (34, 47, 10) and n("adjudicated_papers") == 91
+
+
+def test_deviation_24_states_the_included_layer_lines_and_every_top_up_stage_line_of_the_prisma_column():
+    row, prisma, stat = dev24(), table("prisma_backward.csv", ROOT / "outputs"), status()
+    line = {(s, l): int(v) for s, l, v in zip(prisma["source"], prisma["line"], prisma["n"])}
+    assert (f"**{line[('backward', 'included_papers')]} included** ({line[('backward', 'included_papers_main_layer')]} papers with a main-layer record, "
+            f"{line[('backward', 'included_papers_biomarker_layer')]} with a biomarker-layer record, {line[('backward', 'included_papers_no_records')]} with none)") in row
+    records = table("records_backward.csv")
+    included = set(stat.loc[stat["status"] == "included", "paper"])
+    assert line[("backward", "included_papers_main_layer")] == records[records["layer"] == "main"]["paper"].nunique()
+    assert line[("backward", "included_papers_biomarker_layer")] == records[records["layer"] == "biomarker"]["paper"].nunique()
+    assert line[("backward", "included_papers_no_records")] == len(included - set(records["paper"]))
+    t = "backward_topup"
+    assert (f"{line[(t, 'references_identified')]} references, {line[(t, 'candidates')]} candidates, {line[(t, 'screened')]} screened, {line[(t, 'excluded_at_title_abstract')]} excluded at title and abstract, "
+            f"{line[(t, 'kept')]} kept, {line[(t, 'fulltext_not_obtained')]} not obtained, {line[(t, 'fulltext_abstract_only')]} abstract-only, {line[(t, 'fulltext_full')]} full, "
+            f"**{line[(t, 'assessed')]} assessed**") in row
+    assert line[(t, "included_papers")] == 0 and "0 included" in row
+    top = stat[stat["source"] == t]
+    assert list(top["paper"]) == ["pmid:18775594"] and list(top["reason"]) == ["out_of_scope_outcome"] and "pmid:18775594" in row
+    assert not (records["source"] == t).any() if "source" in records.columns else True
+
+
+def test_deviation_24_states_the_normalisation_counts_the_unresolved_names_the_overrides_and_the_held_papers_it_names():
+    row = dev24()
+    norm = table("log_normalisation_backward.csv", ROOT / "outputs")
+    by = norm["rule"].value_counts().to_dict()
+    assert by == {"N1": 3, "N3": 8, "N4": 7, "N9": 7, "N10": 1}
+    assert f"({by['N9']} N9, {by['N10']} N10, plus N1 {by['N1']}, N3 {by['N3']}, N4 {by['N4']})" in row
+    unresolved = table("unresolved_backward.csv")
+    for paper in unresolved["paper"]:
+        assert paper in row
+    assert f"{len(unresolved)} unresolved names" in row
+    over = table("eligibility_overrides_backward.csv")
+    assert len(over) == n("eligibility_overrides_applied") == 3 and all(p in row for p in over["paper"])
+    held = table("provisional_backward.csv").set_index("paper")
+    for paper, state in (("pmid:33103993", "eligibility_blank_rule_cannot_decide"), ("pmid:40271925", "eligibility_blank_rule_cannot_decide")):
+        assert held.at[paper, "state"] == state and paper in row
+    assert "Coded and final reasons differ" not in row        # not derivable from a committed file (the adjudicated rows are in git-ignored data_raw/), so it is not stated
