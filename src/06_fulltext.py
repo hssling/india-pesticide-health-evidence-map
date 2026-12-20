@@ -57,6 +57,12 @@ RESUMABLE: a record whose text is already on disk is not fetched again; a re-run
 after every record, so a stop part-way loses nothing, and a failure on one record leaves that record without text and the run
 going. The status of a record with a text on disk keeps the source it had in the earlier status.csv (`resumed` if the file
 shows none).
+
+THE TOP-UP (`--topup`, Task 27, DEV-23) is the records kept from the 21 later candidates (data/search/records_backward_topup_kept.csv), retrieved by the
+same code into files of their own that share none with the arm's: data/fulltext/status_backward_topup.csv, title_resolution_backward_topup.csv,
+epmc_control_backward_topup.csv, texts under data_raw/fulltext/backward_topup/, abstracts from data_raw/backward/abstracts_backward_topup.jsonl
+(`pem.arms.names` is the one list of these paths). The 178-record arm's status file, texts and control record are never read or written by a top-up run,
+so re-running it cannot change an arm record's status; the arm's own run likewise never reads the top-up's.
 """
 import json
 import logging
@@ -70,6 +76,7 @@ from pathlib import Path
 import pandas as pd
 
 from import_guard import assert_pem_is_local
+from pem.arms import names
 from pem.backward import UnretrievableRecord, refuse_if_unretrievable
 from pem.fetch import http_get
 from pem.fulltext import EPMC_XML, PMC_XML, _file_name, fetch
@@ -100,12 +107,14 @@ def load_kept(root, arm=False):
     not_obtained_text."""
     root = Path(root)
     if arm:
-        pool = pd.read_csv(root / "data" / "search" / "records_backward.csv", dtype=str, keep_default_na=False)
+        files = names(arm)
+        pool = pd.read_csv(root / files.records, dtype=str, keep_default_na=False)
         kept_keys, pool = list(pool["key"]), pool.set_index("key")
-        abstract_file = root / "data_raw" / "backward" / "abstracts.jsonl"
+        abstract_file = root / files.abstracts
         if not abstract_file.exists():
             raise RuntimeError(f"{abstract_file} is missing: the arm's abstracts are not in the repository. Run "
-                               "`PYTHONPATH=src python src/14d_backward_abstracts.py <scratch root>` first. Nothing was run")
+                               f"`PYTHONPATH=src python src/14d_backward_abstracts.py <scratch root>{' --topup' if arm == 'topup' else ''}` "
+                               "first. Nothing was run")
     else:
         kept = pd.read_csv(root / "data" / "screening" / "ta_kept.csv", dtype=str, keep_default_na=False)
         pool = pd.read_csv(root / "data" / "search" / "records.csv", dtype=str, keep_default_na=False).set_index("key")
@@ -318,10 +327,11 @@ def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False, epmc_availab
     require_pdf_reader()
     root = Path(root)
     records = load_kept(root, arm=arm)
-    base = root / "data_raw" / "fulltext" / ("backward" if arm else "")
+    files = names(arm) if arm else None
+    base = root / files.fulltext_base if arm else root / "data_raw" / "fulltext"
     text_dir, author_dir, oa_dir = base / "text", base / "author", base / "oa_pdf"
-    status_path = root / "data" / "fulltext" / ("status_backward.csv" if arm else "status.csv")
-    title_path = root / "data" / "fulltext" / "title_resolution_backward.csv"
+    status_path = root / files.status if arm else root / "data" / "fulltext" / "status.csv"
+    title_path = root / (files.title_resolution if arm else "data/fulltext/title_resolution_backward.csv")
     text_dir.mkdir(parents=True, exist_ok=True)
     status_path.parent.mkdir(parents=True, exist_ok=True)
     before = {}
@@ -450,7 +460,8 @@ def run(get, get_bytes, root=ROOT, clock=time.monotonic, arm=False, epmc_availab
     return counts
 
 
-USAGE = ("usage: python src/06_fulltext.py [--arm [--epmc-down]]  (safe to re-run: texts already on disk are skipped; --arm retrieves "
+USAGE = ("usage: python src/06_fulltext.py [(--arm | --topup) [--epmc-down]]  (--topup: the top-up's kept records, into files of their own, "
+         "otherwise as --arm; safe to re-run: texts already on disk are skipped; --arm retrieves "
          "the backward-citation arm into data/fulltext/status_backward.csv and leaves status.csv alone, and STOPS if the Europe PMC "
          "control request made at the start fails; --epmc-down declares Europe PMC's full-text endpoint down and runs the arm on "
          "PubMed Central and OpenAlex only, whatever the control says; the control verdict and the declaration are appended to "
@@ -469,28 +480,29 @@ def main(argv):
     """Exit status: 0 settled; 1 a record is retrieval_failed; 2 (arm only) every look succeeded but a record is owed a top-up
     because a service leg did not run (`*_unavailable`); 1 also when `--arm` is given and the start control fails (nothing is run)."""
     assert_pem_is_local()
-    if argv not in ([], ["--arm"], ["--arm", "--epmc-down"]):
+    if argv not in ([], ["--arm"], ["--arm", "--epmc-down"], ["--topup"], ["--topup", "--epmc-down"]):
         sys.exit(USAGE)
     extra = {}
     if argv:
+        arm = "topup" if "--topup" in argv else True
         forced = "--epmc-down" in argv  # an operator's declaration that the endpoint is down, kept next to the evidence
         verdict = {**epmc_control(), "forced": forced, "stage": "start"}
         print(f"Europe PMC control: {verdict}")
-        _record_control(verdict, ROOT / "data" / "fulltext" / "epmc_control_backward.csv")
+        _record_control(verdict, ROOT / names(arm).epmc_control)
         if not verdict["healthy"] and not forced:
             sys.exit("STOPPED: the Europe PMC full-text control request failed, so the service is not known to be up and nothing "
                      "was run or written (apart from the control verdict). Run again when it answers, or declare it down with "
                      "`--arm --epmc-down` to retrieve from PubMed Central and OpenAlex only; records that need Europe PMC are then "
                      "written `epmc_unavailable` and a top-up run is owed.")
         epmc_available = not forced
-        control_path = ROOT / "data" / "fulltext" / "epmc_control_backward.csv"
-        extra = {"arm": True, "epmc_available": epmc_available, "in_oa_subset": None if epmc_available else oa_subset(),
+        control_path = ROOT / names(arm).epmc_control
+        extra = {"arm": arm, "epmc_available": epmc_available, "in_oa_subset": None if epmc_available else oa_subset(),
                  "control_sink": lambda v: _record_control(v, control_path)}  # every later control is appended too
     counts = run(http_get, lambda url: http_get(url, raw=True), **extra)
     owed = sum(n for name, n in counts.items() if name.endswith("_unavailable"))
     if argv:
         print(f"{owed:5d}  without text with a service leg not run (*_unavailable): a top-up run is owed")
-        print(f"{counts['title_resolved']:5d}  identifiers found by an exact title search (data/fulltext/title_resolution_backward.csv)")
+        print(f"{counts['title_resolved']:5d}  identifiers found by an exact title search ({names(arm).title_resolution})")
     print(f"{counts['already_on_disk']:5d}  already on disk (skipped)")
     print(f"{counts['fetched']:5d}  fetched in this run")
     print(f"{counts['abstract_only']:5d}  still without text, abstract held (abstract_only)")

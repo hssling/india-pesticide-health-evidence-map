@@ -17,6 +17,8 @@ no PMID and no DOI is `unreachable` with source `no_identifier` (nothing could b
 records from the PRISMA flow's unreachable line. `source` separates "nothing to ask" (`no_identifier`) from "the service did not
 answer" (`failed:...`), and the log counts the two apart. A record in either state stays in the study (a missing identifier or a
 failed service is not a retraction); a retry re-checks the `unreachable` rows, which for a `no_identifier` row asks nothing.
+`--topup` (Task 27, DEV-23) checks the top-up's kept records (data/search/records_backward_topup_kept.csv) the same way, into
+outputs/retractions_backward_topup.csv and the counts into outputs/backward_topup_log.csv (pem.arms names the files); the arm's are not touched.
 """
 import importlib
 import shutil
@@ -27,6 +29,7 @@ from pathlib import Path
 import pandas as pd
 
 from import_guard import assert_pem_is_local
+from pem.arms import names
 from pem.fetch import http_get
 from pem.retraction import COLUMNS as RETRACTION_COLUMNS
 
@@ -39,21 +42,22 @@ def _read(path):
     return pd.read_csv(path, dtype=str, keep_default_na=False)
 
 
-def run(get, today, root=ROOT, retry_unreachable=False):
+def run(get, today, root=ROOT, retry_unreachable=False, arm=True):
     """Check the arm through 05_retractions.run and write outputs/retractions_backward.csv. Returns the block that was checked
     (05's rows, unchanged), or None when 05 had nothing to do (the date already has a block, or
     a retry found no unreachable record); then nothing is written."""
     retractions = importlib.import_module("05_retractions")
     root = Path(root)
-    arm = _read(root / "data" / "search" / "records_backward.csv")
-    target = root / OUT
+    files = names(arm)
+    records = _read(root / files.records)
+    target = root / files.retractions
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp)
         (stage / "data" / "search").mkdir(parents=True)
         (stage / "data" / "screening").mkdir(parents=True)
         (stage / "outputs").mkdir()
-        arm.to_csv(stage / "data" / "search" / "records.csv", index=False)
-        arm[["key"]].to_csv(stage / "data" / "screening" / "ta_kept.csv", index=False)
+        records.to_csv(stage / "data" / "search" / "records.csv", index=False)
+        records[["key"]].to_csv(stage / "data" / "screening" / "ta_kept.csv", index=False)
         if target.exists():
             shutil.copyfile(target, stage / "outputs" / "retractions.csv")
         block = retractions.run(get, today, root=stage, retry_unreachable=retry_unreachable)
@@ -67,16 +71,20 @@ def run(get, today, root=ROOT, retry_unreachable=False):
     counts = {f"retraction_{v}": int((latest["verdict"] == v).sum()) for v in VERDICTS}
     counts["retraction_unreachable_no_identifier"] = int(nothing_to_ask.sum())
     counts["retraction_unreachable_service_failed"] = int(((latest["verdict"] == "unreachable") & ~nothing_to_ask).sum())
-    importlib.import_module("14_backward_arm").update_log(root, {k: (v, None) for k, v in counts.items()}, drop_prefix="retraction_")
+    arm_module = importlib.import_module("14_backward_arm")
+    if arm == "topup":
+        arm_module.update_topup_log(root, counts, drop_prefix="retraction_")
+    else:
+        arm_module.update_log(root, {k: (v, None) for k, v in counts.items()}, drop_prefix="retraction_")
     return block
 
 
 def main(argv):
     assert_pem_is_local()
-    args = [a for a in argv if a != "--retry-unreachable"]
+    args = [a for a in argv if a not in ("--retry-unreachable", "--topup")]
     if len(args) != 1:
-        sys.exit("usage: python src/14c_backward_retractions.py YYYY-MM-DD [--retry-unreachable]")
-    block = run(http_get, args[0], retry_unreachable="--retry-unreachable" in argv)
+        sys.exit("usage: python src/14c_backward_retractions.py YYYY-MM-DD [--retry-unreachable] [--topup]")
+    block = run(http_get, args[0], retry_unreachable="--retry-unreachable" in argv, arm="topup" if "--topup" in argv else True)
     if block is None:
         print("nothing to check or write for " + args[0])
         return

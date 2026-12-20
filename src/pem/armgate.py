@@ -22,10 +22,10 @@ def is_owed(row):
     return str(row["source"]).endswith("_unavailable") or row["fulltext_status"] == "retrieval_failed"
 
 
-def read_arm_status(root, carry_forward=False):
+def read_arm_status(root, carry_forward=False, status_file="data/fulltext/status_backward.csv"):
     """data/fulltext/status_backward.csv with an `owed_top_up` column (bool). Raises ArmRetrievalOwed, naming the keys, if any record is
-    owed and `carry_forward` is False."""
-    table = pd.read_csv(Path(root) / "data" / "fulltext" / "status_backward.csv", dtype=str, keep_default_na=False)
+    owed and `carry_forward` is False. `status_file` is the top-up's own status file when the top-up round is read (pem.arms)."""
+    table = pd.read_csv(Path(root) / status_file, dtype=str, keep_default_na=False)
     table["owed_top_up"] = [is_owed(row) for _, row in table.iterrows()]
     owed = list(table.loc[table["owed_top_up"], "key"])
     if owed and not carry_forward:

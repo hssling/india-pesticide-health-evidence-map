@@ -5,6 +5,8 @@ Run (NOT with -I: isolated mode ignores PYTHONPATH and drops the script folder f
   PYTHONPATH=src python src/07_extract_batches.py collect    read both passes back, reconcile, write the four tables
   PYTHONPATH=src python src/07_extract_batches.py --arm              the same for the backward-citation arm (Task 18)
   PYTHONPATH=src python src/07_extract_batches.py collect --arm
+  PYTHONPATH=src python src/07_extract_batches.py --topup            the same for the backward arm's top-up (Task 27), into files of its own
+  PYTHONPATH=src python src/07_extract_batches.py collect --topup
 
 WHAT IS SENT. Every record of data/screening/ta_kept.csv (route full_text) goes to both readers, whether or not the retraction
 check has flagged it: a retraction is applied in code and checked again on the day the tables are fixed, so extraction does
@@ -76,6 +78,19 @@ status that got worse changes nothing: the reader was shown what the manifest sa
 An owed `not_obtained_text` record is NOT a settled absence, so it is listed with its own `reason`, `not_obtained_text_owed_top_up`, apart
 from the settled `not_obtained_text`: a consumer that counts or groups by `reason` cannot fold it into the settled absences. `owed_top_up`
 (yes/no) stays beside it, for it also marks the owed records that were sent. Retrieval_failed is still a pipeline fault, raised.
+
+THE TOP-UP (`--topup`, Task 27, DEV-23) is the records kept from the 21 later candidates of the agreed-route top-up (data/search/records_backward_topup_kept.csv,
+`sources` = backward_topup). It is read by the same code, with every refusal above, into files that share none with the arm's (the suffix `_backward_topup`):
+  packs        data_raw/extraction/batches_backward_topup/pass1|pass2/      returned  data_raw/extraction/returned_backward_topup/pass1|pass2/
+  manifest     data/extraction/manifest_backward_topup.csv                  not obtained  data/extraction/not_obtained_backward_topup.csv
+  collected    data/extraction/{pass1,pass2,agreed,disagreements,rule_unrunnable}_backward_topup.csv
+status from data/fulltext/status_backward_topup.csv and abstracts from data_raw/backward/abstracts_backward_topup.jsonl (`pem.arms.names` is the one list).
+WHY A SEPARATE FOLDER AND NOT MORE PACKS IN THE ARM'S: `write_batches` for the arm wipes the *.txt of its folders and rewrites manifest_backward.csv, and it
+refuses once reader rows exist (the 182 packs were read by the Task 21 readers and are the audit record of what they were given). A top-up run touches only the
+`_backward_topup` files, so the arm's 182 packs, manifest_backward.csv and not_obtained_backward.csv are byte for byte what the readers were given (a test checks
+it). The instruction prefix of a top-up pack is the arm's: both come from `prompt_for`. The top-up must also be disjoint from the 178-record arm (a shared key,
+PMID or DOI raises), as the arm is from the registered pool. Reader rows for the top-up (`returned_backward_topup`) are collected by `collect --topup`; nothing
+merges them into the arm's collected files, which is the reconcile step's decision.
 """
 import csv
 import math
@@ -87,6 +102,7 @@ import pandas as pd
 
 from import_guard import assert_pem_is_local
 from pem.armgate import read_arm_status
+from pem.arms import names
 from pem.evidence import ASSOCIATION_COLUMNS, EXTRACT_COLUMNS, PAPER_COLUMNS, screen
 from pem.fulltext import _file_name
 from pem.review import reconcile
@@ -102,8 +118,8 @@ OWED_REASON = "not_obtained_text_owed_top_up"    # the arm's owed not-obtained r
 STATUS_RANK = {"not_obtained_text": 0, "abstract_only": 1, "full": 2}   # what a reader can be given, worst to best
 COLLECTED = ("pass1", "pass2", "agreed", "disagreements", "rule_unrunnable")
 DISAGREEMENT_COLUMNS = ["key", "paper", "pesticide_as_named", "outcome_group", "row_type", "field", "pass1", "pass2"]
-USAGE = ("usage: PYTHONPATH=src python src/07_extract_batches.py [collect] [--arm]  (no `collect`: write the packs; `--arm`: the "
-         "backward-citation arm instead of the registered round)")
+USAGE = ("usage: PYTHONPATH=src python src/07_extract_batches.py [collect] [--arm | --topup]  (no `collect`: write the packs; `--arm`: the "
+         "backward-citation arm instead of the registered round; `--topup`: the arm's top-up, into files of its own)")
 
 PAPER_FIELDS = ["language", "report_type", "india", "diaspora", "human", "review", "multi_country", "india_separable",
                 "design_group", "comparison", "state", "period", "n_total", "exposure_route", "exposure_method", "layer",
@@ -167,7 +183,7 @@ def prompt_for(paper: dict) -> str:
 def _paths(root, arm=False):
     """Every path of one round. The arm's are parallel to the registered round's and share none of them (`_backward` suffix)."""
     root = Path(root)
-    sfx = "_backward" if arm else ""
+    sfx = names(arm).suffix if arm else ""
     out = root / "data" / "extraction"
     paths = {"kept": root / "data" / "screening" / "ta_kept.csv", "status": root / "data" / "fulltext" / "status.csv",
              "table": root / "data" / "search" / "records.csv", "raw": root / "data_raw" / "search" / "records.jsonl",
@@ -175,9 +191,9 @@ def _paths(root, arm=False):
              "collected": {name: out / f"{name}{sfx}.csv" for name in COLLECTED},
              "batches": {n: root / "data_raw" / "extraction" / f"batches{sfx}" / f"pass{n}" for n in PASSES},
              "returned": {n: root / "data_raw" / "extraction" / f"returned{sfx}" / f"pass{n}" for n in PASSES}}
-    if arm:   # the arm has no ta_kept.csv: all of records_backward.csv is kept
-        paths.update(kept=root / "data" / "search" / "records_backward.csv", table=root / "data" / "search" / "records_backward.csv",
-                     status=root / "data" / "fulltext" / "status_backward.csv", raw=root / "data_raw" / "backward" / "abstracts.jsonl")
+    if arm:   # the arm has no ta_kept.csv: all of its records table is kept (records_backward.csv; the top-up's: records_backward_topup_kept.csv)
+        files = names(arm)
+        paths.update(kept=root / files.records, table=root / files.records, status=root / files.status, raw=root / files.abstracts)
     return paths
 
 
@@ -185,9 +201,10 @@ def _read(path):
     return pd.read_csv(path, dtype=str, keep_default_na=False)
 
 
-def _assert_arm_disjoint(root, arm_table):
+def _assert_arm_disjoint(root, arm_table, arm=True):
     """Raise RuntimeError unless the arm shares no key, PMID or DOI with the registered pool (data/search/records.csv, which
-    `14_backward_arm.assert_disjoint` compares) and no key with the registered round's manifest (what was actually sent)."""
+    `14_backward_arm.assert_disjoint` compares) and no key with the registered round's manifest (what was actually sent). The top-up
+    (`arm` = "topup") must also share none with the 178-record arm (records_backward.csv) nor a key with its manifest."""
     import importlib
     registered = _paths(root)
     if not registered["table"].exists():
@@ -198,6 +215,14 @@ def _assert_arm_disjoint(root, arm_table):
         if shared:
             raise RuntimeError(f"{len(shared)} arm record(s) are already in the registered round's manifest, e.g. {shared[:3]}: the arm "
                                "is disjoint from the registered round. Nothing was written")
+    if arm == "topup":
+        theirs = _paths(root, arm=True)
+        importlib.import_module("14_backward_arm").assert_disjoint(arm_table, _read(theirs["table"]), "178-record arm")
+        if theirs["manifest"].exists():
+            shared = sorted(set(arm_table["key"]) & set(_read(theirs["manifest"])["key"]))
+            if shared:
+                raise RuntimeError(f"{len(shared)} top-up record(s) are already in the arm's manifest, e.g. {shared[:3]}: the top-up is "
+                                   "disjoint from the arm. Nothing was written")
 
 
 def _load(root, arm=False):
@@ -213,8 +238,8 @@ def _load(root, arm=False):
     if arm:
         if kept["key"].duplicated().any():
             raise RuntimeError(f"{paths['kept'].name} lists a record twice: {sorted(kept[kept['key'].duplicated()]['key'])[:5]}")
-        _assert_arm_disjoint(root, kept)
-        status = read_arm_status(root, carry_forward=True)       # carry_forward: see THE BACKWARD ARM, OWED TOP-UP, in the docstring
+        _assert_arm_disjoint(root, kept, arm)
+        status = read_arm_status(root, carry_forward=True, status_file=names(arm).status)       # carry_forward: see THE BACKWARD ARM, OWED TOP-UP, in the docstring
         owed = set(status.loc[status["owed_top_up"], "key"])
     else:
         status = _read(paths["status"])
@@ -575,14 +600,14 @@ def stale_pack_message(records):
     return STALE_PACK_TEMPLATE.format(count=len(records), records=shown, **{n: v for n, (_, v) in REREAD_POINTERS.items()})
 
 
-def assert_arm_packs_not_stale(root, manifest):
+def assert_arm_packs_not_stale(root, manifest, arm=True):
     """ValueError, naming the records and what to do, if the arm's CURRENT status_backward.csv is better than what the packs were
     written from: a record the manifest sent as abstract_only that is now `full`, or one listed in not_obtained_backward.csv (never
     sent) that is now abstract_only or full. A worse status is not drift (the manifest is the record of what each reader was given)."""
-    paths = _paths(root, arm=True)
+    paths = _paths(root, arm=arm)
     if not paths["status"].exists():
         raise ValueError(f"{paths['status']} is missing: whether the arm's packs are stale cannot be checked, so nothing is collected")
-    now = dict(zip(*(read_arm_status(root, carry_forward=True)[c] for c in ("key", "fulltext_status"))))
+    now = dict(zip(*(read_arm_status(root, carry_forward=True, status_file=names(arm).status)[c] for c in ("key", "fulltext_status"))))
     given = dict(zip(manifest["key"], manifest["fulltext_status"]))
     if paths["not_obtained"].exists():
         given.update({k: "not_obtained_text" for k in _read(paths["not_obtained"])["key"]})
@@ -602,7 +627,7 @@ def collect_passes(root=ROOT, arm=False):
         raise ValueError(f"the batch manifest {paths['manifest']} does not exist; write the batches first")
     manifest = _read(paths["manifest"])
     if arm:
-        assert_arm_packs_not_stale(root, manifest)
+        assert_arm_packs_not_stale(root, manifest, arm)
     sent = dict(zip(manifest["key"], manifest["fulltext_status"]))
     frames = {}
     for number in PASSES:
@@ -624,9 +649,9 @@ def collect_passes(root=ROOT, arm=False):
 
 def main(argv):
     assert_pem_is_local()
-    if sorted(argv) not in ([], ["collect"], ["--arm"], ["--arm", "collect"]):
+    if sorted(argv) not in ([], ["collect"], ["--arm"], ["--arm", "collect"], ["--topup"], ["--topup", "collect"]):
         sys.exit(USAGE)
-    arm, collect = "--arm" in argv, "collect" in argv
+    arm, collect = ("topup" if "--topup" in argv else "--arm" in argv), "collect" in argv
     try:
         if collect:
             summary = collect_passes(ROOT, arm=arm)

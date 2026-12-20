@@ -16,6 +16,8 @@ the script again asks only for what is still empty.
 KEPT, and the fetched types are appended after it (PubMed's as PubMed writes them, `Journal Article`; Crossref's with a
 `crossref:` prefix, `crossref:journal-article`) so the vocabularies can be told apart. Crossref's type is added only when PubMed
 gave none. The HTTP user agent is the one `pem.fetch` carries, with no contact details.
+`--topup` (Task 27, DEV-23) does the same for the top-up's kept records (data/search/records_backward_topup_kept.csv, pem.arms) and adds its counts to
+outputs/backward_topup_log.csv; the 178-record arm's table and log are not touched.
 """
 import importlib
 import json
@@ -27,6 +29,7 @@ from urllib.parse import quote
 import pandas as pd
 
 from import_guard import assert_pem_is_local
+from pem.arms import names
 from pem.fetch import EUTILS, http_get
 from pem.retraction import CROSSREF
 from pem.search import parse_pubmed
@@ -117,17 +120,22 @@ def fill_counts(table):
 
 def main(argv):
     assert_pem_is_local()
-    if argv:
-        sys.exit("usage: python src/14b_backward_metadata.py   (no argument; it reads data/search/records_backward.csv)")
-    update_log = importlib.import_module("14_backward_arm").update_log
-    table = pd.read_csv(PATH, dtype=str, keep_default_na=False)
+    if argv not in ([], ["--topup"]):
+        sys.exit("usage: python src/14b_backward_metadata.py [--topup]   (it reads data/search/records_backward.csv, or with --topup the "
+                 "top-up's kept records)")
+    topup = bool(argv)
+    arm_module = importlib.import_module("14_backward_arm")
+    path = ROOT / names("topup").records if topup else PATH
+    table = pd.read_csv(path, dtype=str, keep_default_na=False)
     filled, stats = fill(table, http_get)
-    filled.to_csv(PATH, index=False, encoding="utf-8", lineterminator="\n")
+    filled.to_csv(path, index=False, encoding="utf-8", lineterminator="\n")
     counts = fill_counts(filled)
-    update_log(ROOT, {**{f"metadata_{k}_filled": (v, None) for k, v in counts.items()},
-                      "metadata_pubmed_failed": (stats["pubmed_failed"], None),
-                      "metadata_crossref_not_held": (stats["crossref_not_held"], None),
-                      "metadata_crossref_failed": (stats["crossref_failed"], None)})
+    rows = {**{f"metadata_{k}_filled": v for k, v in counts.items()}, "metadata_pubmed_failed": stats["pubmed_failed"],
+            "metadata_crossref_not_held": stats["crossref_not_held"], "metadata_crossref_failed": stats["crossref_failed"]}
+    if topup:
+        arm_module.update_topup_log(ROOT, rows)
+    else:
+        arm_module.update_log(ROOT, {k: (v, None) for k, v in rows.items()})
     print(f"this run: {stats}")
     print(f"records with the field filled, of {len(filled)}: {counts}")
 
