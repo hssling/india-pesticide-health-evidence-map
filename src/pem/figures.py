@@ -13,6 +13,7 @@ What is drawn is tested, not only the data behind it: each `_draw_fig*` returns 
 tagged (`gid`), and the tests read the label strings and the geometry from it.
 """
 import math
+import re
 import textwrap
 from pathlib import Path
 
@@ -121,6 +122,18 @@ def _row_label(level, active, cls):
     return f"{cls} (class only)" if level == "class" else "pesticides, unspecified"
 
 
+ACRONYM_NAMES = frozenset({"hch", "ddt", "dde", "ddd", "epn", "tca", "mcpa", "2,4-d", "2,4,5-t"})     # molecule names that are acronyms or letter-coded: drawn in capitals
+
+
+def display_name(label: str) -> str:
+    """A row label of Fig. 2 as drawn (DEV-32): acronym-style molecule names in capitals (HCH, DDT, 2,4-D), every other label in sentence case (first letter after any
+    leading locants capital). Display only: `fig2_data` keeps the lower-case labels the tables and tests read."""
+    if label.lower() in ACRONYM_NAMES:
+        return label.upper()
+    i = re.match(r"[\d,\-\s]*", label).end()
+    return label[:i] + label[i:i + 1].upper() + label[i + 1:]
+
+
 def fig2_data(records: pd.DataFrame) -> dict:
     """The evidence map's cells: rows (a molecule, a class-only entry, or unspecified pesticides) by main-layer outcome group.
 
@@ -193,7 +206,7 @@ def _draw_fig2(records: pd.DataFrame):
     for r, h in zip(rows, heights):
         ax.plot([0.05, width - 0.1], [y, y], color=GRID, lw=0.6)
         group_tag = r["cls"] if r["kind"] == "molecule" else ""
-        name = r["label"]
+        name = display_name(r["label"])
         ax.text(0.08, y - 0.07, name, ha="left", va="top", fontsize=9, color=INK, gid="fig2-row-label")
         if group_tag:
             ax.text(0.08, y - 0.07 - 0.2, group_tag, ha="left", va="top", fontsize=7, color=MUTED, style="italic", gid="fig2-row-class")
@@ -245,8 +258,23 @@ FIG1_FOOTNOTE = ("Counts are reports or papers except where studies are named. L
                  "duplicates removed carry none, because language was not stored for records removed as duplicates (DEV-8).")
 FIG1_SECTIONS = ["Identification", "Screening", "Retrieval", "Assessment", "Included"]     # one per row of fig1_boxes
 
+# Journal-ready wording (DEV-32, 21 Dec 2026): the registered flow keeps its internal search keys and reason codes in outputs/prisma.csv; the DRAWING of the combined flow says them in
+# plain words (`fig1_boxes(flow, plain=True)`). Labels only: no count is touched. A code not listed here falls back to its underscores read as spaces.
+SEARCH_NAMES = {"main_pubmed": "PubMed, main string", "main_europepmc": "Europe PMC, main string", "biomarker_pubmed": "PubMed, biomarker string",
+                "biomarker_europepmc": "Europe PMC, biomarker string", "handsearch": "Hand search of journal issues"}
+REASON_NAMES = {"acute_poisoning": "acute poisoning", "poisoning_sequelae": "poisoning sequelae", "animal_or_in_vitro": "animal or in vitro study",
+                "india_not_separable": "India data not separable", "no_comparison": "no comparison group", "not_india": "not in India",
+                "not_obtained_text": "text not obtained", "out_of_scope_outcome": "outcome out of scope", "review": "review",
+                "duplicate_text": "duplicate text", "no_pesticide_exposure": "no pesticide exposure", "insufficient_information": "insufficient information",
+                "country_filter": "country filter", "already_held": "already held", "not_topical": "not topical"}
 
-def fig1_boxes(flow: pd.DataFrame) -> list:
+
+def plain_name(code: str, names: dict = REASON_NAMES) -> str:
+    """A reason code or search key in plain words (`REASON_NAMES` / `SEARCH_NAMES`; unknown codes: underscores read as spaces)."""
+    return names.get(code, code.replace("_", " "))
+
+
+def fig1_boxes(flow: pd.DataFrame, plain: bool = False) -> list:
     """The boxes of Fig. 1 as five rows of (left box lines, right box lines), top to bottom; every number is read from the flow, and
     the language counts are carried on every box that has them. ValueError if a line the diagram needs is missing.
 
@@ -255,12 +283,16 @@ def fig1_boxes(flow: pd.DataFrame) -> list:
     was not obtained, and, at assessment, the retracted and the excluded-at-full-text papers. Abstract-only papers are KEPT: they are
     a split of the assessed box ("of which") with their lower-bound note, never an exclusion. So is the poisoning-flagged line: it
     counts papers of the assessed box whatever their settlement (included, excluded, retracted), so it is an "of which" line of the
-    left box and never a line among the removals. The last row has no right box."""
+    left box and never a line among the removals. The last row has no right box.
+
+    `plain=True` (the combined figure, DEV-32) writes the search keys and the reason codes in plain words; the numbers are the same either way."""
+    sname = (lambda k: plain_name(k, SEARCH_NAMES)) if plain else (lambda k: k)
+    rname = plain_name if plain else (lambda k: k)
     g = lambda line: _n(flow, line)  # noqa: E731
     queries = [r for r in flow.itertuples() if str(r.line).startswith("identified:")]
     if not queries:
         raise ValueError("the flow has no line of the form identified:<search>")
-    ident = ["Records identified, before de-duplication"] + [f"{r.line.split(':', 1)[1]}: {int(r.n)}" for r in queries] + [
+    ident = ["Records identified, before de-duplication"] + [f"{sname(r.line.split(':', 1)[1])}: {int(r.n)}" for r in queries] + [
         f"Total: {int(g('identified_raw_total')['n'])}"]
     screened = [_fmt(g("identified"), "Records screened (unique)"),
                 f"  of which screened on the title alone (no abstract held): {int(g('title_only_screened')['n'])}",
@@ -277,11 +309,11 @@ def fig1_boxes(flow: pd.DataFrame) -> list:
     sent = [_fmt(g("sent_to_readers"), "Assessed by two readers"), _fmt(g("full_text_open"), "  open full text"),
             _fmt(g("abstract_only"), "  abstract only (kept)"), "  " + ABSTRACT_ONLY_NOTE,
             f"  of which poisoning-flagged, read by the adjudicator: {int(g('poisoning_total')['n'])} (included "
-            f"{int(g('poisoning_included')['n'])}, acute_poisoning {int(g('poisoning_acute_poisoning')['n'])}, "
-            f"poisoning_sequelae {int(g('poisoning_poisoning_sequelae')['n'])}, other {int(g('poisoning_other')['n'])})"]
+            f"{int(g('poisoning_included')['n'])}, {rname('acute_poisoning')} {int(g('poisoning_acute_poisoning')['n'])}, "
+            f"{rname('poisoning_sequelae')} {int(g('poisoning_poisoning_sequelae')['n'])}, other {int(g('poisoning_other')['n'])})"]
     out = [_fmt(g("retracted"), "Retracted")]
     out.append(_fmt(g("excluded_full_text"), "Excluded at full text"))
-    out += [f"  {r.line.split(':', 1)[1]}: {int(r.n)}" for r in flow.itertuples() if str(r.line).startswith("excluded:")]
+    out += [f"  {rname(r.line.split(':', 1)[1])}: {int(r.n)}" for r in flow.itertuples() if str(r.line).startswith("excluded:")]
     incl = [_fmt(g("included_papers"), "Included reports"), f"  of which abstract only: {int(g('included_papers_abstract_only')['n'])}",
             _fmt(g("included_studies"), "Included studies"),
             f"  main layer {int(g('included_studies_main_layer')['n'])}; biomarker layer {int(g('included_studies_biomarker_layer')['n'])}; "

@@ -309,8 +309,12 @@ def test_the_dag_is_geometrically_sound_and_every_confounder_maps_to_an_ohat_key
 
 # ---- 4. the registered analysis is untouched ---------------------------------------------------------------------------
 
-REGISTERED = ["outputs/headline.json"] + [f"outputs/table{n}.csv" for n in (1, 2, 3, 4)] + [f"outputs/figures/fig{n}_{s}.png" for n, s in
-                                                                                         ((1, "prisma"), (2, "evidence_map"), (3, "status_and_gap"))]
+REGISTERED = ["outputs/headline.json"] + [f"outputs/table{n}.csv" for n in (1, 2, 3, 4)] + ["outputs/figures/fig3_status_and_gap.png"]
+# DEV-32 (21 Dec 2026): Fig. 1 and Fig. 2 were RELABELLED for the journal (plain names for search keys and reason codes, a footnote without file or deviation names, capitalised molecule
+# names). Labels only: no number changed (tests/test_figure_labels.py). Their pin moved from the blob at BASE_COMMIT to the sha256 of the relabelled bytes; Fig. 3, the headline and
+# Tables 1-4 stay pinned to BASE_COMMIT.
+RELABELLED_PNG_SHA256 = {"outputs/figures/fig1_prisma.png": "8c6074e07274c788e320b1aeca78e4a80c0c80564820d547d2ff6f822abd363e",
+                         "outputs/figures/fig2_evidence_map.png": "0bafda3ce5590b414e096d06aff683f295c2218797a83a9bca5ba792a442ab94"}
 
 
 def _git(*args):
@@ -326,6 +330,12 @@ def test_a_registered_output_is_byte_identical_to_the_commit_before_task_35(name
     if not name.endswith(".png"):
         got = got.replace(b"\r\n", b"\n")      # a Windows checkout with autocrlf turns the text files' LF into CRLF: the content is what is pinned
     assert got == blob
+
+
+@pytest.mark.parametrize("name", sorted(RELABELLED_PNG_SHA256))
+def test_the_relabelled_figures_are_the_bytes_dev_32_pinned(name, built):
+    import hashlib
+    assert hashlib.sha256((ROOT / name).read_bytes()).hexdigest() == RELABELLED_PNG_SHA256[name]
 
 
 def test_the_step_writes_only_exploratory_files_and_labels_them(built):

@@ -72,17 +72,20 @@ def _offsets():
 _OFFSETS = _offsets()
 
 
-def _labels(ax, pts, labels, colours=None, fontsize=6.3, radii=None, obstacles=()):
+def _labels(ax, pts, labels, colours=None, fontsize=6.3, radii=None, obstacles=(), margin=0, pins=None):
     """Label points without overlap: each label takes the first of 60 candidate positions around its point (nearest first) that overlaps no label already placed, no
     point marker (`radii`: marker radii in points) and not the frame of the axes; if none is free the position with the fewest overlaps is kept. Deterministic and
-    bounded, with a thin leader line for a label that sits away from its point."""
+    bounded, with a thin leader line for a label that sits away from its point. `margin` (points, default 0) keeps a label that far from every marker as well (DEV-32: the
+    correspondence plot, where a label touched the large organochlorine marker). `pins` ({label: (dx, dy, ha, va) in points}) gives a label a position to try FIRST, and pinned labels
+    are placed before the others, which then route around them; a pin that overlaps something is dropped for the usual search."""
+    pins = pins or {}
     fig = ax.figure
     fig.canvas.draw()
     renderer = fig.canvas.get_renderer()
     px = fig.dpi / 72
     marks = [ax.transData.transform(p) for p in pts]
     radii = radii if radii is not None else [3] * len(pts)
-    mark_boxes = [(m[0] - r * px, m[1] - r * px, m[0] + r * px, m[1] + r * px) for m, r in zip(marks, radii)]
+    mark_boxes = [(m[0] - (r + margin) * px, m[1] - (r + margin) * px, m[0] + (r + margin) * px, m[1] + (r + margin) * px) for m, r in zip(marks, radii)]
     mark_boxes += [(o[0] - 4 * px, o[1] - 4 * px, o[0] + 4 * px, o[1] + 4 * px) for o in (ax.transData.transform(q) for q in obstacles)]
     frame = ax.get_window_extent(renderer)
     placed = []
@@ -93,12 +96,12 @@ def _labels(ax, pts, labels, colours=None, fontsize=6.3, radii=None, obstacles=(
         n += 0 if (frame.x0 <= box.x0 and box.x1 <= frame.x1 and frame.y0 <= box.y0 and box.y1 <= frame.y1) else 1
         return n
 
-    order = sorted(range(len(pts)), key=lambda i: (marks[i][1], marks[i][0]))
+    order = sorted(range(len(pts)), key=lambda i: (labels[i] not in pins, marks[i][1], marks[i][0]))
     notes = {}
     for i in order:
         best = None
         grow = radii[i]
-        for dx, dy, ha, va in _OFFSETS:
+        for dx, dy, ha, va in ([pins[labels[i]]] if labels[i] in pins else []) + _OFFSETS:
             ux, uy = (dx / math.hypot(dx, dy), dy / math.hypot(dx, dy))
             note = ax.annotate(labels[i], xy=pts[i], xytext=(dx + ux * grow, dy + uy * grow), textcoords="offset points", fontsize=fontsize, ha=ha, va=va, annotation_clip=False,
                                color=(colours[i] if colours else INK),
@@ -269,8 +272,11 @@ def fig_hazardspace(space, path):
 
 # ---- A4 ------------------------------------------------------------------------------------------------------------------------------
 
+CA_PINS = {"main_plus_biomarker": {"Adult neurological function": (0, 11, "center", "bottom")}}      # DEV-32: its own marker's right-hand side ran into the genotoxicity marker
+
+
 def fig_ca(ca, path):
-    fig, axes = plt.subplots(2, 1, figsize=(7.5, 8.4), dpi=DPI)
+    fig, axes = plt.subplots(2, 1, figsize=(7.5, 9.8), dpi=DPI, gridspec_kw={"height_ratios": [1, 1.5]})      # panel B is taller: its labels crowd the near-zero band (DEV-32)
     titles = {"main_layer": "A. Main-layer outcomes", "main_plus_biomarker": "B. Main-layer and biomarker outcomes"}
     for ax, (variant, res) in zip(axes, ca.items()):
         pct = res["pct"]
@@ -300,7 +306,7 @@ def fig_ca(ca, path):
         ax.set_xlim(min(xs) - 0.25 * padx, max(xs) + padx)
         ax.set_ylim(min(ys) - pady, max(ys) + pady)
         _style(ax)
-        _labels(ax, pts, labs, cols, fontsize=6.1, radii=rad)
+        _labels(ax, pts, labs, cols, fontsize=6.1, radii=rad, margin=1.5, pins=CA_PINS.get(variant))
     handles = [Line2D([], [], marker=m_, ls="", color=c_, markersize=5.5, label=k) for k, (c_, m_) in DOMAIN_STYLE.items()]
     fig.legend(handles=handles, loc="lower center", ncol=4, fontsize=6.5, frameon=False, bbox_to_anchor=(0.5, 0.0))
     _tag(fig, "Correspondence analysis of chemical class by outcome group (studies; symmetric maps)")

@@ -21,13 +21,16 @@ import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.patches import FancyBboxPatch  # noqa: E402
 
-from pem.figures import FIG1_FOOTNOTE, FIG1_SECTIONS, INK, MUTED, _n, _save, fig1_boxes  # noqa: E402
+from pem.figures import FIG1_SECTIONS, INK, MUTED, _n, _save, fig1_boxes, plain_name  # noqa: E402
 
 STREAMS = ("A. Identification of studies via databases, registers and hand search (the registered round)",
            "B. Identification of studies via other methods: citation searching of the included papers")
-ARM_FOOTNOTE = ("Stream B ran in two rounds, the first and a top-up of later-found citations; its numbers are the two rounds added (prisma.csv gives each round). Its records carry no language "
-                "counts (the citation log does not store language). The papers once held for the author were answered by the author (DEV-29): none is held, and each is counted where the "
-                "answer put it.")
+# The footnote is journal-ready (DEV-32): it names no internal file or deviation number, it says in words that the counts follow the registered protocol and its logged deviations.
+FIG1_FOOTNOTE = ("Counts are reports or papers except where studies are named. Language is never a reason for exclusion: non-English and language-unknown counts are descriptive and are "
+                 "given from the unique records onwards; the raw per-search counts and the duplicates removed carry none, because language was not stored for records removed as "
+                 "duplicates. All counts follow the registered protocol and the deviations logged against it.")
+ARM_FOOTNOTE = ("Stream B ran in two rounds, the first and a top-up of later-found citations; its numbers are the two rounds added. Its records carry no language counts (the citation "
+                "log does not store language). The papers once held for the author's decision were answered by the author: none is held, and each is counted where the answer put it.")
 
 
 def _arm(flow: pd.DataFrame, line: str) -> int:
@@ -40,19 +43,19 @@ def _arm_excluded(flow: pd.DataFrame) -> list:
     for r in flow.itertuples():
         if str(r.line).startswith("arm_excluded:"):
             held = " (held for the author, provisional)" if "provisional" in str(r.note) else ""
-            out.append(f"  {r.line.split(':', 1)[1]}: {int(r.n)}{held}")
+            out.append(f"  {plain_name(r.line.split(':', 1)[1])}: {int(r.n)}{held}")
     return out
 
 
 def _arm_removed(flow: pd.DataFrame) -> list:
     """The arm's `arm_removed:<reason>` lines as "  reason: n" (final review I-1: PRISMA 2020's "records removed before screening")."""
-    return [f"  {r.line.split(':', 1)[1]}: {int(r.n)}" for r in flow.itertuples() if str(r.line).startswith("arm_removed:")]
+    return [f"  {plain_name(r.line.split(':', 1)[1])}: {int(r.n)}" for r in flow.itertuples() if str(r.line).startswith("arm_removed:")]
 
 
 def fig1_combined_boxes(flow: pd.DataFrame) -> dict:
     """{"a": the registered stream's four rows, "b": the arm's four rows, "final": the included box's lines}; a row is (left box lines, right box lines), top to bottom.
     ValueError if a line the diagram needs is missing. The stream-A rows are `pem.figures.fig1_boxes`' first four rows, so stream A reads as the registered figure does."""
-    rows_a = fig1_boxes(flow)[:4]
+    rows_a = fig1_boxes(flow, plain=True)[:4]
     provisional = flow.loc[flow["line"] == "excluded_full_text_provisional"]
     if not provisional.empty and int(provisional["n"].iloc[0]):
         rows_a[3][1].append(f"  of the excluded at full text, held for the author (provisional): {int(provisional['n'].iloc[0])}")

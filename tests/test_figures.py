@@ -535,7 +535,7 @@ def fig2():
 def _squares(fig):
     """Every square of Fig. 2 as (column header text, row label, index in its cell, facecolour, hatch, linestyle, tier text)."""
     headers = sorted(((t.get_position()[0], t.get_text()) for t in _texts(fig, "fig2-column-header")))
-    rows = [(t.get_position()[1], t.get_text()) for t in _texts(fig, "fig2-row-label")]
+    rows = [(t.get_position()[1], t.get_text().lower()) for t in _texts(fig, "fig2-row-label")]      # DEV-32: the drawn labels are capitalised (display_name); the lookups below use the data's lower case
     tiers = {(round(t.get_position()[0], 6), round(t.get_position()[1], 6)): t.get_text() for t in _texts(fig, "fig2-tier")}
     out = []
     for p in (q for q in fig.axes[0].patches if q.get_gid() == "fig2-square"):
@@ -575,7 +575,7 @@ def test_fig2_the_divider_falls_between_the_last_cancer_column_and_the_first_neu
 
 def test_fig2_rows_their_class_tags_and_their_study_counts(fig2):
     labels = [t.get_text() for t in sorted(_texts(fig2, "fig2-row-label"), key=lambda t: -t.get_position()[1])]
-    assert labels == ["ddt", "chlorpyrifos", "organochlorine (class only)", "pesticides, unspecified"]
+    assert labels == ["DDT", "Chlorpyrifos", "Organochlorine (class only)", "Pesticides, unspecified"]      # DEV-32 (21 Dec 2026): acronyms in capitals, other names in sentence case
     tags = [t.get_text() for t in sorted(_texts(fig2, "fig2-row-class"), key=lambda t: -t.get_position()[1])]
     assert tags == ["organochlorine", "organophosphate"]
     counts = [t.get_text() for t in sorted(_texts(fig2, "fig2-row-count"), key=lambda t: -t.get_position()[1])]
