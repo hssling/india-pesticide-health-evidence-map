@@ -15,18 +15,17 @@ retrieval,fulltext_full,backward,15,data/fulltext/status_backward.csv: fulltext_
 retrieval,retraction_check_unreachable,backward,16,outputs/retractions_backward.csv: verdict,"the check could not reach a required service, almost always because the record carries no PMID and no DOI; not treated as retracted"
 assessment,assessed,backward,91,data/extraction/manifest_backward.csv: rows,sent to both readers
 assessment,excluded:duplicate_text,backward,1,"data/extraction/paper_status_backward.csv: status, reason",
-assessment,excluded:insufficient_information,backward,16,"data/extraction/paper_status_backward.csv: status, reason","16 of them provisional, held for the author"
-assessment,excluded:no_comparison,backward,2,"data/extraction/paper_status_backward.csv: status, reason",
+assessment,excluded:no_comparison,backward,3,"data/extraction/paper_status_backward.csv: status, reason",
 assessment,excluded:no_pesticide_exposure,backward,4,"data/extraction/paper_status_backward.csv: status, reason",
-assessment,excluded:not_india,backward,2,"data/extraction/paper_status_backward.csv: status, reason",
+assessment,excluded:not_india,backward,14,"data/extraction/paper_status_backward.csv: status, reason",
 assessment,excluded:out_of_scope_outcome,backward,33,"data/extraction/paper_status_backward.csv: status, reason",
 assessment,excluded:review,backward,6,"data/extraction/paper_status_backward.csv: status, reason",
 assessment,retracted,backward,0,data/extraction/paper_status_backward.csv: status,
-included,included_papers,backward,27,data/extraction/paper_status_backward.csv: status,
-included,included_papers_main_layer,backward,8,data/extraction/records_backward.csv: layer,papers with at least one main-layer record
+included,included_papers,backward,30,data/extraction/paper_status_backward.csv: status,
+included,included_papers_main_layer,backward,10,data/extraction/records_backward.csv: layer,papers with at least one main-layer record
 included,included_papers_biomarker_layer,backward,21,data/extraction/records_backward.csv: layer,papers with at least one biomarker-layer record
-included,included_papers_no_records,backward,1,"data/extraction/paper_status_backward.csv, data/extraction/records_backward.csv",zero-row includes
-included,included_records_main_layer,backward,12,data/extraction/records_backward.csv: layer,
+included,included_papers_no_records,backward,2,"data/extraction/paper_status_backward.csv, data/extraction/records_backward.csv",zero-row includes
+included,included_records_main_layer,backward,15,data/extraction/records_backward.csv: layer,
 included,included_records_biomarker_layer,backward,21,data/extraction/records_backward.csv: layer,
 identification,references_identified,backward_topup,225,outputs/backward_topup_log.csv: unique_references,
 identification,removed:country_filter,backward_topup,106,outputs/backward_topup_log.csv: country_foreign,removed before screening (PRISMA 2020)

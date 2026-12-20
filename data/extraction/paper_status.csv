@@ -47,7 +47,7 @@ pmid:20370484,included,include,rule,,S025,yes,,reader
 pmid:20386625,excluded,no_comparison,reader_code (the rule cannot run),,,yes,,
 pmid:20442829,included,include,adjudicator,,S026,no,,reader
 pmid:20442831,included,include,rule,,S027,no,,reader
-pmid:20565773,excluded,out_of_scope_outcome,"eligibility override (DEV-22, PROVISIONAL pending author check)",tumour,,yes,,reader
+pmid:20565773,excluded,out_of_scope_outcome,eligibility override (DEV-19),tumour,,yes,,reader
 pmid:20593958,included,include,adjudicator,,S028,no,,reader
 pmid:20817259,included,include,rule,,S029,yes,,affiliation_only
 pmid:21059511,included,include,rule,,S030,no,,reader

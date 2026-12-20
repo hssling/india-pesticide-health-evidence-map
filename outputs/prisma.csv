@@ -31,7 +31,7 @@ assessment,excluded:not_india,2,0.0,0.0,reason for exclusion
 assessment,excluded:not_obtained_text,1,0.0,0.0,reason for exclusion
 assessment,excluded:out_of_scope_outcome,18,0.0,0.0,reason for exclusion
 assessment,excluded:review,7,0.0,0.0,reason for exclusion
-assessment,excluded_full_text_provisional,1,0.0,0.0,"of the excluded at full text: held for the author, excluded provisionally (DEV-22)"
+assessment,excluded_full_text_provisional,0,0.0,0.0,"of the excluded at full text: held for the author, excluded provisionally (DEV-22)"
 assessment,poisoning_total,12,0.0,0.0,papers the poisoning rule flagged and the adjudicator read
 assessment,poisoning_included,1,0.0,0.0,settled as included
 assessment,poisoning_acute_poisoning,4,0.0,0.0,settled as acute_poisoning
@@ -60,25 +60,24 @@ retrieval,arm_fulltext_full,15,,,"from data/fulltext/status_backward.csv: fullte
 retrieval,arm_retraction_check_unreachable,18,,,"from outputs/retractions_backward.csv: verdict | outputs/retractions_backward_topup.csv: verdict; rounds: backward 16, backward_topup 2; the check could not reach a required service, almost always because the record carries no PMID and no DOI; not treated as retracted"
 assessment,arm_assessed,92,,,"from data/extraction/manifest_backward.csv: rows | data/extraction/manifest_backward_topup.csv: rows; rounds: backward 91, backward_topup 1; sent to both readers"
 assessment,arm_excluded:duplicate_text,1,,,"from data/extraction/paper_status_backward.csv: status, reason; rounds: backward 1"
-assessment,arm_excluded:insufficient_information,16,,,"from data/extraction/paper_status_backward.csv: status, reason; rounds: backward 16; 16 of them provisional, held for the author"
-assessment,arm_excluded:no_comparison,2,,,"from data/extraction/paper_status_backward.csv: status, reason; rounds: backward 2"
+assessment,arm_excluded:no_comparison,3,,,"from data/extraction/paper_status_backward.csv: status, reason; rounds: backward 3"
 assessment,arm_excluded:no_pesticide_exposure,4,,,"from data/extraction/paper_status_backward.csv: status, reason; rounds: backward 4"
-assessment,arm_excluded:not_india,2,,,"from data/extraction/paper_status_backward.csv: status, reason; rounds: backward 2"
+assessment,arm_excluded:not_india,14,,,"from data/extraction/paper_status_backward.csv: status, reason; rounds: backward 14"
 assessment,arm_excluded:out_of_scope_outcome,34,,,"from data/extraction/paper_status_backward.csv: status, reason; rounds: backward 33, backward_topup 1"
 assessment,arm_excluded:review,6,,,"from data/extraction/paper_status_backward.csv: status, reason; rounds: backward 6"
 assessment,arm_retracted,0,,,"from data/extraction/paper_status_backward.csv: status; rounds: backward 0, backward_topup 0"
-included,arm_included_papers,27,,,"from data/extraction/paper_status_backward.csv: status; rounds: backward 27, backward_topup 0"
-included,arm_included_papers_main_layer,8,,,"from data/extraction/records_backward.csv: layer; rounds: backward 8, backward_topup 0; papers with at least one main-layer record"
+included,arm_included_papers,30,,,"from data/extraction/paper_status_backward.csv: status; rounds: backward 30, backward_topup 0"
+included,arm_included_papers_main_layer,10,,,"from data/extraction/records_backward.csv: layer; rounds: backward 10, backward_topup 0; papers with at least one main-layer record"
 included,arm_included_papers_biomarker_layer,21,,,"from data/extraction/records_backward.csv: layer; rounds: backward 21, backward_topup 0; papers with at least one biomarker-layer record"
-included,arm_included_papers_no_records,1,,,"from data/extraction/paper_status_backward.csv, data/extraction/records_backward.csv; rounds: backward 1, backward_topup 0; zero-row includes"
-included,arm_included_records_main_layer,12,,,"from data/extraction/records_backward.csv: layer; rounds: backward 12, backward_topup 0"
+included,arm_included_papers_no_records,2,,,"from data/extraction/paper_status_backward.csv, data/extraction/records_backward.csv; rounds: backward 2, backward_topup 0; zero-row includes"
+included,arm_included_records_main_layer,15,,,"from data/extraction/records_backward.csv: layer; rounds: backward 15, backward_topup 0"
 included,arm_included_records_biomarker_layer,21,,,"from data/extraction/records_backward.csv: layer; rounds: backward 21, backward_topup 0"
 included,combined_sent_to_readers,291,,,from data/extraction/reconcile_counts_combined.csv: papers
-included,combined_excluded_full_text,136,,,from data/extraction/reconcile_counts_combined.csv: excluded
+included,combined_excluded_full_text,133,,,from data/extraction/reconcile_counts_combined.csv: excluded
 included,combined_retracted,1,,,from data/extraction/reconcile_counts_combined.csv: retracted
-included,combined_included_papers,154,,,from data/extraction/reconcile_counts_combined.csv: included_papers
-included,combined_included_studies,139,,,from data/extraction/reconcile_counts_combined.csv: studies
-included,combined_included_records,298,,,from data/extraction/reconcile_counts_combined.csv: records
-included,combined_included_records_main_layer,184,,,from data/extraction/reconcile_counts_combined.csv: records_main_layer
+included,combined_included_papers,157,,,from data/extraction/reconcile_counts_combined.csv: included_papers
+included,combined_included_studies,144,,,from data/extraction/reconcile_counts_combined.csv: studies
+included,combined_included_records,301,,,from data/extraction/reconcile_counts_combined.csv: records
+included,combined_included_records_main_layer,187,,,from data/extraction/reconcile_counts_combined.csv: records_main_layer
 included,combined_included_records_biomarker_layer,114,,,from data/extraction/reconcile_counts_combined.csv: records_biomarker_layer
 included,combined_studies_with_papers_from_both_rounds,2,,,from data/extraction/reconcile_counts_combined.csv: studies_with_papers_from_both_rounds

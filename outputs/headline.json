@@ -9,17 +9,17 @@
   "sensitivity_ecological": 33,
   "refuted": false,
   "refuted_at": 18,
-  "layer_overlap": 17,
-  "n_studies": 136,
-  "n_abstract_only": 92,
+  "layer_overlap": 16,
+  "n_studies": 140,
+  "n_abstract_only": 96,
   "n_abstract_only_naming_tier3_target": 0,
   "n_abstract_only_naming_gap_target": 2,
   "n_with_study_only_via_abstract_only": 0,
   "n_with_study_only_via_abstract_only_of": 2,
   "abstract_only_note": "Molecule counts from abstract-only studies are lower bounds: a molecule panel that sits in a full text that is not open is not seen in the abstract, so abstract-only extraction can only lower the number of molecules named.",
   "abstract_only_share": [
-    92,
-    136
+    96,
+    140
   ],
   "no_study_tier3": [
     33,
@@ -29,8 +29,8 @@
     88,
     91
   ],
-  "n_records": 298,
-  "n_records_main_layer": 184,
+  "n_records": 301,
+  "n_records_main_layer": 187,
   "n_records_biomarker_layer": 114,
   "n_records_in_a_shared_key_group": 58,
   "n_records_unresolved": 0,
@@ -40,37 +40,37 @@
     "2026-12-20"
   ],
   "n_retractions_found": 1,
-  "n_studies_all": 139,
-  "n_studies_no_record": 3,
+  "n_studies_all": 144,
+  "n_studies_no_record": 4,
   "abstract_only_union": {
-    "n_studies": 139,
-    "n_abstract_only": 93,
-    "n_abstract_only_no_record_studies": 1,
-    "n_included_papers": 154,
-    "n_included_papers_abstract_only": 105,
+    "n_studies": 144,
+    "n_abstract_only": 98,
+    "n_abstract_only_no_record_studies": 2,
+    "n_included_papers": 157,
+    "n_included_papers_abstract_only": 108,
     "studies_share": [
-      93,
-      139
+      98,
+      144
     ]
   },
   "included_papers_by_source": {
     "registered": 127,
-    "backward": 27
+    "backward": 30
   },
   "records_by_source": {
     "registered": 269,
-    "backward": 29
+    "backward": 32
   },
   "studies_by_source": {
-    "registered_only": 112,
-    "backward_only": 25,
+    "registered_only": 114,
+    "backward_only": 28,
     "both_rounds": 2,
-    "all": 139
+    "all": 144
   },
   "n_studies_with_papers_from_both_rounds": 2,
   "n_included_papers_abstract_only_by_source": {
     "registered": 83,
-    "backward": 22
+    "backward": 25
   },
-  "abstract_only_note_for_the_paper": "The paper's share of abstract-only INCLUDED STUDIES is 93 of 139 (66.9%); of REPORTS, 105 of 154 (83 registered, 22 backward). `abstract_only_share` ([92, 136]) is the narrower pem key, over the 136 studies that have a resolved record (n_studies_all minus n_studies_no_record minus the studies whose only record is unresolved): use it only beside a label that says so."
+  "abstract_only_note_for_the_paper": "The paper's share of abstract-only INCLUDED STUDIES is 98 of 144 (68.1%); of REPORTS, 108 of 157 (83 registered, 25 backward). `abstract_only_share` ([96, 140]) is the narrower pem key, over the 140 studies that have a resolved record (n_studies_all minus n_studies_no_record minus the studies whose only record is unresolved): use it only beside a label that says so."
 }
