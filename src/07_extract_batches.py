@@ -91,6 +91,17 @@ refuses once reader rows exist (the 182 packs were read by the Task 21 readers a
 it). The instruction prefix of a top-up pack is the arm's: both come from `prompt_for`. The top-up must also be disjoint from the 178-record arm (a shared key,
 PMID or DOI raises), as the arm is from the registered pool. Reader rows for the top-up (`returned_backward_topup`) are collected by `collect --topup`; nothing
 merges them into the arm's collected files, which is the reconcile step's decision.
+
+WHERE THE ARM'S ADJUDICATION AND RECONCILE ARE (Task 28, DEV-24; each line is for `--arm` and `--topup`):
+  adjudicators' rows and log   data_raw/extraction/adjudication_backward/returned/adj_b*_{rows,log}.csv                  (the arm: 11 abstract groups and 3 full-text groups, 91 papers)
+                               data_raw/extraction/adjudication_backward_topup/returned/adj_btopup_*_{rows,log}.csv       (the top-up: 1 paper)
+                               byte-frozen audit record (standing rule 23); `pem.arms` has no entry for them because the suffix is the whole rule: `adjudication<suffix>/returned`
+  read by                      `src/19_reconcile_backward.py` through `09_reconcile.load_inputs` (`pem.rereadmerge.read_returned`, `merge_reread` with no re-read, and
+                               `settle_agreed`, which resolves a paper both readers agreed on that the rule routed: pmid:16967829 and pmid:37570770 are on the adjudicated route only)
+  written to                   data/extraction/{paper_status,records,exclusions,unresolved,reconcile_counts}_backward.csv, outputs/{prisma,log_normalisation}_backward.csv (both rounds in
+                               one file, a `source` column telling them apart: `backward` or `backward_topup`); data/extraction/adjudication_log_backward.csv is NOT committed
+  its own tables               data/extraction/{india_basis,provisional,zero_row_includes,eligibility_overrides}_backward.csv (the arm only: the top-up has none)
+The registered round's records.csv, paper_status.csv, exclusions.csv, unresolved.csv and reconcile_counts.csv are never read or written by the arm's reconcile.
 """
 import csv
 import math
