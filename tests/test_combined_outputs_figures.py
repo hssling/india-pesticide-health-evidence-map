@@ -81,6 +81,19 @@ def test_the_retraction_check_could_not_reach_some_arm_records_either_final_revi
     assert "of which the retraction check could not reach a service (no identifier): 18 (not treated as retracted)" in b
 
 
+def test_the_ten_dev_7_collapsed_records_are_committed_and_trace_275_plus_33_to_298():
+    """Final review M-12: the 275 + 33 records of the two rounds (DEV-25(e)) become 298 because 10 of them collapse (DEV-7) into another report of the same study;
+    the ids were in no committed file. 6 are the registered round's own, 4 are the arm's (its one conference abstract, on 4 molecules)."""
+    rows = pd.read_csv(ROOT / "data/extraction/dev7_collapsed_records_combined.csv", dtype=str)
+    assert list(rows.columns) == ["dropped_record", "kept_record", "study"]
+    assert len(rows) == 10
+    counts = pd.read_csv(ROOT / "data/extraction/reconcile_counts_combined.csv", dtype=str).set_index("measure")["value"].astype(int)
+    assert 275 + 33 - len(rows) == counts["records"] == 298
+    registered = rows["dropped_record"].str.startswith("pmid:") & ~rows["dropped_record"].str.contains(r"\(arm")
+    assert int(registered.sum()) == 6 and int((~registered).sum()) == 4
+    assert set(rows["study"]) == {"S027", "S050", "S061", "S062", "S079", "S093"}
+
+
 def test_table_4_holds_every_biomarker_record_including_the_unresolved_ones(built):
     t4 = built["table4"]
     assert len(t4) == 114 and int((t4["level"] == "unresolved").sum()) == 0          # the 3 names are placed (DEV-28, M-3); Table 4 still carries any unresolved record as a row of its own

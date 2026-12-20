@@ -123,6 +123,7 @@ import pandas as pd
 
 from import_guard import assert_pem_is_local
 from pem import correctionnotice, eligibilityoverride, indiabasis, linkage, rereadmerge, zerorowinclude
+from pem.adjudicationlog import public_log
 from pem.check import VERIFY_FIELDS, _cell, verify_compare
 from pem.evidence import (_FULLTEXT_RANK, _REPORT_RANK, ASSOCIATION_COLUMNS, BIOMARKER_GROUPS, EXTRACT_COLUMNS, OUTCOME_GROUPS,
                           PAPER_COLUMNS, ROUTING_CODES, direction_rule_problem, link_reports, ohat_tier, record_layer, screen)
@@ -1197,8 +1198,10 @@ def build(root=None, sole_row=False) -> dict:
     status = status.reindex(columns=STATUS_COLUMNS)
     out = _paths(root)["out"]
     out.mkdir(parents=True, exist_ok=True)
+    log = notes["log"][LOG_COLUMNS + ["kind"]]
     for name, frame in (("records.csv", tables.records), ("paper_status.csv", status), ("exclusions.csv", tables.exclusions),
-                        ("unresolved.csv", tables.unresolved), ("adjudication_log.csv", notes["log"][LOG_COLUMNS + ["kind"]])):
+                        ("unresolved.csv", tables.unresolved), ("adjudication_log.csv", log),
+                        ("adjudication_log_public.csv", public_log(log))):            # committed (final review M-7): log, minus the one column that is not
         frame.to_csv(out / name, index=False, encoding="utf-8", lineterminator="\n")
     _paths(root)["normalisation"].parent.mkdir(parents=True, exist_ok=True)
     notes["normalisation"].to_csv(_paths(root)["normalisation"], index=False, encoding="utf-8", lineterminator="\n")

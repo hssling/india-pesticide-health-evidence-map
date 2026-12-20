@@ -1,0 +1,727 @@
+key,field,pass1,pass2,decision,kind
+pmid:10227636,multi_country,no,,no,disagreement
+pmid:10227636,comparison,no,unclear,unclear,disagreement
+pmid:10227636,layer,,main,main,disagreement
+pmid:10227636,agreed:diaspora,no,no,none,agreed_changed
+pmid:10685015,india,yes,,none,disagreement
+pmid:10685015,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:10685015,agreed:diaspora,no,no,none,agreed_changed
+pmid:11146591,comparison,,no,unclear,disagreement
+pmid:11146591,layer,,main,main,disagreement
+pmid:11330456,exposure_route,,residential,none,disagreement
+pmid:11807925,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:11807925,exposure_method,job_title,,job_title,disagreement
+pmid:11807925,bm_comparison,yes,unclear,yes,disagreement
+pmid:11807925,agreed:diaspora,no,no,none,agreed_changed
+pmid:11871703,design_group,cross_sectional,ecological,cross_sectional,disagreement
+pmid:11871703,comparison,unclear,no,unclear,disagreement
+pmid:11871703,state,Maharashtra,,none,disagreement
+pmid:12437282,india,yes,,yes,disagreement
+pmid:12437282,multi_country,no,,no,disagreement
+pmid:12437282,state,Rajasthan,,none,disagreement
+pmid:12621077,exposure_method,job_title,,job_title,disagreement
+pmid:12974465,india,yes,,none,disagreement
+pmid:12974465,design_group,cohort,,cohort,disagreement
+pmid:12974465,exposure_method,mixed,job_title,job_title,disagreement
+pmid:12974465,bm_n_adequate,unclear,no,unclear,disagreement
+pmid:12974465 | MIPC 50 WP | cholinesterase,direction,mixed,null,null,disagreement
+pmid:12974465 | MIPC 50 WP | cholinesterase,direction_rule,not_applicable,authors,authors,disagreement
+pmid:12974465,agreed:diaspora,no,no,none,agreed_changed
+pmid:1349226,design_group,cohort,,cohort,disagreement
+pmid:1349226,exposure_method,job_title,,job_title,disagreement
+pmid:1349226 | methomyl | cholinesterase,direction,not_reported,positive,not_reported,disagreement
+pmid:1349226 | methomyl | cholinesterase,direction_rule,not_applicable,authors,not_applicable,disagreement
+pmid:1349226,agreed:diaspora,no,no,none,agreed_changed
+pmid:1577521,multi_country,no,,no,disagreement
+pmid:1577521,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:1577521,eligibility,include,exclude,exclude,disagreement
+pmid:1577521,reason,,out_of_scope_outcome,out_of_scope_outcome,disagreement
+pmid:15820732 | total DDT | breast_cancer,direction,null,mixed,mixed,disagreement
+pmid:15820732 | total DDT | breast_cancer,direction_rule,authors,not_applicable,not_applicable,disagreement
+pmid:15820732 | total HCH | breast_cancer,direction,null,mixed,mixed,disagreement
+pmid:15820732 | total HCH | breast_cancer,direction_rule,authors,not_applicable,not_applicable,disagreement
+pmid:16130962,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:16130962,n_total,97,,97,disagreement
+pmid:16130962,exposure_method,questionnaire,,questionnaire,disagreement
+pmid:16130962,layer,,main,main,disagreement
+pmid:16130962,eligibility,exclude,exclude,exclude,routing
+pmid:1679651,india,yes,,none,disagreement
+pmid:1679651,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:1679651,exposure_method,job_title,,job_title,disagreement
+pmid:1679651 | pesticides | neuropathy,direction,positive,not_reported,not_reported,disagreement
+pmid:1679651 | pesticides | neuropathy,direction_rule,authors,not_applicable,not_applicable,disagreement
+pmid:1679651 | pesticides | neuropathy,agreed:outcome_group,neuropathy,neuropathy,adult_function,agreed_changed
+pmid:16887377,multi_country,no,,no,disagreement
+pmid:16887377,bm_n_adequate,unclear,yes,unclear,disagreement
+pmid:16887377,bm_smoking_age,yes,unclear,yes,disagreement
+pmid:16984738,multi_country,no,,no,disagreement
+pmid:16984738,n_total,,34,none,disagreement
+pmid:16984738,layer,biomarker,main,biomarker,disagreement
+pmid:16984738,bm_comparison,yes,,yes,disagreement
+pmid:16984738,bm_lab_blinded,unclear,,unclear,disagreement
+pmid:16984738,bm_n_adequate,unclear,,unclear,disagreement
+pmid:16984738,bm_smoking_age,unclear,,unclear,disagreement
+pmid:17017525,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:17067563,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:17067563,state,Uttar Pradesh,,none,disagreement
+pmid:17067563,exposure_method,mixed,,mixed,disagreement
+pmid:17533811,comparison,yes,unclear,yes,disagreement
+pmid:17533811,exposure_method,job_title,,job_title,disagreement
+pmid:17533811 | organophosphorus compounds | cholinesterase,direction,null,positive,null,disagreement
+pmid:17984143,multi_country,no,,no,disagreement
+pmid:18472552,india,yes,,none,disagreement
+pmid:18472552,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:18472552,comparison,unclear,yes,unclear,disagreement
+pmid:18472552,state,Puducherry,Pondicherry,Pondicherry,disagreement
+pmid:18472552,exposure_route,residential,,none,disagreement
+pmid:18472552,reason,animal_or_in_vitro,out_of_scope_outcome,animal_or_in_vitro,disagreement
+pmid:18497062,state,Rajasthan,,none,disagreement
+pmid:1879884,comparison,unclear,no,unclear,disagreement
+pmid:1879884,layer,,main,none,disagreement
+pmid:1918869,india,yes,,yes,disagreement
+pmid:1918869,multi_country,no,,no,disagreement
+pmid:1918869,comparison,unclear,no,unclear,disagreement
+pmid:1918869,exposure_method,job_title,biomonitoring,job_title,disagreement
+pmid:1918869,eligibility,include,exclude,include,disagreement
+pmid:1918869,reason,,no_comparison,none,disagreement
+pmid:1918869,bm_comparison,unclear,no,unclear,disagreement
+pmid:19797812,design_group,case_series,,cross_sectional,disagreement
+pmid:19797812,comparison,no,unclear,yes,disagreement
+pmid:19797812,exposure_method,questionnaire,,none,disagreement
+pmid:19797812,layer,,biomarker,biomarker,disagreement
+pmid:19797812,eligibility,exclude,include,include,disagreement
+pmid:19797812,reason,no_comparison,,none,disagreement
+pmid:19797812,bm_comparison,,unclear,yes,disagreement
+pmid:19797812,bm_lab_blinded,,unclear,unclear,disagreement
+pmid:19797812,bm_n_adequate,,yes,unclear,disagreement
+pmid:19797812,bm_smoking_age,,unclear,unclear,disagreement
+pmid:19851039,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:19851039,state,,eastern India (State not named),none,disagreement
+pmid:19851039,exposure_method,mixed,job_title,job_title,disagreement
+pmid:19851039,layer,biomarker,main,biomarker,disagreement
+pmid:19851039,bm_comparison,yes,,yes,disagreement
+pmid:19851039,bm_lab_blinded,unclear,,unclear,disagreement
+pmid:19851039,bm_n_adequate,yes,,yes,disagreement
+pmid:19851039,bm_smoking_age,yes,,yes,disagreement
+pmid:19851039 | organophosphate and carbamate pesticides | cholinesterase,estimate,,34.2,none,disagreement
+pmid:20195752,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:20195752,comparison,unclear,no,unclear,disagreement
+pmid:20214020,state,Maharashtra,Maharashtra (Western Maharashtra),Maharashtra,disagreement
+pmid:20214020,exposure_method,job_title,,job_title,disagreement
+pmid:20214020,layer,biomarker,main,biomarker,disagreement
+pmid:20214020,bm_comparison,yes,,yes,disagreement
+pmid:20214020,bm_lab_blinded,unclear,,unclear,disagreement
+pmid:20214020,bm_n_adequate,unclear,,unclear,disagreement
+pmid:20214020,bm_smoking_age,unclear,,unclear,disagreement
+pmid:20370484,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:20370484,exposure_method,job_title,,none,disagreement
+pmid:20370484,bm_n_adequate,unclear,yes,unclear,disagreement
+pmid:20593958,state,Jammu and Kashmir,Kashmir,none,disagreement
+pmid:20593958 | pesticides | other_solid_cancer,direction,positive,not_reported,not_reported,disagreement
+pmid:20593958 | pesticides | other_solid_cancer,direction_rule,authors,not_applicable,not_applicable,disagreement
+pmid:20817259,multi_country,no,,none,disagreement
+pmid:20817259 | dieldrin | other_solid_cancer,direction,not_reported,positive,not_reported,disagreement
+pmid:20817259 | dieldrin | other_solid_cancer,direction_rule,not_applicable,authors,not_applicable,disagreement
+pmid:21291901,multi_country,no,,none,disagreement
+pmid:21291901,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:21291901,exposure_method,job_title,,job_title,disagreement
+pmid:21291901,bm_n_adequate,unclear,yes,unclear,disagreement
+pmid:21346317,exposure_method,questionnaire,,questionnaire,disagreement
+pmid:21545194,exposure_route,,occupational,none,disagreement
+pmid:21545194,agreed:state,Maharashtra,Maharashtra,none,agreed_changed
+pmid:21558303,exposure_method,job_title,questionnaire,mixed,disagreement
+pmid:21558303,bm_n_adequate,unclear,yes,unclear,disagreement
+pmid:21685404,layer,main,biomarker,main,disagreement
+pmid:21685404,bm_comparison,,yes,none,disagreement
+pmid:21685404,bm_lab_blinded,,unclear,none,disagreement
+pmid:21685404,bm_n_adequate,,yes,none,disagreement
+pmid:21685404,bm_smoking_age,,unclear,none,disagreement
+pmid:21736951,multi_country,no,,none,disagreement
+pmid:21736951,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:21736951,exposure_method,job_title,,job_title,disagreement
+pmid:21736951,bm_n_adequate,unclear,yes,unclear,disagreement
+pmid:21787695,multi_country,no,,none,disagreement
+pmid:21787695,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:21787695,exposure_method,job_title,,job_title,disagreement
+pmid:21787695,bm_n_adequate,unclear,yes,unclear,disagreement
+pmid:21907728,india,yes,,none,disagreement
+pmid:21907728,exposure_method,job_title,,job_title,disagreement
+pmid:21907728,bm_n_adequate,unclear,yes,unclear,disagreement
+pmid:22016051,agreed:reason,no_comparison,no_comparison,no_pesticide_exposure,agreed_changed
+pmid:22016051,agreed:comparison,no,no,yes,agreed_changed
+pmid:22016051,layer,,main,main,disagreement
+pmid:22108250,multi_country,no,,none,disagreement
+pmid:22108250,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:22108250,exposure_method,job_title,,job_title,disagreement
+pmid:22108250,bm_n_adequate,unclear,yes,yes,disagreement
+pmid:22904031,row,present (beta-hexachlorocyclohexane),present (β-hexachlorocyclohexane),β-hexachlorocyclohexane,note
+pmid:23424210,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:23424210,exposure_method,job_title,,job_title,disagreement
+pmid:23636596,india,yes,,yes,disagreement
+pmid:23636596,state,,North India (State not named),none,disagreement
+pmid:23636596,exposure_method,mixed,job_title,job_title,disagreement
+pmid:23636596 | mixture of pesticides | adult_function,row,absent (reader 1) ,present (reader 2: FEV1),"present, reworked",note
+pmid:23636596 | mixture of pesticides | neuropathy,row,present,present (pooled mixed),"present, null",note
+pmid:23636596 | mixture of pesticides,row,pesticides,mixture of pesticides,mixture of pesticides,note
+pmid:23706883,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:23706883,exposure_method,job_title,,job_title,disagreement
+pmid:23706883,bm_smoking_age,yes,unclear,unclear,disagreement
+pmid:23706883 | pesticides | genotoxicity,effect_measure,correlation,none,correlation,disagreement
+pmid:23706883 | pesticides | genotoxicity,estimate,0.597,,0.597,disagreement
+pmid:24240585,multi_country,,no,none,disagreement
+pmid:24240585 | total HCH | other_solid_cancer,row,present,absent,present,note
+pmid:2430350,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:2430350,comparison,yes,unclear,unclear,disagreement
+pmid:2430350,n_total,,160 combined-pesticide formulators; 40 phorate formulators; 19 HCH workers,none,disagreement
+pmid:2430350,bm_comparison,yes,unclear,unclear,disagreement
+pmid:2430350,bm_n_adequate,unclear,yes,unclear,disagreement
+pmid:2430350 | combination of pesticides | cholinesterase,row,present (named with molecule list),absent (pesticides),"combination of pesticides, unspecified",note
+pmid:25101650,multi_country,no,,none,disagreement
+pmid:25101650 | beta-HCH | parkinson,agreed:direction,positive,positive,not_reported,agreed_changed
+pmid:25101650 | beta-HCH | parkinson,agreed:direction_rule,authors,authors,not_applicable,agreed_changed
+pmid:25101650 | dieldrin | parkinson,agreed:direction,positive,positive,not_reported,agreed_changed
+pmid:25101650 | dieldrin | parkinson,agreed:direction_rule,authors,authors,not_applicable,agreed_changed
+pmid:25101650 | pp'-DDE | parkinson,agreed:direction,positive,positive,not_reported,agreed_changed
+pmid:25101650 | pp'-DDE | parkinson,agreed:direction_rule,authors,authors,not_applicable,agreed_changed
+pmid:25384696,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:25384696,state,Delhi,,none,disagreement
+pmid:25384696,reason,animal_or_in_vitro,out_of_scope_outcome,animal_or_in_vitro,disagreement
+pmid:25384696,agreed:india,yes,yes,none,agreed_changed
+pmid:25647813,multi_country,no,,no,disagreement
+pmid:25647813,layer,,main,none,disagreement
+pmid:26008642,multi_country,no,,none,disagreement
+pmid:26008642,exposure_route,dietary,,dietary,disagreement
+pmid:26008642,layer,,main,none,disagreement
+pmid:26008642,agreed:india,yes,yes,none,agreed_changed
+pmid:2721470,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:2721470,exposure_method,job_title,,job_title,disagreement
+pmid:2721470,bm_n_adequate,unclear,yes,unclear,disagreement
+pmid:27580819,multi_country,no,,no,disagreement
+pmid:27580819,bm_n_adequate,unclear,yes,unclear,disagreement
+pmid:27775440,comparison,unclear,yes,unclear,disagreement
+pmid:27775440,n_total,,106,none,disagreement
+pmid:27775440,bm_comparison,unclear,yes,unclear,disagreement
+pmid:28129617,multi_country,,no,none,disagreement
+pmid:28129617,comparison,,unclear,none,disagreement
+pmid:28412655,multi_country,no,,none,disagreement
+pmid:28412655,design_group,,case_control,case_control,disagreement
+pmid:28412655,comparison,,yes,yes,disagreement
+pmid:28412655,layer,,main,main,disagreement
+pmid:2911275,exposure_method,job_title,,job_title,disagreement
+pmid:29512547,india,yes,,none,disagreement
+pmid:29512547,direction,mixed,positive,mixed,disagreement
+pmid:29512547,direction_rule,not_applicable,authors,not_applicable,disagreement
+pmid:29681023,multi_country,no,,no,disagreement
+pmid:29681023,design_group,cross_sectional,ecological,cross_sectional,disagreement
+pmid:29681023,layer,,main,none,disagreement
+pmid:29681023,reason,animal_or_in_vitro,out_of_scope_outcome,animal_or_in_vitro,disagreement
+pmid:29893964,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:29893964,exposure_method,mixed,biomonitoring,mixed,disagreement
+pmid:29893964,layer,,main,none,disagreement
+pmid:30512980,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:30512980,exposure_method,job_title,,job_title,disagreement
+pmid:30512980,bm_smoking_age,yes,unclear,yes,disagreement
+pmid:30639811,design_group,,ecological,cross_sectional,disagreement
+pmid:30639811,comparison,,no,no,disagreement
+pmid:30639811,exposure_route,,mixed,none,disagreement
+pmid:30639811,layer,,main,none,disagreement
+pmid:30639811,reason,animal_or_in_vitro,out_of_scope_outcome,animal_or_in_vitro,disagreement
+pmid:30954898,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:30954898,comparison,unclear,yes,unclear,disagreement
+pmid:30954898,exposure_method,job_title,,job_title,disagreement
+pmid:31138404,india,yes,,none,disagreement
+pmid:31138404,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:31138404,exposure_method,mixed,job_title,job_title,disagreement
+pmid:31138404,agreed:multi_country,no,no,none,agreed_changed
+pmid:31326030,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:31326030,exposure_method,job_title,,job_title,disagreement
+pmid:31332866,india,yes,,none,disagreement
+pmid:31332866,multi_country,no,,none,disagreement
+pmid:31569996,state,,North India (state not named),none,disagreement
+"pmid:31569996 | p,p'-DDE | other_solid_cancer",pesticide_as_named,p'p'-DDE,"p,p'-DDE","p,p'-DDE",extra
+"pmid:31569996 | p,p'-DDT | other_solid_cancer",pesticide_as_named,p'p'-DDT,"p,p'-DDT","p,p'-DDT",extra
+pmid:31569996 | beta-HCH | other_solid_cancer,notes,p<0.05 as printed in the abstract,P = 0.029 as printed,P = 0.029 as printed,note
+pmid:31569996 | endosulfan-I | other_solid_cancer,notes,p<0.05 as printed in the abstract,P = 0.042 as printed,P = 0.042 as printed,note
+pmid:31569996 | endosulfan-II | other_solid_cancer,notes,p<0.05 as printed in the abstract,P = 0.044 as printed,P = 0.044 as printed,note
+"pmid:31569996 | p,p'-DDT | other_solid_cancer",notes,p<0.05 as printed in the abstract,P = 0.039 as printed,P = 0.039 as printed,note
+"pmid:31569996 | p,p'-DDE | other_solid_cancer",notes,p<0.05 as printed in the abstract,P = 0.037 as printed,P = 0.037 as printed,note
+pmid:3190448,design_group,cohort,cross_sectional,cohort,disagreement
+pmid:3190448,comparison,yes,unclear,unclear,disagreement
+pmid:3190448,exposure_method,mixed,job_title,mixed,disagreement
+pmid:3190448 | fenthion | neuropathy,agreed:direction,positive,positive,not_reported,agreed_changed
+pmid:3190448 | fenthion | cholinesterase,agreed:direction,positive,positive,not_reported,agreed_changed
+pmid:31929142,india,yes,,none,disagreement
+pmid:31929142,exposure_method,biomonitoring,,biomonitoring,disagreement
+pmid:32115844,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:32115844,exposure_method,mixed,,mixed,disagreement
+pmid:32115844,layer,,main,none,disagreement
+pmid:32562175,exposure_method,job_title,,job_title,disagreement
+pmid:32562175,bm_n_adequate,unclear,yes,yes,disagreement
+pmid:32643432,exposure_method,job_title,,job_title,disagreement
+pmid:32643432,bm_n_adequate,unclear,yes,yes,disagreement
+pmid:33090952,design_group,case_control,,case_control,disagreement
+pmid:33320798,comparison,yes,unclear,unclear,disagreement
+pmid:33348266,design_group,,ecological,ecological,disagreement
+pmid:33348266,comparison,,no,no,disagreement
+pmid:33348266,exposure_route,,mixed,none,disagreement
+pmid:33348266,layer,,main,none,disagreement
+pmid:33348266,reason,animal_or_in_vitro,out_of_scope_outcome,animal_or_in_vitro,disagreement
+pmid:33348266,agreed:india,yes,yes,none,agreed_changed
+pmid:33350548,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:33350548,exposure_method,job_title,,job_title,disagreement
+pmid:33350548 | pesticides | cholinesterase,direction,mixed,positive,mixed,disagreement
+pmid:33350548 | pesticides | cholinesterase,direction_rule,not_applicable,authors,not_applicable,disagreement
+pmid:33550469,multi_country,,no,no,disagreement
+pmid:33550469,design_group,,ecological,ecological,disagreement
+pmid:33550469,comparison,,no,no,disagreement
+pmid:33550469,layer,,main,none,disagreement
+pmid:33550469,reason,animal_or_in_vitro,out_of_scope_outcome,animal_or_in_vitro,disagreement
+pmid:33550469,agreed:india,yes,yes,none,agreed_changed
+pmid:33551103,exposure_method,job_title,,job_title,disagreement
+pmid:33551103,bm_n_adequate,unclear,yes,yes,disagreement
+pmid:33551103 | pesticides | genotoxicity,direction,not_reported,positive,not_reported,disagreement
+pmid:33551103 | pesticides | genotoxicity,direction_rule,not_applicable,authors,not_applicable,disagreement
+pmid:33621901,multi_country,,no,none,disagreement
+pmid:33621901,design_group,,ecological,ecological,disagreement
+pmid:33621901,comparison,,no,unclear,disagreement
+pmid:33621901,state,West Bengal,Indian Sundarban (no State named),none,disagreement
+pmid:33621901,exposure_route,dietary,,none,disagreement
+pmid:33621901,layer,,main,none,disagreement
+pmid:33621901,reason,animal_or_in_vitro,out_of_scope_outcome,animal_or_in_vitro,disagreement
+pmid:33621901,agreed:india,yes,yes,,agreed_changed
+pmid:33639072,design_group,case_control,,case_control,disagreement
+pmid:33951636,comparison,yes,no,yes,disagreement
+pmid:33951636,eligibility,include,exclude,include,disagreement
+pmid:33951636,reason,,no_comparison,none,disagreement
+pmid:33951636 | pesticides | parkinson,row,present,absent,present,note
+pmid:34030020,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:34030020,comparison,no,unclear,unclear,disagreement
+pmid:34030020,exposure_method,environmental_measure,,none,disagreement
+pmid:3410481,india,yes,,none,disagreement
+pmid:3410481,multi_country,no,,none,disagreement
+pmid:3410481,bm_n_adequate,unclear,yes,unclear,disagreement
+pmid:34329638,multi_country,,no,none,disagreement
+pmid:34329638,design_group,,ecological,ecological,disagreement
+pmid:34329638,comparison,,no,unclear,disagreement
+pmid:34329638,exposure_route,dietary,,none,disagreement
+pmid:34329638,layer,,main,none,disagreement
+pmid:34329638,reason,animal_or_in_vitro,out_of_scope_outcome,animal_or_in_vitro,disagreement
+pmid:34329638,agreed:india,yes,yes,,agreed_changed
+pmid:34520748,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:34520748,state,,North India (State not named),none,disagreement
+pmid:3464342,design_group,case_series,,cross_sectional,disagreement
+pmid:3464342,exposure_route,,residential,residential,disagreement
+pmid:3464342,layer,,main,main,disagreement
+pmid:3464342,eligibility,exclude,include,include,disagreement
+pmid:3464342,reason,out_of_scope_outcome,,none,disagreement
+pmid:3464342 | pesticides | childhood_cancer,row,absent (haem_cancer),present (haem_cancer),present,note
+pmid:35218780,comparison,,yes,unclear,disagreement
+pmid:35218780,exposure_route,dietary,,none,disagreement
+pmid:35218780,exposure_method,environmental_measure,,environmental_measure,disagreement
+pmid:35218780,agreed:design_group,,,cross_sectional,agreed_changed
+pmid:35314937,design_group,,ecological,ecological,disagreement
+pmid:35314937,comparison,,unclear,unclear,disagreement
+pmid:35314937,exposure_route,residential,dietary,none,disagreement
+pmid:35314937,layer,,main,none,disagreement
+pmid:35314937,reason,animal_or_in_vitro,out_of_scope_outcome,animal_or_in_vitro,disagreement
+pmid:35314937,agreed:india,yes,yes,,agreed_changed
+pmid:35782814,comparison,unclear,no,unclear,disagreement
+pmid:35835248,india,no,,,disagreement
+pmid:35835248,multi_country,no,,,disagreement
+pmid:35835248,exposure_method,environmental_measure,,environmental_measure,disagreement
+pmid:35835248,reason,animal_or_in_vitro,out_of_scope_outcome,animal_or_in_vitro,disagreement
+pmid:35835248,agreed:design_group,,,cross_sectional,agreed_changed
+pmid:36460110,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:36460110,comparison,no,,,disagreement
+pmid:36460110,exposure_method,environmental_measure,,environmental_measure,disagreement
+pmid:36460110,reason,animal_or_in_vitro,out_of_scope_outcome,animal_or_in_vitro,disagreement
+pmid:36460110,agreed:india,yes,yes,,agreed_changed
+pmid:36637646,design_group,,ecological,cross_sectional,disagreement
+pmid:36637646,comparison,,no,,disagreement
+pmid:36637646,exposure_route,,mixed,,disagreement
+pmid:36637646,layer,,main,,disagreement
+pmid:36637646,reason,animal_or_in_vitro,out_of_scope_outcome,animal_or_in_vitro,disagreement
+pmid:36637646,agreed:india,yes,yes,,agreed_changed
+pmid:36796556,multi_country,no,,no,disagreement
+pmid:36796556 | endosulfan II | breast_cancer,effect_measure,none,OR,none,disagreement
+pmid:3653064,comparison,unclear,yes,unclear,disagreement
+pmid:3653064,exposure_method,job_title,,job_title,disagreement
+pmid:3653064,bm_comparison,unclear,yes,unclear,disagreement
+pmid:37245816,multi_country,no,,,disagreement
+pmid:37245816 | pesticides | dementia_cognitive,effect_measure,correlation,none,none,disagreement
+pmid:37245816 | pesticides | parkinson,effect_measure,correlation,none,none,disagreement
+pmid:37248931,comparison,unclear,no,unclear,disagreement
+pmid:37248931,state,Telangana,,,disagreement
+pmid:37962435,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:37962435,exposure_method,job_title,,job_title,disagreement
+pmid:37962435 | pesticides | genotoxicity,direction,not_reported,positive,not_reported,disagreement
+pmid:37962435 | pesticides | genotoxicity,direction_rule,not_applicable,authors,not_applicable,disagreement
+pmid:38642639,exposure_route,occupational,,occupational,disagreement
+pmid:38642639,bm_n_adequate,unclear,yes,yes,disagreement
+pmid:39174048,comparison,unclear,no,no,disagreement
+pmid:39508956,multi_country,,no,no,disagreement
+pmid:39508956,design_group,,ecological,cross_sectional,disagreement
+pmid:39508956,comparison,,no,unclear,disagreement
+pmid:39508956,exposure_route,dietary,,dietary,disagreement
+pmid:39508956,layer,,main,none,disagreement
+pmid:39508956,reason,animal_or_in_vitro,out_of_scope_outcome,animal_or_in_vitro,disagreement
+pmid:39508956,agreed:india,yes,yes,none,agreed_changed
+pmid:39666187,design_group,,ecological,cross_sectional,disagreement
+pmid:39666187,comparison,,no,unclear,disagreement
+pmid:39666187,exposure_route,,dietary,dietary,disagreement
+pmid:39666187,layer,,main,none,disagreement
+pmid:39666187,reason,animal_or_in_vitro,out_of_scope_outcome,animal_or_in_vitro,disagreement
+pmid:39666187,agreed:india,yes,yes,none,agreed_changed
+pmid:4007878,multi_country,no,,none,disagreement
+pmid:4007878,layer,,main,main,disagreement
+pmid:40119213,india,yes,,none,disagreement
+pmid:40119213,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:40119213,comparison,no,unclear,unclear,disagreement
+pmid:40119213,exposure_route,dietary,,dietary,disagreement
+pmid:40119213,exposure_method,environmental_measure,,environmental_measure,disagreement
+pmid:40174388,state,,North India (no State named),none,disagreement
+pmid:40828229,india,yes,,none,disagreement
+pmid:40887174,exposure_method,job_title,,job_title,disagreement
+pmid:40887174,bm_n_adequate,unclear,yes,unclear,disagreement
+pmid:40887174,direction,not_reported,positive,not_reported,disagreement
+pmid:40887174,direction_rule,not_applicable,authors,not_applicable,disagreement
+pmid:41252497,exposure_method,job_title,,job_title,disagreement
+pmid:41467638,design_group,,case_control,case_control,disagreement
+pmid:41467638,comparison,,yes,yes,disagreement
+pmid:41467638,n_total,,5737,5737,disagreement
+pmid:41467638,layer,,main,main,disagreement
+pmid:42162489,design_group,,ecological,ecological,disagreement
+pmid:42162489,comparison,,yes,unclear,disagreement
+pmid:42162489,exposure_route,residential,,none,disagreement
+pmid:42162489,reason,animal_or_in_vitro,out_of_scope_outcome,animal_or_in_vitro,disagreement
+pmid:42162489,agreed:india,yes,yes,none,agreed_changed
+pmid:42429530,bm_n_adequate,unclear,yes,unclear,disagreement
+pmid:42925476,comparison,,unclear,unclear,disagreement
+pmid:42925476,layer,,main,none,disagreement
+pmid:42925476,design_group,,,cross_sectional,extra
+pmid:7080077,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:7080077,state,Uttar Pradesh,,none,disagreement
+pmid:7080077,exposure_method,job_title,,job_title,disagreement
+pmid:7080077,agreed:notes,Abstract states no comparison group,,Abstract is silent about a comparison group,agreed_changed
+pmid:7251184,india,yes,,none,disagreement
+pmid:7251184,n_total,,20,none,disagreement
+pmid:7251184,exposure_method,mixed,biomonitoring,mixed,disagreement
+pmid:7251184 | DDT | neuropathy,direction,positive,not_reported,not_reported,disagreement
+pmid:7251184 | DDT | neuropathy,direction_rule,authors,not_applicable,not_applicable,disagreement
+pmid:7691758,india,yes,,none,disagreement
+pmid:7691758,multi_country,no,,none,disagreement
+pmid:7691758,n_total,,502,none,disagreement
+pmid:7729854,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:7729854,n_total,,34,none,disagreement
+pmid:7729854,exposure_method,job_title,,none,disagreement
+pmid:9314086,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:9314086,n_total,231,,231,disagreement
+doi:10.21203/rs.3.rs-11153114/v1,design_group,,ecological,ecological,disagreement
+doi:10.21203/rs.3.rs-11153114/v1,comparison,,no,no,disagreement
+doi:10.21203/rs.3.rs-11153114/v1,layer,,main,none,disagreement
+doi:10.21203/rs.3.rs-11153114/v1,reason,animal_or_in_vitro,out_of_scope_outcome,animal_or_in_vitro,disagreement
+doi:10.21203/rs.3.rs-1341633/v1,exposure_method,questionnaire,mixed,questionnaire,disagreement
+doi:10.21203/rs.3.rs-6167933/v1,exposure_route,residential,,residential,disagreement
+doi:10.21203/rs.3.rs-6167933/v1,agreed:design_group,,,case_series,agreed_changed
+pmid:15069267,human,,yes,yes,disagreement
+pmid:15069267,multi_country,,no,no,disagreement
+pmid:15069267,design_group,,case_report,case_report,disagreement
+pmid:15069267,comparison,,no,no,disagreement
+pmid:15069267,n_total,,1,1,disagreement
+pmid:15069267,layer,,main,main,disagreement
+pmid:15069267,reason,review,poisoning_sequelae,review,disagreement
+pmid:15069267,agreed:india,,,none,agreed_changed
+pmid:15069267,agreed:diaspora,,,none,agreed_changed
+doi:10.21203/rs.3.rs-1341633/v1,agreed:state,Tamil Nadu,Tamil Nadu,none,agreed_changed
+doi:10.21203/rs.3.rs-1341633/v1,population,Subramani Erode (Tamil Nadu) breast cancer patients 2015-2018,Subramani Erode Tamil Nadu breast cancer 2015-2018,Subramani South Indian breast cancer patients 2015-2018,note
+pmid:15250479,n_total,62,56,62,disagreement
+pmid:15250479,exposure_method,records,mixed,mixed,disagreement
+pmid:15250479,bm_n_adequate,yes,unclear,yes,disagreement
+pmid:15250479,bm_smoking_age,unclear,no,unclear,disagreement
+doi:10.21203/rs.3.rs-1341633/v1,agreed:rob_outcome,probably_low,probably_low,probably_high,agreed_changed
+pmid:15627680,india,,yes,none,disagreement
+pmid:15627680,diaspora,,no,no,disagreement
+pmid:15627680,human,,yes,yes,disagreement
+pmid:15627680,multi_country,,no,no,disagreement
+pmid:15627680,state,,Kerala,none,disagreement
+pmid:15627680,layer,,main,main,disagreement
+pmid:15627680,agreed:design_group,,,ecological,agreed_changed
+pmid:15627680,agreed:population,"No study population (letter to editor, Narayana, Mangalore 2004)",Narayana Karnataka letter 2004,"No study population (letter to the editor, Narayana 2004)",agreed_changed
+pmid:19151435,exposure_route,mixed,occupational,occupational,disagreement
+pmid:19151435,exposure_method,mixed,questionnaire,questionnaire,disagreement
+pmid:20040995,state,Uttar Pradesh,,none,disagreement
+pmid:20040995,bm_smoking_age,yes,unclear,yes,disagreement
+pmid:20386625,human,yes,no,yes,disagreement
+pmid:20386625,reason,no_comparison,animal_or_in_vitro,no_comparison,disagreement
+pmid:20442829,exposure_method,job_title,questionnaire,job_title,disagreement
+pmid:20442829,rob_outcome,probably_high,probably_low,probably_high,disagreement
+pmid:20442829 | pesticides | adult_function,estimate,2.88,8.64,2.88,disagreement
+pmid:20442829 | pesticides | adult_function,ci_low,1.16,1.23,1.16,disagreement
+pmid:20442829 | pesticides | adult_function,ci_high,7.18,60.61,7.18,disagreement
+pmid:20442829 | pesticides | adult_function,direction,positive,mixed,positive,disagreement
+pmid:20442829 | pesticides | adult_function,direction_rule,interval,not_applicable,interval,disagreement
+pmid:20442829 | pesticides | neuropathy,effect_measure,none,RR,none,disagreement
+pmid:20442829 | pesticides | neuropathy,estimate,,2.88,none,disagreement
+pmid:20442829 | pesticides | neuropathy,ci_low,,1.16,none,disagreement
+pmid:20442829 | pesticides | neuropathy,ci_high,,7.18,none,disagreement
+pmid:20442829 | pesticides | neuropathy,direction,mixed,positive,mixed,disagreement
+pmid:20442829 | pesticides | neuropathy,direction_rule,not_applicable,interval,not_applicable,disagreement
+pmid:20442831,state,Uttar Pradesh,,Uttar Pradesh,disagreement
+pmid:20442831,n_total,79,275,79,disagreement
+pmid:20442831,exposure_method,job_title,questionnaire,job_title,disagreement
+pmid:20442831,bm_smoking_age,unclear,yes,unclear,disagreement
+pmid:20565773,india,yes,,yes,disagreement
+pmid:20565773,state,Jammu and Kashmir,not stated (Kashmir valley),Jammu and Kashmir,disagreement
+pmid:20565773,period,,not stated,none,disagreement
+pmid:20565773,exposure_method,questionnaire,,questionnaire,disagreement
+pmid:20565773,layer,,main,main,disagreement
+pmid:21059511,exposure_route,occupational,mixed,occupational,disagreement
+pmid:21059511,exposure_method,mixed,questionnaire,mixed,disagreement
+pmid:21120082,exposure_route,occupational,mixed,mixed,disagreement
+pmid:21120082 | OP pesticides | neuropathy,pesticide_as_named,OP pesticides,organophosphate pesticides,organophosphate pesticides,extra
+pmid:21461159,n_total,889,1240,1240,disagreement
+pmid:21584215,rob_outcome,definitely_low,probably_low,probably_low,disagreement
+pmid:21584215 | pesticides | cholinesterase,direction,mixed,positive,mixed,disagreement
+pmid:21584215 | pesticides | cholinesterase,direction_rule,not_applicable,authors,not_applicable,disagreement
+pmid:21584215 | pesticides | other_solid_cancer,direction,positive,inverse,inverse,disagreement
+pmid:21808502,human,,yes,yes,disagreement
+pmid:21808502,comparison,,no,no,disagreement
+pmid:21808502,layer,,main,none,disagreement
+pmid:21808502,agreed:design_group,,,cross_sectional,agreed_changed
+pmid:22345990,design_group,cross_sectional,cohort,cross_sectional,disagreement
+pmid:22345990,exposure_method,job_title,questionnaire,job_title,disagreement
+pmid:22345990,bm_n_adequate,yes,unclear,yes,disagreement
+pmid:22912943,exposure_route,,mixed,none,disagreement
+pmid:22912943,rob_outcome,definitely_low,probably_low,probably_low,disagreement
+pmid:23621236,state,Maharashtra,,none,disagreement
+pmid:23621236,rob_confounding,probably_low,probably_high,probably_high,disagreement
+pmid:23621236,rob_outcome,definitely_low,probably_low,probably_low,disagreement
+pmid:23776322,state,Karnataka,,none,disagreement
+pmid:23776322,bm_n_adequate,no,yes,no,disagreement
+pmid:23936093,layer,biomarker,main,biomarker,disagreement
+pmid:23936093,rob_confounding,,probably_high,none,disagreement
+pmid:23936093,rob_exposure,,probably_high,none,disagreement
+pmid:23936093,rob_outcome,,probably_low,none,disagreement
+pmid:23936093,bm_comparison,yes,,yes,disagreement
+pmid:23936093,bm_lab_blinded,unclear,,unclear,disagreement
+pmid:23936093,bm_n_adequate,yes,,yes,disagreement
+pmid:23936093,bm_smoking_age,unclear,,yes,disagreement
+pmid:23936093 | OP pesticides | adult_function,row,absent,present,absent,note
+pmid:23936093 | organophosphate pesticides | cholinesterase,row,present,absent,present,note
+pmid:23936093 | OP pesticides | cholinesterase,row,absent,present,absent,note
+pmid:24082509,india,yes,,yes,disagreement
+pmid:24082509,period,,not stated,none,disagreement
+pmid:24082509,bm_n_adequate,yes,unclear,yes,disagreement
+pmid:24082509,bm_smoking_age,unclear,no,no,disagreement
+pmid:24289558,state,Maharashtra,,none,disagreement
+pmid:24289558,rob_outcome,definitely_low,probably_low,probably_low,disagreement
+pmid:24568495,state,Haryana,not stated (Rohtak),none,disagreement
+pmid:24568495,n_total,264,132 cases plus matched controls (control number not printed),264,disagreement
+pmid:25040966,india_separable,,no,no,disagreement
+pmid:25040966,design_group,,cohort,cohort,disagreement
+pmid:25040966,comparison,,yes,yes,disagreement
+pmid:25040966,period,,1937,1937,disagreement
+pmid:25040966,exposure_method,job_title,records,job_title,disagreement
+pmid:25040966,layer,,main,main,disagreement
+pmid:25040966,agreed:reason,review,review,not_india,agreed_changed
+pmid:25520095,india,no,,yes,disagreement
+pmid:25520095,n_total,2282,1214 exposed and 1068 controls,2282,disagreement
+pmid:25520095,exposure_method,mixed,,mixed,disagreement
+pmid:25520095,bm_comparison,,yes,yes,disagreement
+pmid:25520095,bm_lab_blinded,,unclear,unclear,disagreement
+pmid:25520095,bm_n_adequate,,unclear,unclear,disagreement
+pmid:25520095,bm_smoking_age,,unclear,unclear,disagreement
+pmid:25520095,agreed:design_group,,,cross_sectional,agreed_changed
+pmid:25520095,agreed:reason,review,review,india_not_separable,agreed_changed
+pmid:25552849,india,yes,,yes,disagreement
+pmid:25552849,state,Maharashtra,,none,disagreement
+pmid:25552849,bm_smoking_age,unclear,no,unclear,disagreement
+pmid:25759745,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:25759745,reason,include,,none,disagreement
+pmid:25759745,agreed:india,yes,yes,none,agreed_changed
+pmid:25839025,state,,not stated (eastern India),none,disagreement
+pmid:25839025,rob_confounding,probably_high,definitely_high,definitely_high,disagreement
+pmid:25839025,rob_outcome,probably_low,definitely_low,probably_low,disagreement
+pmid:26500412,rob_confounding,probably_high,probably_low,probably_high,disagreement
+pmid:26625778,india,,yes,none,disagreement
+pmid:26625778,design_group,,,none,extra
+pmid:28260960,exposure_method,job_title,,job_title,disagreement
+pmid:30575301,multi_country,no,,no,disagreement
+pmid:30575301,n_total,105,75 patients plus 30 contacts,105,disagreement
+pmid:30575301,exposure_route,occupational,,occupational,disagreement
+pmid:30575301,rob_confounding,probably_high,definitely_high,definitely_high,disagreement
+pmid:30575301 | diuron | other_solid_cancer,agreed:direction,inverse,inverse,not_reported,agreed_changed
+pmid:30575301 | diuron | other_solid_cancer,agreed:direction_rule,authors,authors,not_applicable,agreed_changed
+pmid:30575301 | atrazine | other_solid_cancer,agreed:direction,inverse,inverse,not_reported,agreed_changed
+pmid:30575301 | atrazine | other_solid_cancer,agreed:direction_rule,authors,authors,not_applicable,agreed_changed
+pmid:30575301 | carbendazim | other_solid_cancer,agreed:direction,inverse,inverse,not_reported,agreed_changed
+pmid:30575301 | carbendazim | other_solid_cancer,agreed:direction_rule,authors,authors,not_applicable,agreed_changed
+pmid:30575301 | diuron | breast_cancer,agreed:direction,inverse,inverse,not_reported,agreed_changed
+pmid:30575301 | diuron | breast_cancer,agreed:direction_rule,authors,authors,not_applicable,agreed_changed
+pmid:30575301 | atrazine | breast_cancer,agreed:direction,inverse,inverse,not_reported,agreed_changed
+pmid:30575301 | atrazine | breast_cancer,agreed:direction_rule,authors,authors,not_applicable,agreed_changed
+pmid:31040587,comparison,no,yes,no,disagreement
+pmid:31040587,layer,,main,none,disagreement
+pmid:31334182,exposure_method,mixed,job_title,mixed,disagreement
+pmid:31807478,rob_confounding,definitely_high,probably_high,definitely_high,disagreement
+pmid:31807478,rob_outcome,probably_low,definitely_low,probably_low,disagreement
+pmid:32167062,exposure_route,residential,mixed,residential,disagreement
+pmid:32167062,eligibility,include,exclude,include,disagreement
+pmid:32167062,reason,,out_of_scope_outcome,none,disagreement
+pmid:32167062,rob_confounding,probably_high,,probably_high,disagreement
+pmid:32167062,rob_exposure,definitely_high,,definitely_high,disagreement
+pmid:32167062,rob_outcome,probably_high,,probably_high,disagreement
+pmid:32167062 | insecticide | adult_function,row,absent,absent,present,note
+pmid:32167062,agreed:state,Madhya Pradesh,Madhya Pradesh,none,agreed_changed
+pmid:32415153,reason,out_of_scope_outcome,animal_or_in_vitro,animal_or_in_vitro,disagreement
+pmid:33746434,multi_country,no,,no,disagreement
+pmid:33746434,comparison,no,yes,yes,disagreement
+pmid:33746434,layer,,main,main,disagreement
+pmid:33947422,review,,no,no,disagreement
+pmid:33947422,design_group,,,none,extra
+pmid:33947422,india,,,none,extra
+pmid:34155869,exposure_route,mixed,,none,disagreement
+pmid:34155869,layer,,biomarker,none,disagreement
+pmid:34155869,eligibility,exclude,include,exclude,disagreement
+pmid:34155869,reason,out_of_scope_outcome,,out_of_scope_outcome,disagreement
+pmid:34155869,bm_comparison,,yes,none,disagreement
+pmid:34155869,bm_lab_blinded,,unclear,none,disagreement
+pmid:34155869,bm_n_adequate,,unclear,none,disagreement
+pmid:34155869,bm_smoking_age,,no,none,disagreement
+pmid:34748567,exposure_method,biomonitoring,mixed,mixed,disagreement
+pmid:34748567,agreed:state,Andhra Pradesh,Andhra Pradesh,none,agreed_changed
+pmid:34956839,exposure_route,dietary,,dietary,disagreement
+pmid:34956839,agreed:design_group,,,cross_sectional,agreed_changed
+pmid:35050157,state,Maharashtra,,none,disagreement
+pmid:35050157,rob_confounding,definitely_high,probably_high,definitely_high,disagreement
+pmid:35050157,rob_exposure,probably_high,probably_low,probably_high,disagreement
+pmid:35050157 | tricyclazole | other_solid_cancer,agreed:row,present (not_reported),present (not_reported),removed: paper included with zero association rows,note
+pmid:35372380,multi_country,no,,no,disagreement
+pmid:35372380,design_group,,cohort,cohort,disagreement
+pmid:35372380,comparison,no,yes,no,disagreement
+pmid:35372380,eligibility,exclude,include,exclude,disagreement
+pmid:35372380,reason,no_comparison,,no_comparison,disagreement
+pmid:35372380,rob_confounding,,probably_low,none,disagreement
+pmid:35372380,rob_exposure,,probably_high,none,disagreement
+pmid:35372380,rob_outcome,,definitely_low,none,disagreement
+pmid:35774575,layer,biomarker,,biomarker,disagreement
+pmid:35774575,agreed:design_group,,,cohort,agreed_changed
+pmid:35991194,exposure_method,questionnaire,job_title,questionnaire,disagreement
+pmid:35991194,bm_comparison,yes,no,yes,disagreement
+pmid:36528879,design_group,cross_sectional,,cross_sectional,disagreement
+pmid:36528879,exposure_route,residential,,none,disagreement
+pmid:36528879,population,"Allethrin and prallethrin mosquito-repellent users vs non-users, 30 men aged 35-45 y","Andhra Pradesh mosquito-coil users, years not stated","Allethrin and prallethrin mosquito-repellent users vs never-users, 30 men aged 35-45 y, place and years not stated",note
+pmid:36584091,india,yes,,none,disagreement
+pmid:36584091,n_total,88,91,88,disagreement
+pmid:36584091,bm_n_adequate,no,unclear,unclear,disagreement
+pmid:36584091,bm_smoking_age,unclear,no,no,disagreement
+pmid:36584091 | pesticides | cholinesterase,direction,positive,not_reported,not_reported,disagreement
+pmid:36584091 | pesticides | cholinesterase,direction_rule,authors,not_applicable,not_applicable,disagreement
+pmid:36584091,population,"Osmania General Hospital farmers and healthy controls, AChE RP-HPLC method (years not stated)",Osmania General Hospital AChE farmers years-unstated,"Farmers spraying pesticides and healthy controls, AChE RP-HPLC method, place and years not stated",note
+pmid:36730256,india,yes,,none,disagreement
+pmid:36730256,design_group,,ecological,ecological,disagreement
+pmid:37026139,design_group,cross_sectional,cohort,cohort,disagreement
+pmid:37026139,layer,biomarker,main,biomarker,disagreement
+pmid:37026139,rob_confounding,,probably_high,none,disagreement
+pmid:37026139,rob_exposure,,probably_high,none,disagreement
+pmid:37026139,rob_outcome,,probably_low,none,disagreement
+pmid:37026139,bm_comparison,yes,,yes,disagreement
+pmid:37026139,bm_lab_blinded,unclear,,unclear,disagreement
+pmid:37026139,bm_n_adequate,yes,,yes,disagreement
+pmid:37026139,bm_smoking_age,no,,no,disagreement
+pmid:37026139 | pesticides | cholinesterase,estimate,-95.57,95.57,-95.57,disagreement
+pmid:37294794,multi_country,no,yes,no,disagreement
+pmid:37294794,india_separable,,no,none,disagreement
+pmid:37294794,exposure_route,dietary,,dietary,disagreement
+pmid:37322018,state,Tamil Nadu,,none,disagreement
+pmid:37322018,rob_confounding,definitely_high,probably_high,definitely_high,disagreement
+pmid:37391457,reason,animal_or_in_vitro,out_of_scope_outcome,animal_or_in_vitro,disagreement
+pmid:37391457,agreed:india,yes,yes,,agreed_changed
+pmid:37391457,agreed:design_group,,,cross_sectional,agreed_changed
+pmid:38019237 | pesticides | breast_cancer,ci_low,1.249,1.24,1.249,disagreement
+pmid:38019237 | pesticides | haem_cancer,estimate,,5.34,5.34,disagreement
+pmid:38019237 | pesticides | haem_cancer,ci_low,,1.80,1.805,disagreement
+pmid:38019237 | pesticides | haem_cancer,ci_high,,15.82,15.826,disagreement
+pmid:38019237 | pesticides | haem_cancer,direction,mixed,positive,positive,disagreement
+pmid:38019237 | pesticides | haem_cancer,direction_rule,not_applicable,interval,interval,disagreement
+pmid:39040553,report_type,full_paper,short_report,short_report,disagreement
+pmid:39040553,exposure_method,mixed,biomonitoring,mixed,disagreement
+pmid:39367924,india,yes,,yes,disagreement
+pmid:39367924,state,Uttar Pradesh,,none,disagreement
+pmid:39367924,layer,,main,main,disagreement
+pmid:39436919,exposure_method,mixed,biomonitoring,mixed,disagreement
+pmid:39436919,layer,biomarker,main,biomarker,disagreement
+pmid:39436919,rob_confounding,,probably_high,none,disagreement
+pmid:39436919,rob_exposure,,definitely_low,none,disagreement
+pmid:39436919,rob_outcome,,probably_low,none,disagreement
+pmid:39436919,bm_comparison,yes,,yes,disagreement
+pmid:39436919,bm_lab_blinded,unclear,,unclear,disagreement
+pmid:39436919,bm_n_adequate,yes,,yes,disagreement
+pmid:39436919,bm_smoking_age,unclear,,unclear,disagreement
+pmid:39882387,n_total,1600,1600 planned,1600,disagreement
+pmid:39882387,exposure_route,,mixed,none,disagreement
+pmid:39882387,eligibility,include,,exclude,disagreement
+pmid:40741694,rob_outcome,definitely_low,probably_low,probably_low,disagreement
+pmid:41296574,reason,include,,none,disagreement
+pmid:41296574,rob_confounding,probably_high,probably_low,probably_high,disagreement
+pmid:41296574,outcome,"screen-positive cognitive impairment, depression, both, or possible movement disorder (composite case) ; plus RBC AChE, plasma BChE and PON1 in a sub-sample","screen-positive cognitive impairment, depression, movement disorder (composite case); AChE and BChE","Cognitive impairment on the Kolkata Cognitive Screening Battery within a composite screen-positive case definition (cognitive impairment or possible movement disorder, plus non-separable depression-only cases); RBC AChE and plasma BChE in a sub-sample",note
+pmid:41296574 | pesticides | dementia_cognitive,outcome_text,"screening as case: cognitive impairment, depression, possible movement disorder","screen-positive case (cognitive impairment, depression, both, or possible movement disorder; composite)","screen-positive case on the neurological screening (cognitive impairment, alone or with other conditions, or possible movement disorder); composite case definition",note
+pmid:41341479,multi_country,no,,no,disagreement
+pmid:41341479,exposure_method,job_title,questionnaire,job_title,disagreement
+pmid:41341479 | organophosphates | genotoxicity,agreed:direction,positive,positive,mixed,agreed_changed
+pmid:41341479 | organophosphates | genotoxicity,agreed:direction_rule,authors,authors,not_applicable,agreed_changed
+pmid:41459846,state,Punjab,Punjab; Chandigarh,Punjab,disagreement
+pmid:41459846 | Aminomethyl Phosphonic Acid | other_solid_cancer,effect_measure,none,mean_difference,none,disagreement
+pmid:41945954,exposure_route,mixed,,none,disagreement
+pmid:41945954,rob_exposure,probably_low,probably_high,probably_low,disagreement
+title:associationofpesticideusewithcognitioninagingcommunitydwellingruraladultsinsouthindia:2024,report_type,conference_abstract,full_paper,conference_abstract,disagreement
+title:associationofpesticideusewithcognitioninagingcommunitydwellingruraladultsinsouthindia:2024,agreed:rob_confounding,probably_low,probably_low,none,agreed_changed
+title:associationofpesticideusewithcognitioninagingcommunitydwellingruraladultsinsouthindia:2024,agreed:rob_exposure,probably_high,probably_high,none,agreed_changed
+title:associationofpesticideusewithcognitioninagingcommunitydwellingruraladultsinsouthindia:2024,agreed:rob_outcome,probably_low,probably_low,none,agreed_changed
+pmid:38449835,eligibility,exclude out_of_scope_outcome,exclude out_of_scope_outcome,exclude out_of_scope_outcome,routing
+pmid:23936670,agreed:state,Delhi,Delhi,(empty),agreed_changed
+pmid:23936670,population,New Delhi tertiary-hospital neurology OPD Parkinson's case-control 2010-2012,Unnamed New Delhi PD 2010-2012,New Delhi tertiary-hospital neurology OPD Parkinson's OCP case-control 2010-2012,note
+pmid:23936670,exposure,"Blood levels of OCPs (HCH isomers, aldrin, dieldrin, endosulfan, DDT and metabolites) in 70 cases and 75 controls","persistent OCPs in blood (HCH, aldrin, dieldrin, endosulfan, DDE, DDT, DDD)",Analyte list as in the Methods,note
+pmid:23936670 | OCP count | parkinson,pesticide_as_named,OCPs,organochlorine pesticides,organochlorine pesticides,extra
+pmid:23936670 | pp′-DDE | parkinson,direction,null,null,null,extra
+pmid:27688820,agreed:state,Uttar Pradesh,Uttar Pradesh,(empty),agreed_changed
+pmid:27688820,exposure_method,job_title,mixed,job_title,disagreement
+pmid:27688820,rob_confounding,probably_low,probably_high,probably_low,disagreement
+pmid:27688820,population,Malihabad Lucknow mango-plantation pesticide sprayers (years not stated),Unnamed Malihabad Lucknow sprayers,Malihabad Lucknow mango-plantation pesticide sprayers (years not stated),note
+pmid:27688820,outcome,as read,as read,Neuro-cognitive impairment; neuromuscular symptoms; out-of-scope outcomes listed,note
+pmid:27688820 | organophosphorus pesticide | dementia_cognitive,pesticide_as_named,organophosphorus pesticide,organophosphorus pesticides,organophosphorus pesticide,extra
+pmid:27688820 | organophosphorus pesticide | dementia_cognitive,outcome_group,dementia_cognitive,dementia_cognitive,dementia_cognitive,extra
+pmid:27688820 | organophosphorus pesticide | dementia_cognitive,direction,positive,positive,positive,extra
+pmid:27688820 | organophosphorus pesticide | adult_function,row added (pass 1 wrote it as neuropathy; pass 2 wrote none),"neuropathy row, estimate 0.438",(no row),"adult_function row, estimate empty",note
+pmid:29576811,agreed:india,yes,yes,(empty),agreed_changed
+pmid:29576811,state,(empty),Delhi,(empty),disagreement
+pmid:29576811,population,UCMS and GTB Hospital epithelial ovarian cancer OCP tissue study (years not stated),Unnamed Delhi EOC tissue,Epithelial ovarian cancer ovarian-tissue OCP case-control (place and years not stated),note
+pmid:29576811,rob_outcome,definitely_low,probably_low,probably_low,extra
+pmid:29576811,eligibility,include,include,include (india empty),routing
+"pmid:29576811 | o,p’-DDE | other_solid_cancer",pesticide_as_named,"o,p’-DDE (Table 1)","o,p’-DDE","o,p’-DDE",extra
+"pmid:29576811 | HTEB, HTEA | other_solid_cancer",pesticide_as_named,HTEB; HTEA,HTEB; HTEA,HTEB; HTEA,note
+pmid:29576811|assoc:all ten rows,rows,"10 rows, same molecules and directions","10 rows, same molecules and directions",10 rows accepted,note
+pmid:37508933,population,Chettinad Academy Tamil Nadu Parkinson's disease pesticide participants (years not stated),Unnamed Chettinad Tamil Nadu PD,Chettinad Academy Tamil Nadu Parkinson's disease pesticide-plasma participants (years not stated),note
+pmid:37508933,rob_outcome,definitely_low,probably_low,probably_low,extra
+pmid:37508933,eligibility,include,include,include,routing
+pmid:37508933,outcome,PBMC expression; PD severity,PD; PBMC gene expression,PD severity (in-scope) and PBMC expression (out of scope),note
+pmid:37508933 | pesticides | parkinson,row,1 null row from Table 4,no row,1 null row,note
+pmid:37508933 | pesticides | parkinson,direction,null,(no row),null,extra
+pmid:23543683,report_type,full_paper,,full_paper,extra
+pmid:23543683,multi_country,,no,no,extra
+pmid:23543683,comparison,unclear,no,unclear,extra
+pmid:23543683,exposure_method,job_title,,job_title,disagreement
+pmid:23543683,layer,,biomarker,none,extra
+pmid:23543683,reason,out_of_scope_outcome,no_comparison,out_of_scope_outcome,extra
+pmid:23543683,bm_comparison,,no,none,extra
+pmid:23543683,bm_lab_blinded,,unclear,none,extra
+pmid:23543683,bm_n_adequate,,unclear,none,extra
+pmid:23543683,bm_smoking_age,,unclear,none,extra
+pmid:23543683,eligibility,exclude,exclude,exclude out_of_scope_outcome,routing
+pmid:29450776,report_type,full_paper,,full_paper,extra
+pmid:29450776,multi_country,,no,no,extra
+pmid:29450776,design_group,cross_sectional,,none,disagreement
+pmid:29450776,exposure_method,job_title,,job_title,disagreement
+pmid:29450776,layer,,main,none,disagreement
+pmid:29450776,eligibility,exclude,include,exclude out_of_scope_outcome,routing
+pmid:29450776,reason,out_of_scope_outcome,,out_of_scope_outcome,extra

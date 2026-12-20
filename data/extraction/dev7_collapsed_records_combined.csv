@@ -1,0 +1,11 @@
+dropped_record,kept_record,study
+pmid:12621077 | pesticides | genotoxicity,pmid:16887377 | pesticides | genotoxicity,S027
+pmid:21584215 | pesticides | cholinesterase,pmid:21461159 | pesticides | cholinesterase,S050
+pmid:21584215 | pesticides | other_solid_cancer,pmid:21461159 | pesticides | other_solid_cancer,S050
+pmid:21787695 | pesticides | cholinesterase,pmid:23424210 | pesticides | cholinesterase,S061
+pmid:24289558 | pesticides | haem_cancer,pmid:23621236 | pesticides | haem_cancer,S062
+pmid:2911275 | pesticides | genotoxicity (registered),pmid:2739682 | pesticides | genotoxicity (arm; corrected to mixed),S079
+doi:10.1200/jgo.18.76300 | beta-hch | breast_cancer,pmid:31807478 | beta-hch | breast_cancer,S093
+doi:10.1200/jgo.18.76300 | dieldrin | breast_cancer,pmid:31807478 | dieldrin | breast_cancer,S093
+doi:10.1200/jgo.18.76300 | heptachlor | breast_cancer,pmid:31807478 | heptachlor | breast_cancer,S093
+doi:10.1200/jgo.18.76300 | p.p'-dde | breast_cancer,pmid:31807478 | p.p'-dde | breast_cancer,S093

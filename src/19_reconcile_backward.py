@@ -20,6 +20,7 @@ WHERE THE ARM'S FILES ARE (the one list is `pem.arms.names`; this step adds the 
   WRITES  data/extraction/paper_status_backward.csv, records_backward.csv, exclusions_backward.csv, unresolved_backward.csv, reconcile_counts_backward.csv,
           outputs/prisma_backward.csv, outputs/log_normalisation_backward.csv                               (committed: values, no source text); the TOP-UP is folded in with a `source` column
           data/extraction/adjudication_log_backward.csv                                                      NOT committed (git-ignored): the adjudicators' sentences share a run with a source text
+          data/extraction/adjudication_log_backward_public.csv                                               committed (final review M-7): the same log, minus that one column (`pem.adjudicationlog.public_log`)
 THE RECORDS carry no `study_id`: the grouping of the arm's papers into populations, and its join with the registered round's, is Task 29. `paper_key_group` and `paper_key_group_size`
 are `09_reconcile._records`' key group computed with each paper as its own study, so that rows of ONE paper that resolve to the same molecule (DEV-7) can be collapsed.
 """
@@ -34,6 +35,7 @@ import pandas as pd
 
 from import_guard import assert_pem_is_local
 from pem import armbasis, armflow, armhold, arms, armzero, correctionnotice, eligibilityoverride, fulltext, indiabasis, rereadmerge
+from pem.adjudicationlog import public_log
 from pem.fetch import EUTILS, http_get
 
 rec = importlib.import_module("09_reconcile")
@@ -56,7 +58,8 @@ OUT = Path("data") / "extraction"
 OUTPUTS = Path("outputs")
 FILES = {"paper_status": OUT / "paper_status_backward.csv", "records": OUT / "records_backward.csv", "exclusions": OUT / "exclusions_backward.csv",
          "unresolved": OUT / "unresolved_backward.csv", "counts": OUT / "reconcile_counts_backward.csv", "prisma": OUTPUTS / "prisma_backward.csv",
-         "normalisation": OUTPUTS / "log_normalisation_backward.csv", "log": OUT / "adjudication_log_backward.csv"}
+         "normalisation": OUTPUTS / "log_normalisation_backward.csv", "log": OUT / "adjudication_log_backward.csv",
+         "log_public": OUT / "adjudication_log_backward_public.csv"}          # committed (final review M-7): the log, minus the one column that is not
 
 
 SOURCES_COLUMNS = ["paper", "id_kind", "pubmed_address", "openalex_address", "basis", "checked_on"]
@@ -443,6 +446,7 @@ def build(root=None) -> dict:
                                 ("unresolved", frames["unresolved"], UNRESOLVED_COLUMNS), ("records", frames["records"], RECORD_COLUMNS),
                                 ("normalisation", frames["normalisation"], NORMALISATION_COLUMNS), ("log", frames["log"], rec.LOG_COLUMNS + ["kind", "source"])):
         _write(root, FILES[key], frame[columns])
+    _write(root, FILES["log_public"], public_log(frames["log"][rec.LOG_COLUMNS + ["kind", "source"]]))
     _write(root, FILES["prisma"], prisma)
     _write(root, FILES["counts"], pd.DataFrame(long, columns=["source", "measure", "value"]))
     return counts
