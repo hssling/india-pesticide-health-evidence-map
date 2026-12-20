@@ -38,7 +38,7 @@ def make_root(tmp_path, **replace) -> Path:
 
 def test_headline_json_carries_the_primary_measure_and_all_three_sensitivity_analyses(tmp_path):
     root = make_root(tmp_path)
-    t11.build(root, hazard=_stub_hazard)
+    t11.build(root, hazard=_stub_hazard, registered=True)
     written = json.loads((root / "outputs" / "headline.json").read_text())
     assert {"n_targets", "n_no_study", "refuted", "sensitivity_class", "sensitivity_biomarker", "sensitivity_ecological",
             "layer_overlap", "n_abstract_only"} <= set(written)
@@ -53,7 +53,7 @@ def test_headline_json_carries_the_primary_measure_and_all_three_sensitivity_ana
 
 def test_the_runner_writes_every_output_and_the_tables_say_records_not_studies(tmp_path):
     root = make_root(tmp_path)
-    t11.build(root, hazard=_stub_hazard)
+    t11.build(root, hazard=_stub_hazard, registered=True)
     names = ["prisma", "table1", "table2", "table3", "table3_summary", "table3_tier2", "table4"]
     for n in names:
         assert (root / "outputs" / f"{n}.csv").exists()
@@ -78,7 +78,7 @@ def test_the_runner_gives_tables_1_to_3_the_same_study_level_abstract_only_set_a
                                                  rec("S2", "k5", "molecule", target2, fulltext="abstract_only", rob="not_assessable")])],
                         ignore_index=True)
     root = make_root(tmp_path, **{"data/extraction/records.csv": records})
-    headline = t11.build(root, hazard=_stub_hazard)
+    headline = t11.build(root, hazard=_stub_hazard, registered=True)
     out = root / "outputs"
     t1 = pd.read_csv(out / "table1.csv", dtype=str, keep_default_na=False)
     assert dict(zip(t1["study_id"], t1["abstract_only"])) == {"S1": "no", "S2": "yes"}
@@ -92,7 +92,7 @@ def test_the_runner_gives_tables_1_to_3_the_same_study_level_abstract_only_set_a
 
 def test_table3_n_a_survives_the_csv(tmp_path):
     root = make_root(tmp_path)
-    t11.build(root, hazard=_stub_hazard)
+    t11.build(root, hazard=_stub_hazard, registered=True)
     t = pd.read_csv(root / "outputs/table3.csv", dtype=str, keep_default_na=False)
     assert "n/a" in set(t["n_class_only_studies"])                                  # 24 of the 35 are in class `other`: n/a, never 0
     assert t["n_class_only_studies"].ne("").all()
@@ -102,14 +102,14 @@ def test_retrieval_failed_stops_the_run_and_writes_nothing(tmp_path):
     ft = FULLTEXT.assign(fulltext_status=["full", "abstract_only", "full", "abstract_only", "retrieval_failed", "full"])
     root = make_root(tmp_path, **{"data/fulltext/status.csv": ft})
     with pytest.raises(RuntimeError, match="retrieval_failed|not finished"):
-        t11.build(root, hazard=_stub_hazard)
+        t11.build(root, hazard=_stub_hazard, registered=True)
     assert not (root / "outputs" / "headline.json").exists() and not (root / "outputs" / "prisma.csv").exists()
 
 
 def test_an_inconsistent_flow_stops_the_run_and_writes_nothing(tmp_path):
     root = make_root(tmp_path, **{"data/extraction/paper_status.csv": PAPER_STATUS[PAPER_STATUS["paper"] != "k6"]})
     with pytest.raises(ValueError, match="no decision"):
-        t11.build(root, hazard=_stub_hazard)
+        t11.build(root, hazard=_stub_hazard, registered=True)
     assert not list((root / "outputs").glob("table*.csv")) or not (root / "outputs" / "headline.json").exists()
     assert not (root / "outputs" / "headline.json").exists()
 
@@ -118,25 +118,25 @@ def test_a_missing_input_is_named(tmp_path):
     root = make_root(tmp_path)
     (root / "data/screening/ta_routes.csv").unlink()
     with pytest.raises(ValueError, match="ta_routes.csv is missing"):
-        t11.build(root, hazard=_stub_hazard)
+        t11.build(root, hazard=_stub_hazard, registered=True)
 
 
 def test_a_gap_list_that_is_not_the_registered_one_stops_the_run(tmp_path, monkeypatch):
     root = make_root(tmp_path)
     monkeypatch.setattr(t11, "EXPECTED_TARGETS", {"3": 34, "2": 91})
     with pytest.raises(ValueError, match="not the registered one"):
-        t11.build(root, hazard=_stub_hazard)
+        t11.build(root, hazard=_stub_hazard, registered=True)
 
 
 def test_no_records_is_an_error_not_an_empty_set_of_tables(tmp_path):
     root = make_root(tmp_path, **{"data/extraction/records.csv": RECORDS.iloc[0:0]})
     with pytest.raises(RuntimeError, match="no records"):
-        t11.build(root, hazard=_stub_hazard)
+        t11.build(root, hazard=_stub_hazard, registered=True)
 
 
 def test_the_figures_script_writes_three_pngs_and_builds_nothing_on_a_bad_input(tmp_path):
     root = make_root(tmp_path)
-    paths = f12.build(root)
+    paths = f12.build(root, registered=True)
     assert [p.name for p in paths] == ["fig1_prisma.png", "fig2_evidence_map.png", "fig3_status_and_gap.png"]
     assert all(p.stat().st_size > 10_000 for p in paths)
     # a flow that is consistent but has no main-layer record: Fig. 2 cannot be drawn, so Fig. 1 must not be written either
@@ -145,7 +145,7 @@ def test_the_figures_script_writes_three_pngs_and_builds_nothing_on_a_bad_input(
                              rec("S2", "k5", "molecule", "ddt", group="cholinesterase", fulltext="abstract_only")])
     bad = make_root(tmp_path / "bad", **{"data/extraction/records.csv": only_bm})
     with pytest.raises(ValueError, match="no main-layer"):
-        f12.build(bad)
+        f12.build(bad, registered=True)
     assert not (bad / "outputs" / "figures").exists()
 
 
@@ -153,19 +153,19 @@ def test_retrieval_failed_stops_the_figures_too_and_nothing_is_drawn(tmp_path):
     ft = FULLTEXT.assign(fulltext_status=["full", "abstract_only", "full", "abstract_only", "retrieval_failed", "full"])
     root = make_root(tmp_path, **{"data/fulltext/status.csv": ft})
     with pytest.raises(RuntimeError, match="not finished"):
-        f12.build(root)
+        f12.build(root, registered=True)
     assert not (root / "outputs" / "figures").exists()
 
 
 def test_the_figures_script_stops_on_an_empty_record_table_and_draws_nothing(tmp_path):
     root = make_root(tmp_path, **{"data/extraction/records.csv": RECORDS.iloc[0:0]})
     with pytest.raises(RuntimeError, match="no records"):
-        f12.build(root)
+        f12.build(root, registered=True)
     assert not (root / "outputs" / "figures").exists()
 
 
 def test_headline_json_records_the_retraction_checks(tmp_path):
     root = make_root(tmp_path)
-    t11.build(root, hazard=_stub_hazard)
+    t11.build(root, hazard=_stub_hazard, registered=True)
     written = json.loads((root / "outputs" / "headline.json").read_text())
     assert written["retraction_check_dates"] == ["2026-12-18"] and written["n_retractions_found"] == 1      # k7 is the one retracted record
