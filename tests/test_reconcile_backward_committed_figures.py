@@ -21,6 +21,23 @@ def dev24():
     return next(line for line in DOC.splitlines() if line.startswith("| DEV-24 |"))
 
 
+# THE ADDENDUM (20 December 2026, Task 29). DEV-24's own text is as it was written: 28 included, 63 excluded, 34 records (12 main, 22 biomarker). The correction-notice check then found one
+# included arm paper that is a notice (docs/ANALYSIS_PLAN.md L211), and the committed tables now exclude it: 27 / 64 / 33 (12 / 21). The tables are held to the addendum, the original
+# row to the figures it was written with, and the difference is exactly the notice paper(s) and their records (`as_first_written`).
+NOTICES = table("correction_notices_backward.csv")
+NOTICE_RECORDS = {"main": 0, "biomarker": 1}                    # the records of the notice paper in the first run; the addendum states them
+
+
+def as_first_written(included, excluded, records=None, layer=None):
+    """The figure DEV-24's original text gives: the notice papers counted as included again (their records back in)."""
+    k = len(NOTICES)
+    return (included + k, excluded - k) if records is None else records + NOTICE_RECORDS[layer]
+
+
+def addendum():
+    return next(line for line in DOC.splitlines() if line.startswith("**20 December 2026 (DEV-24 addendum, Task 29)"))
+
+
 def counts():
     frame = table("reconcile_counts_backward.csv")
     assert not frame.duplicated(["source", "measure"]).any()
@@ -89,11 +106,21 @@ def test_deviation_24_states_the_figures_of_the_committed_tables():
     row, said, stat = dev24(), counts(), status()
     arm = stat[stat["source"] == "backward"]
     n_in, n_out = int((arm["status"] == "included").sum()), int((arm["status"] == "excluded").sum())
-    assert f"{len(arm)} + {len(stat) - len(arm)} papers, {n_in} included, {n_out} excluded, 0 retracted" in row
-    assert f"**{n_in} included**" in row and f"**{said[('backward', 'records')]} association records**" in row
-    assert f"({said[('backward', 'records_main_layer')]} main layer, {said[('backward', 'records_biomarker_layer')]} biomarker layer)" in row
+    first_in, first_out = as_first_written(n_in, n_out)
+    first_records = as_first_written(0, 0, int(said[("backward", "records")]), "main") + NOTICE_RECORDS["biomarker"]
+    first_main, first_bio = as_first_written(0, 0, int(said[("backward", "records_main_layer")]), "main"), as_first_written(0, 0, int(said[("backward", "records_biomarker_layer")]), "biomarker")
+    assert (first_in, first_out, first_records, first_main, first_bio) == (28, 63, 34, 12, 22)
+    assert f"{len(arm)} + {len(stat) - len(arm)} papers, {first_in} included, {first_out} excluded, 0 retracted" in row
+    assert f"**{first_in} included**" in row and f"**{first_records} association records**" in row
+    assert f"({first_main} main layer, {first_bio} biomarker layer)" in row
+    # the addendum states the committed tables as they are now
+    add = addendum()
+    assert f"{n_in} included, {n_out} excluded" in add and f"{said[('backward', 'records')]} association records" in add
+    assert f"({said[('backward', 'records_main_layer')]} main layer, {said[('backward', 'records_biomarker_layer')]} biomarker layer)" in add
+    assert all(p in add for p in NOTICES["paper"]) and all(w in add for w in NOTICES["corrected_work"])
     assert f"{said[('backward', 'provisional_holds')]} papers held provisionally" in row
     reasons = arm[arm["status"] == "excluded"]["reason"].value_counts().to_dict()
+    assert reasons.pop("duplicate_text") == len(NOTICES)         # the arm's one more exclusion since DEV-24 was written; the addendum states it
     assert ", ".join(f"{k} {reasons[k]}" for k in sorted(reasons)) in row
     for key, form in [("paper_text", "paper_text 1"), ("nlm_mesh", "nlm_mesh 2"), ("fulltext", "fulltext 1"), ("affiliation_only", "affiliation_only 11")]:
         assert form in row and said[("backward", f"india_basis_{key}")] == form.split()[1]
@@ -219,8 +246,12 @@ def test_deviation_24_states_the_empty_india_split_and_the_blank_eligibilities_f
 def test_deviation_24_states_the_included_layer_lines_and_every_top_up_stage_line_of_the_prisma_column():
     row, prisma, stat = dev24(), table("prisma_backward.csv", ROOT / "outputs"), status()
     line = {(s, l): int(v) for s, l, v in zip(prisma["source"], prisma["line"], prisma["n"])}
+    first = as_first_written(line[("backward", "included_papers")], 0)[0], line[("backward", "included_papers_biomarker_layer")] + NOTICE_RECORDS["biomarker"]
+    assert first == (28, 22)
+    assert (f"**{first[0]} included** ({line[('backward', 'included_papers_main_layer')]} papers with a main-layer record, "
+            f"{first[1]} with a biomarker-layer record, {line[('backward', 'included_papers_no_records')]} with none)") in row
     assert (f"**{line[('backward', 'included_papers')]} included** ({line[('backward', 'included_papers_main_layer')]} papers with a main-layer record, "
-            f"{line[('backward', 'included_papers_biomarker_layer')]} with a biomarker-layer record, {line[('backward', 'included_papers_no_records')]} with none)") in row
+            f"{line[('backward', 'included_papers_biomarker_layer')]} with a biomarker-layer record, {line[('backward', 'included_papers_no_records')]} with none)") in addendum()
     records = table("records_backward.csv")
     included = set(stat.loc[stat["status"] == "included", "paper"])
     assert line[("backward", "included_papers_main_layer")] == records[records["layer"] == "main"]["paper"].nunique()

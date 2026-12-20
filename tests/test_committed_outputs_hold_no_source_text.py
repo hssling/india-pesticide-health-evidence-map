@@ -29,7 +29,9 @@ ARM_COMMITTED = ([f"data/extraction/{n}{sfx}.csv" for sfx in ("_backward", "_bac
                  + [f"data/extraction/{n}_backward.csv" for n in ("paper_status", "records", "exclusions", "unresolved", "reconcile_counts", "india_basis", "provisional", "zero_row_includes",
                                                                    "eligibility_overrides")]
                  + ["data/extraction/india_basis_backward_sources.csv", "outputs/prisma_backward.csv", "outputs/log_normalisation_backward.csv"])
-COMMITTED = COMMITTED + ARM_COMMITTED
+# Task 29 (DEV-25): the correction-notice check and the one table it feeds (ids, codes and dates; the PubMed and Crossref replies stay in git-ignored data_raw/)
+NOTICE_COMMITTED = ["outputs/correction_notice_check.csv", "data/extraction/correction_notices_backward.csv"]
+COMMITTED = COMMITTED + ARM_COMMITTED + NOTICE_COMMITTED
 LIMIT = 1000     # characters in any one cell
 VERBATIM = 15    # words in a run copied from a source
 

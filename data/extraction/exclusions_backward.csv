@@ -1,6 +1,7 @@
 paper,stage,reason,matched_phrase,source
 doi:10.1080/135475000230352,full_text,insufficient_information,,backward
 doi:10.1080/13590849961726,full_text,insufficient_information,,backward
+doi:10.1371/annotation/b7bc0625-6200-4433-9971-f4e571203432,full_text,duplicate_text,pmid:23936093,backward
 doi:10.30955/gnj.001285,full_text,not_india,,backward
 doi:10.4103/jncd.jncd_33_19,full_text,review,,backward
 doi:10.4103/jncd.jncd_49_20,full_text,out_of_scope_outcome,,backward

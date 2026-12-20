@@ -33,7 +33,7 @@ from pathlib import Path
 import pandas as pd
 
 from import_guard import assert_pem_is_local
-from pem import armbasis, armflow, armhold, arms, armzero, eligibilityoverride, fulltext, indiabasis, rereadmerge
+from pem import armbasis, armflow, armhold, arms, armzero, correctionnotice, eligibilityoverride, fulltext, indiabasis, rereadmerge
 from pem.fetch import EUTILS, http_get
 
 rec = importlib.import_module("09_reconcile")
@@ -239,9 +239,9 @@ def reconcile_round(root, arm, source):
         return _reconcile_round(root, arm, source)
 
 
-def round_tables(root, arm):
+def round_tables(root, arm, notices=True):
     """(tables, kwargs, notes, held) of one round, before any record is built: `09_reconcile.build_tables` over the round's rows without its provisional holds. The
-    `tables.included_papers` are the arm's included papers (Task 29 lists them for the union grouping); `_reconcile_round` builds the arm's tables from the same call."""
+    `tables.included_papers` are the arm's included papers (Task 29 lists them for the union grouping); `_reconcile_round` builds the arm's tables from the same call. `notices`: apply `data/extraction/correction_notices_backward.csv` (DEV-25: an included paper that is a correction notice is excluded); False for the check that finds them."""
     root = Path(root)
     paths = round_paths(root, arm)
     held_table, held = read_held(paths)
@@ -255,18 +255,22 @@ def round_tables(root, arm):
     keep = ~rows["paper"].isin(set(held or ()))
     kwargs = {**kwargs, "rows": rows[keep].reset_index(drop=True), "adjudicated": set(kwargs["adjudicated"]) - set(held or ())}
     kwargs.pop("population_map")
-    tables = rec.build_tables(population_map=None, **kwargs)
+    lookup = correctionnotice.read_optional(root) if notices else None
+    if lookup is not None:                       # the table covers the arm and its top-up: each round is given the rows of its own papers (build() refuses a row in neither)
+        here = set(kwargs["rows"]["paper"])
+        lookup = {p: e for p, e in lookup.items() if p in here}
+    tables = rec.build_tables(population_map=None, notices=lookup, **kwargs)
     return tables, kwargs, notes, held
 
 
-def included_papers(root=None) -> pd.DataFrame:
+def included_papers(root=None, notices=True) -> pd.DataFrame:
     """The arm's included papers (the arm and its top-up), the `09_reconcile` paper rows with a `source` column, in round order: what is a study at this point, with
     the provisional holds left out. Never read from the committed tables."""
     root = Path(ROOT if root is None else root)
     frames = []
     for source, arm in ROUNDS:
         with arm_vocabulary():
-            tables = round_tables(root, arm)[0]
+            tables = round_tables(root, arm, notices)[0]
         frames.append(tables.included_papers.assign(source=source))
     return pd.concat(frames, ignore_index=True)
 
@@ -405,6 +409,10 @@ def build(root=None) -> dict:
         for name, frame in zip(parts, (status, exclusions, unresolved, records, normalisation, log)):
             parts[name].append(frame)
         counts[source] = {**round_counts, **agreement_counts(root, arm), **basis_counts(root, arm)}
+    known = set(pd.concat(parts["status"])["paper"])
+    stale = sorted(set(correctionnotice.read_optional(root) or {}) - known)
+    if stale:
+        raise ValueError(f"correction_notices_backward.csv has rows for papers that are in neither round: {stale}: stale rows")
     sfx = {s: arms.names(a).suffix for s, a in ROUNDS}
     frames = {name: pd.concat(frames, ignore_index=True) for name, frames in parts.items()}
     flow_rounds = []

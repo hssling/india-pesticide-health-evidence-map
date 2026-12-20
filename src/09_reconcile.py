@@ -122,7 +122,7 @@ from pathlib import Path
 import pandas as pd
 
 from import_guard import assert_pem_is_local
-from pem import eligibilityoverride, indiabasis, linkage, rereadmerge, zerorowinclude
+from pem import correctionnotice, eligibilityoverride, indiabasis, linkage, rereadmerge, zerorowinclude
 from pem.check import VERIFY_FIELDS, _cell, verify_compare
 from pem.evidence import (_FULLTEXT_RANK, _REPORT_RANK, ASSOCIATION_COLUMNS, BIOMARKER_GROUPS, EXTRACT_COLUMNS, OUTCOME_GROUPS,
                           PAPER_COLUMNS, ROUTING_CODES, direction_rule_problem, link_reports, ohat_tier, record_layer, screen)
@@ -218,14 +218,18 @@ def _override_problem(entry, row, coded) -> str | None:
     return eligibilityoverride.trace_problem(entry, row["outcome"])
 
 
-def paper_decisions(rows, adjudicated, problems, india_basis=None, overrides=None, zero_rows=None) -> pd.DataFrame:
+def paper_decisions(rows, adjudicated, problems, india_basis=None, overrides=None, zero_rows=None, notices=None) -> pd.DataFrame:
     """One row per paper: paper, status (included | excluded), reason, decided_by, matched_phrase. Problems are appended to the list.
     `overrides` (`pem.eligibilityoverride.as_lookup`, or None) settles ONE state only: the readers or the adjudicator coded the paper `exclude`, the rule keeps it and
     does not route it. It is applied there and nowhere else, and a row for a paper in any other state is a problem (a stale override). A row of the provisional table
     (`pem.eligibilityoverride.merge_lookups`) is applied the same way and writes `decided_by` as provisional. `zero_rows` (`pem.zerorowinclude.as_lookup`, or None) names the
-    papers that may be INCLUDED with no association row; an included paper with none that is not named is a problem, and a name that is not such a paper is a stale row."""
+    papers that may be INCLUDED with no association row; an included paper with none that is not named is a problem, and a name that is not such a paper is a stale row.
+    `notices` (`pem.correctionnotice.as_lookup`, or None; the backward arm's, DEV-25) names included papers that are correction notices: a paper decided `included` here that
+    is named turns into an exclusion (`duplicate_text`, the corrected work in `matched_phrase`); a name that is not an included paper is a stale row. None (the registered round)
+    changes nothing."""
     out = []
     overrides, reached, zero_rows, zero_reached = overrides or {}, set(), zero_rows or {}, set()
+    notices, notice_reached = notices or {}, set()
     counts = rows[rows["row_type"] == "paper"]["paper"].value_counts()
     for paper in sorted(set(rows["paper"]) - set(counts.index)):
         problems.append(f"{paper}: association rows but no paper row")
@@ -275,6 +279,9 @@ def paper_decisions(rows, adjudicated, problems, india_basis=None, overrides=Non
                     continue
                 decided = eligibilityoverride.DECIDED_BY_PROVISIONAL if entry.get("provisional") else eligibilityoverride.DECIDED_BY
                 status, reason, phrase = "excluded", entry["reason"], entry["rule_matched_phrase"]
+        if status == "included" and paper in notices:
+            notice_reached.add(paper)
+            decided, status, reason, phrase = correctionnotice.DECIDED_BY, "excluded", notices[paper]["reason"], notices[paper]["corrected_work"]
         if status == "included" and paper not in assoc_papers:
             if paper not in zero_rows:
                 problems.append(f"{paper}: included but has no association row (an included paper with zero association rows is admitted only by name, in "
@@ -292,6 +299,8 @@ def paper_decisions(rows, adjudicated, problems, india_basis=None, overrides=Non
         else:
             why = f"the paper is {decided_status.get(paper, 'not decided')}, not included"
         problems.append(f"{paper}: zero_row_includes.csv has a row but the paper is not an included paper with no association row ({why}): a stale row")
+    for paper in sorted(set(notices) - notice_reached):
+        problems.append(f"{paper}: correction_notices_backward.csv has a row for a paper that is not an included paper ({decided_status.get(paper, 'not in the study')}): a stale row")
     for paper in sorted(set(overrides) - reached):
         table = "eligibility_overrides_provisional.csv" if overrides[paper].get("provisional") else "eligibility_overrides.csv"
         if paper not in held:
@@ -425,7 +434,7 @@ def _problems_raise(problems):
 
 
 def build_tables(rows, population_map=None, *, adjudicated=(), corrections=None, settlements=None, retracted=None, india_basis=None,
-                 overrides=None, zero_rows=None) -> Tables:
+                 overrides=None, zero_rows=None, notices=None) -> Tables:
     """Everything derived from the settled rows (EXTRACT_COLUMNS, both row types, optionally a `year` on paper rows).
 
     `adjudicated` is the set of papers whose rows are the adjudicator's; `retracted` maps paper -> retraction signal; `india_basis` is the lookup that
@@ -439,7 +448,7 @@ def build_tables(rows, population_map=None, *, adjudicated=(), corrections=None,
         rows["year"] = ""
     adjudicated, retracted = set(adjudicated), dict(retracted or {})
     problems = []
-    decisions = paper_decisions(rows, adjudicated, problems, india_basis, overrides, zero_rows)
+    decisions = paper_decisions(rows, adjudicated, problems, india_basis, overrides, zero_rows, notices)
     decisions["retraction_signal"] = ""
     basis = {r["paper"]: indiabasis.resolve_row(r, india_basis)[1] for r in rows[rows["row_type"] == "paper"].drop_duplicates("paper").to_dict("records")}
     decisions["india_basis"] = decisions["paper"].map(basis).fillna("")      # every paper's basis, so the sensitivity analysis can filter paper_status.csv too

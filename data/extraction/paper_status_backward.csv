@@ -6,7 +6,7 @@ doi:10.1080/135475000230352,excluded,insufficient_information,"eligibility overr
 doi:10.1080/13590849961726,excluded,insufficient_information,"eligibility override (DEV-22, PROVISIONAL pending author check)",,yes,,,backward
 doi:10.1200/jgo.18.76300,included,include,rule,,no,,reader,backward
 doi:10.1353/cye.2005.0060,included,include,rule,,yes,,reader,backward
-doi:10.1371/annotation/b7bc0625-6200-4433-9971-f4e571203432,included,include,rule,,no,,reader,backward
+doi:10.1371/annotation/b7bc0625-6200-4433-9971-f4e571203432,excluded,duplicate_text,correction notice (DEV-25),pmid:23936093,no,,reader,backward
 doi:10.18203/2349-3259.ijct20150593,included,include,rule,,no,,reader,backward
 doi:10.22438/jeb/38/2/ms-188,included,include,rule,,no,,reader,backward
 doi:10.30955/gnj.001285,excluded,not_india,rule,,no,,reader,backward
