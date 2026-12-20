@@ -1,0 +1,5 @@
+key,paper,pesticide_as_named,outcome_group,row_type,field,pass1,pass2
+pmid:18775594,pmid:18775594,,,paper,design_group,cross_sectional,
+pmid:18775594,pmid:18775594,,,paper,state,Delhi; Maharashtra; West Bengal (from the cities named),New Delhi; Mumbai; Kolkata (cities as named; States not given in abstract)
+pmid:18775594,pmid:18775594,,,paper,exposure_route,mixed,
+pmid:18775594,pmid:18775594,,,paper,rule_verdict,keep=True reason=outcome_unclassified layer=None also_biomarker=False,"error: ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''"

@@ -1,0 +1,2 @@
+paper,pass1_error,pass2_error,eligibility1,reason1,eligibility2,reason2,routed
+pmid:18775594,,"ValueError: design must be one of ('cohort', 'case_control', 'cross_sectional', 'ecological', 'case_report', 'case_series'), not ''",exclude,out_of_scope_outcome,exclude,out_of_scope_outcome,yes
