@@ -1,0 +1,17 @@
+item,record_id,tier_original,tier_redo,author,original_agrees,redo_agrees
+2,pmid:29576811 | β-hch | other_solid_cancer,2,2,2,True,True
+8,pmid:41945954 | pesticides | other_solid_cancer,2,3,2,True,False
+10,pmid:31807478 | endosulfan-1 | breast_cancer,3,3,2,False,False
+11,pmid:23621236 | pesticides | haem_cancer,3,2,3,True,False
+12,pmid:41945954 | dimethoate | other_solid_cancer,2,3,2,True,False
+19,pmid:41945954 | hexachlorobenzene | other_solid_cancer,2,3,2,True,False
+26,pmid:27688820 | organophosphorus pesticide | adult_function,3,2,3,True,False
+28,doi:10.22438/jeb/38/2/ms-188 | pesticides | adult_function,3,2,3,True,False
+34,pmid:41945954 | alpha hch | other_solid_cancer,2,3,2,True,False
+35,pmid:22912943 | insecticides and pesticides | mnd,3,3,3,True,True
+37,pmid:31807478 | beta-hch | breast_cancer,3,3,2,False,False
+38,pmid:41459846 | dimethylphosphate (dmp) | other_solid_cancer,2,2,2,True,True
+40,pmid:31807478 | endosulfan-2 | breast_cancer,3,3,2,False,False
+41,pmid:41945954 | phorate sulfone | other_solid_cancer,2,3,2,True,False
+50,pmid:41459846 | methamidophos (acephate) | other_solid_cancer,2,2,2,True,True
+55,pmid:41945954 | vinclozolin | other_solid_cancer,2,3,2,True,False
