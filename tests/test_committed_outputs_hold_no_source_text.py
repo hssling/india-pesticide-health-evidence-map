@@ -1,4 +1,4 @@
-"""Phase 2, Task 19, part C: the nine outputs that three scripts label "committed" are tracked, and none carries copied source text.
+"""Phase 2, Task 19, part C: the outputs that three scripts label "committed" are tracked, and none carries copied source text.
 
 `06_fulltext.py` ("committed: no text"), `05_retractions.py` ("committed: ids only") and `07_extract_batches.py` ("committed: values, no source text")
 all promise that what they write holds no third-party prose, and the files were untracked and not ignored, so nothing kept the promise. They are
@@ -19,8 +19,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-NINE = ["data/fulltext/status.csv", "outputs/retractions.csv"] + [f"data/extraction/{n}.csv" for n in (
-    "agreed", "disagreements", "manifest", "not_obtained", "pass1", "pass2", "rule_unrunnable")]
+# the committed outputs (nine of them in Task 19, thirteen since Task 25 added the tables 08 and 09 write); `adjudication_log.csv` is NOT among them because it is not committed
+COMMITTED = ["data/fulltext/status.csv", "outputs/retractions.csv"] + [f"data/extraction/{n}.csv" for n in (
+    "agreed", "disagreements", "manifest", "not_obtained", "pass1", "pass2", "rule_unrunnable",
+    "records", "paper_status", "exclusions", "population_map")]
 LIMIT = 1000     # characters in any one cell
 VERBATIM = 15    # words in a run copied from a source
 
@@ -52,7 +54,7 @@ def test_the_guard_flags_a_cell_of_a_thousand_and_one_characters_and_passes_a_th
     assert longest_value(path)[:2] == (LIMIT + 1, "notes")
 
 
-@pytest.mark.parametrize("name", NINE)
+@pytest.mark.parametrize("name", COMMITTED)
 def test_a_committed_output_holds_no_free_text_value_longer_than_a_thousand_characters(name):
     path = ROOT / name
     assert path.exists(), f"{name} must be tracked: three scripts call it committed"
@@ -74,7 +76,7 @@ def test_no_committed_value_shares_a_verbatim_run_of_fifteen_words_with_a_stored
         corpus += " " + _norm(Path(source).read_text(encoding="utf-8", errors="ignore"))
     assert len(corpus) > 1_000_000, "the corpus is the stored full texts and abstracts: a near-empty one would let anything pass"
     found = []
-    for name in NINE:
+    for name in COMMITTED:
         with open(ROOT / name, encoding="utf-8", newline="") as handle:
             for row in csv.DictReader(handle):
                 for column, value in row.items():
@@ -82,3 +84,16 @@ def test_no_committed_value_shares_a_verbatim_run_of_fifteen_words_with_a_stored
                     if len(words) >= VERBATIM and any(" ".join(words[i:i + VERBATIM]) in corpus for i in range(len(words) - VERBATIM + 1)):
                         found.append((name, column, value[:60]))
     assert found == [], f"{len(found)} value(s) share a {VERBATIM}-word run with a source text, e.g. {found[:2]}"
+
+
+def test_the_adjudication_log_is_not_tracked_and_is_ignored():
+    """`data/extraction/adjudication_log.csv` is written by 09 and holds the adjudicators' explanatory sentences; one `reason` cell shares a 15-word run with a source text.
+    The project rule against committing source text keeps it out: it is git-ignored and must not be tracked. (It is deliberately not in COMMITTED above.)"""
+    import shutil
+    import subprocess
+    if shutil.which("git") is None or not (ROOT / ".git").exists():
+        pytest.skip("git or the repository metadata is not available")
+    name = "data/extraction/adjudication_log.csv"
+    tracked = subprocess.run(["git", "ls-files", "--", name], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+    assert tracked == [], f"{name} is tracked: it carries source text and must stay out of the repository"
+    assert name in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()

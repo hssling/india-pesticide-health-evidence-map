@@ -109,7 +109,7 @@ WRITES (outputs/log_normalisation.csv; data/extraction/): records.csv, paper_sta
 (full-text exclusions only: the pool `pem.check.draw_excluded` draws from), unresolved.csv, adjudication_log.csv, and reconcile_counts.csv (measure,value: `included_papers` is
 what this step counts as included, the number every later table uses; `coded_include_papers` is the raw count of `include` in outputs/included_set.csv, which can be larger by
 the papers refused here, for example an included paper with no association row that `zero_row_includes.csv` does not name; `zero_row_included_papers` counts the ones it does, and
-`provisional_overrides_applied` the exclusions that are provisional). Nothing is written unless everything is consistent: every problem found is raised together.
+`provisional_overrides_applied` the exclusions that are provisional; `records_main_layer` + `records_biomarker_layer` = `records`, the split by evidence layer). Nothing is written unless everything is consistent: every problem found is raised together.
 """
 import csv
 import importlib
@@ -497,6 +497,8 @@ def build_tables(rows, population_map=None, *, adjudicated=(), corrections=None,
     base.status = status.reset_index()
     designs = linked.groupby("study_id")["design_group"].nunique()
     base.counts.update({"studies": int(linked["study_id"].nunique()), "records": len(base.records),
+                        "records_main_layer": int((base.records["layer"] == "main").sum()),
+                        "records_biomarker_layer": int((base.records["layer"] == "biomarker").sum()),
                         "unresolved_rows": len(base.unresolved), "records_sharing_a_key": extra,
                         "conference_abstract_records_not_assessable": int((base.records["report_type"].map(_n).eq("conference_abstract")
                                                                            & base.records["fulltext_status"].ne("abstract_only")

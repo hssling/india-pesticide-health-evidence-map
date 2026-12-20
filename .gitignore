@@ -20,3 +20,6 @@ __pycache__/
 
 # executor ledgers (superpowers)
 .superpowers/
+
+# 09 writes the adjudicators' explanatory sentences here; the project rule against committing source text keeps the file out (one reason cell shares a 15-word run with a source)
+data/extraction/adjudication_log.csv

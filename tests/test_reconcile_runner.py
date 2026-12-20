@@ -182,6 +182,15 @@ def test_rows_of_one_paper_that_resolve_to_one_molecule_are_all_kept_and_counted
     assert tables.records["study_id"].nunique() == 1
 
 
+def test_the_layer_split_of_the_records_is_counted_and_sums_to_the_records():
+    # one study with a cancer record and two biomarker records (genotoxicity, cholinesterase): 1 main + 2 biomarker
+    rows = [paper_row("P001"), assoc_row("P001", "DDT"), assoc_row("P001", "DDT", group="genotoxicity", outcome_text="comet assay"),
+            assoc_row("P001", "malathion", group="cholinesterase", outcome_text="cholinesterase")]
+    tables = rec.build_tables(frame(rows), pmap("Pop P001"))
+    assert tables.counts["records"] == 3 and tables.counts["records_main_layer"] == 1 and tables.counts["records_biomarker_layer"] == 2
+    assert tables.counts["records_main_layer"] + tables.counts["records_biomarker_layer"] == tables.counts["records"]
+
+
 def test_the_report_that_supplies_a_record_is_the_best_ranked_one_that_has_it():
     rows = [paper_row("P001", population="A", report_type="conference_abstract", fulltext_status="abstract_only"),
             assoc_row("P001", "DDT", ci_low="", ci_high="", direction_rule="authors", estimate="", effect_measure="none"),
