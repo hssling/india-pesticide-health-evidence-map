@@ -767,7 +767,7 @@ def _column_line_kind(index, key, name, decision, exceptions, admitted):
     return None
 
 
-def clean_log(log, disagreements, routed_papers_set, rows=None, superseded=(), exceptions=None) -> tuple[pd.DataFrame, list, pd.DataFrame]:
+def clean_log(log, disagreements, routed_papers_set, rows=None, superseded=(), exceptions=None, sole_row=False) -> tuple[pd.DataFrame, list, pd.DataFrame]:
     """(the adjudication log restricted to real log rows, with a `kind` column; problems; the normalisation table). Dropped: the informational rule lines.
     Kept: a decision for a disagreement on an extraction column (`disagreement`), for a routed paper's eligibility (`routing`), a change to an agreed row
     (`agreed_changed`, field `agreed:<column>`) and the alias a name needs (`alias`). Anything else is a problem, and so is a disagreement with no log row or with no
@@ -789,7 +789,7 @@ def clean_log(log, disagreements, routed_papers_set, rows=None, superseded=(), e
       N6  a disagreement of a paper in `superseded` (re-read whole, `pem.rereadmerge`) with no log line is settled by the re-read rows, not unlogged.
       N9  (Task 28, DEV-24) the backward arm's adjudicators wrote their remarks on a row under the field names `row_kept`, `row_dropped`, `row_renamed`, `row_added` and `association_row`:
           they are notes, compared with nothing, like `row` and `rows` (N4).
-      N10 (Task 28) an association column named on a PAPER ALONE, where the paper has several association rows, is the one row of the paper that has a disagreement on that column, if
+      N10 (Task 28; ONLY where `sole_row` is True, which the arm's runner sets and the registered round does not: its reading is pinned by tests/test_log_normalisation.py) an association column named on a PAPER ALONE, where the paper has several association rows, is the one row of the paper that has a disagreement on that column, if
           exactly one has; the line is then compared with that row like any other. N3 also reads a bare `exclude` or `include (...)` on `agreed:eligibility`.
     The kept log carries two internal columns, `treated` (the decision as compared) and `row_key` (the key the row is looked up by); `decision` and `key` stay as written."""
     problems, norm = [], []
@@ -811,7 +811,7 @@ def clean_log(log, disagreements, routed_papers_set, rows=None, superseded=(), e
         column = name[len("agreed:"):] if name.startswith("agreed:") else name
         rkey = index.locate(key, column)[1] if use_rows and column == name else key      # a paper-alone key for an association column, as the one row's own key
         sole = None
-        if use_rows and column == name and column in ASSOCIATION_COLUMNS and " | " not in key and rkey == key and _paper_of(key) in index.papers:
+        if sole_row and use_rows and column == name and column in ASSOCIATION_COLUMNS and " | " not in key and rkey == key and _paper_of(key) in index.papers:
             disputed = sorted({w[0] for w in wanted if w[1] == name and _paper_of(w[0]) == key and len(w[0].split(" | ")) == 3})
             sole = disputed[0] if len(disputed) == 1 and index.locate(disputed[0], column)[0] is not None else None
             rkey = sole or rkey                                                              # N10: the paper's one row that has a disagreement on this column
@@ -1070,12 +1070,12 @@ def read_retractions(path, keys):
     return retracted, int((latest["verdict"] == "unreachable").sum()), table["checked_on"].max(), problems
 
 
-def load_inputs(root=None, with_corrections=True, need_map=True, paths=None, held=(), zero_evidence=None):
+def load_inputs(root=None, with_corrections=True, need_map=True, paths=None, held=(), zero_evidence=None, sole_row=False):
     """Read and cross-check every input; return the keyword arguments of `build_tables` plus the log and the notes. ValueError, naming
     every problem found, rather than a guess. `paths` is `_paths(root)` unless the caller gives another set of the same keys (the backward arm and its top-up,
     `src/19_reconcile_backward.py`, Task 28); `held` is a set of papers the caller holds out of the india-basis coverage check because it settles them itself
     (the arm's provisional table, `pem.armhold`): a paper there is not required to have an india-basis row. `zero_evidence` replaces `pem.zerorowinclude.evidence_problems` as the
-    check of the zero-row table's evidence (the arm's, `pem.armzero`: the adjudicator did not log that paper's zero rows)."""
+    check of the zero-row table's evidence (the arm's, `pem.armzero`: the adjudicator did not log that paper's zero rows). `sole_row` switches on rule N10 of `clean_log` (the arm's only)."""
     paths = _paths(ROOT if root is None else root) if paths is None else paths
     for name in ("manifest", "agreed", "disagreements", "unrunnable") + (("map",) if need_map else ()):
         if not paths[name].exists():
@@ -1147,7 +1147,7 @@ def load_inputs(root=None, with_corrections=True, need_map=True, paths=None, hel
     unheld = {k: v for k, v in india_basis.items() if k not in set(held)} if india_basis is not None else None        # a held paper is checked against its basis row by `pem.armhold`
     india_problems = indiabasis.coverage_problems(paper_rows[~paper_rows["paper"].isin(set(held))], unheld) if india_basis is not None else []
     kept_log, log_problems, normalisation = clean_log(log, disagreements, routed_agreed | set(disagreements["paper"]), rows=rows,
-                                                      superseded=set(supersession["paper"]), exceptions=log_exceptions)
+                                                      superseded=set(supersession["paper"]), exceptions=log_exceptions, sole_row=sole_row)
     retracted, unreachable, checked, retraction_problems = read_retractions(paths["retractions"], manifest["key"])
     problems = (india_problems + log_problems + check_log_against_rows(kept_log, rows) + check_rows_against_log(kept_log, agreed, adjudicated)
                 + retraction_problems)
@@ -1162,10 +1162,10 @@ def load_inputs(root=None, with_corrections=True, need_map=True, paths=None, hel
                     "retraction_unreachable": unreachable, "retraction_checked_on": checked}
 
 
-def build(root=None) -> dict:
+def build(root=None, sole_row=False) -> dict:
     """Run the whole step and write the tables. Returns the summary counts. ValueError, nothing written, on any problem."""
     root = ROOT if root is None else root
-    kwargs, notes = load_inputs(root)
+    kwargs, notes = load_inputs(root, sole_row=sole_row)
     tables = build_tables(**kwargs)
     check_names_placed(tables.unresolved)
     status = tables.status.assign(rule_unrunnable=["yes" if p in notes["unrunnable"] else "no" for p in tables.status["paper"]])

@@ -233,7 +233,7 @@ def _reconcile_round(root, arm, source):
     paths = round_paths(root, arm)
     held_table, held = read_held(paths)
     kwargs, notes = rec.load_inputs(root, with_corrections=False, need_map=False, paths=paths, held=set(held or ()),
-                                    zero_evidence=armzero.evidence_problems)
+                                    zero_evidence=armzero.evidence_problems, sole_row=True)
     rows = kwargs["rows"]
     papers = rows[rows["row_type"] == "paper"].drop_duplicates("paper")
     problems = armhold.coverage_problems(papers, kwargs["india_basis"], held, rec.EXCLUSION_CODES)

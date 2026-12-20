@@ -9,11 +9,19 @@ synthetic roots in the registered round's layout. The registered round's own log
 import importlib
 
 import pandas as pd
+import pytest
 
 from test_log_normalisation import table_of
 from test_reconcile_runner import (ROUTED, assoc_row, build_failure, dispute, log_row, make_root, paper_row)
 
 rec = importlib.import_module("09_reconcile")
+
+
+def sole_failure(root):
+    """The failure of a build with rule N10 on (the arm's reading)."""
+    with pytest.raises(ValueError) as err:
+        rec.build(root, sole_row=True)
+    return str(err.value)
 
 
 def test_n9_a_remark_on_a_row_in_the_arms_field_names_is_a_note_and_is_compared_with_nothing(tmp_path):
@@ -45,22 +53,22 @@ def two_rows(tmp_path, log, disagreements=None):
 
 def test_n10_a_paper_alone_names_the_one_row_that_has_a_disagreement_on_that_column(tmp_path):
     root = two_rows(tmp_path, [log_row("pmid:1", "effect_measure", "none")])
-    rec.build(root)
+    rec.build(root, sole_row=True)
     table = table_of(root)
     assert table[["rule", "key", "field", "treated_as"]].values.tolist() == [["N10", "pmid:1", "effect_measure", "resolved to the one row of the paper that has a disagreement on it"]]
 
 
 def test_n10_stays_a_problem_where_the_paper_alone_does_not_name_exactly_one_disagreement(tmp_path):
     none_disputed = two_rows(tmp_path / "a", [log_row("pmid:1", "effect_measure", "none")], disagreements=[dispute("pmid:1", "state", p1="a", p2="b")])
-    assert "'pmid:1' / 'effect_measure'" in build_failure(none_disputed)
+    assert "'pmid:1' / 'effect_measure'" in sole_failure(none_disputed)
     both = [dispute("pmid:1", "effect_measure", "DDT", "haem_cancer", "association", "mean_difference", "none"),
             dispute("pmid:1", "effect_measure", "endosulfan", "parkinson", "association", "OR", "RR")]
-    assert "'pmid:1' / 'effect_measure'" in build_failure(two_rows(tmp_path / "b", [log_row("pmid:1", "effect_measure", "none")], disagreements=both))
+    assert "'pmid:1' / 'effect_measure'" in sole_failure(two_rows(tmp_path / "b", [log_row("pmid:1", "effect_measure", "none")], disagreements=both))
 
 
 def test_n10_does_not_make_a_wrong_decision_right(tmp_path):
     root = two_rows(tmp_path, [log_row("pmid:1", "effect_measure", "RR")])
-    assert "the log decides 'RR' but the row to be analysed says 'none'" in build_failure(root)
+    assert "the log decides 'RR' but the row to be analysed says 'none'" in sole_failure(root)
 
 
 def agreed_exclusion(tmp_path, decision, row):
@@ -69,7 +77,12 @@ def agreed_exclusion(tmp_path, decision, row):
 
 def test_n3_a_bare_exclude_on_an_agreed_change_takes_its_code_from_the_row_and_a_wrong_verb_stays_a_problem(tmp_path):
     root = agreed_exclusion(tmp_path / "a", "exclude", paper_row("pmid:1", eligibility="exclude", reason="review", **ROUTED))
-    rec.build(root)
+    rec.build(root, sole_row=True)
     assert table_of(root)[["rule", "field", "treated_as"]].values.tolist() == [["N3", "agreed:eligibility", "exclude review (code_from_row)"]]
     wrong = agreed_exclusion(tmp_path / "b", "exclude", paper_row("pmid:1", **ROUTED))
-    assert "is not `include` or `exclude`" in build_failure(wrong)
+    assert "is not `include` or `exclude`" in sole_failure(wrong)
+
+
+def test_n10_is_off_in_the_registered_reading_where_a_paper_alone_over_several_rows_stays_a_problem(tmp_path):
+    root = two_rows(tmp_path, [log_row("pmid:1", "effect_measure", "none")])
+    assert "'pmid:1' / 'effect_measure'" in build_failure(root)
