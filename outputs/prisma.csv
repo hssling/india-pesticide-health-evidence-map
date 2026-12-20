@@ -1,0 +1,78 @@
+section,line,n,non_english,language_unknown,note
+identification,identified:main_pubmed,1810,,,"pubmed, searched 2026-12-17; 1810 hits, 1810 retrieved; count registered"
+identification,identified:main_europepmc,1796,,,"europepmc, searched 2026-12-17; 1796 hits, 1796 retrieved; count registered"
+identification,identified:biomarker_pubmed,1230,,,"pubmed, searched 2026-12-17; 1230 hits, 1230 retrieved; count phase2_baseline"
+identification,identified:biomarker_europepmc,1143,,,"europepmc, searched 2026-12-17; 1143 hits, 1143 retrieved; count registered"
+identification,identified:handsearch,347,,,"230 journal issues listed, pesticide-matching items only (DEV-1)"
+identification,identified_raw_total,6326,,,before de-duplication
+identification,duplicates_removed,3166,,,"PMID, DOI, or title and year (pem.search.dedupe)"
+identification,identified,3160,1.0,18.0,"unique records, after de-duplication"
+screening,screened,3160,1.0,18.0,every unique record is screened twice
+screening,title_only_screened,146,0.0,0.0,no abstract held: screened on the title (a subset of screened)
+screening,excluded_title_abstract,2925,1.0,14.0,"both passes excluded it, and no adjudication kept it"
+screening,poisoning_ta_adjudicated,161,0.0,0.0,both passes excluded it and one named poisoning: read by the adjudicator
+screening,poisoning_ta_kept,7,0.0,0.0,"adjudicator kept it, so it went to full text"
+screening,poisoning_ta_excluded,154,0.0,0.0,adjudicator confirmed the exclusion
+retrieval,full_text_sought,235,0.0,4.0,"either pass kept it, or the adjudicator did"
+retrieval,retraction_check_unreachable,2,0.0,0.0,the check could not reach a required service; not treated as retracted
+retrieval,full_text_open,72,0.0,4.0,open full text obtained
+retrieval,abstract_only,127,0.0,0.0,"no open full text: extracted from the abstract, rated not_assessable, kept in the counts"
+retrieval,not_obtained_text,36,0.0,0.0,neither a usable text nor an abstract; never judged from its title
+retrieval,retrieval_failed,0,0.0,0.0,a service failed during retrieval: a pipeline fault until it is zero
+assessment,sent_to_readers,199,0.0,4.0,full text or abstract read by both readers
+assessment,retracted,1,0.0,0.0,retraction check; a retracted paper is not a study
+assessment,retracted_by_check,1,0.0,0.0,"retracted by the check, among the records sought (includes any not sent to the readers)"
+assessment,excluded_full_text,71,0.0,3.0,excluded by the eligibility rule or a reader's code (not retracted)
+assessment,excluded:acute_poisoning,5,0.0,0.0,reason for exclusion
+assessment,excluded:animal_or_in_vitro,29,0.0,2.0,reason for exclusion
+assessment,excluded:india_not_separable,1,0.0,0.0,reason for exclusion
+assessment,excluded:no_comparison,8,0.0,1.0,reason for exclusion
+assessment,excluded:not_india,2,0.0,0.0,reason for exclusion
+assessment,excluded:not_obtained_text,1,0.0,0.0,reason for exclusion
+assessment,excluded:out_of_scope_outcome,18,0.0,0.0,reason for exclusion
+assessment,excluded:review,7,0.0,0.0,reason for exclusion
+assessment,excluded_full_text_provisional,1,0.0,0.0,"of the excluded at full text: held for the author, excluded provisionally (DEV-22)"
+assessment,poisoning_total,12,0.0,0.0,papers the poisoning rule flagged and the adjudicator read
+assessment,poisoning_included,1,0.0,0.0,settled as included
+assessment,poisoning_acute_poisoning,4,0.0,0.0,settled as acute_poisoning
+assessment,poisoning_poisoning_sequelae,0,0.0,0.0,settled as poisoning_sequelae
+assessment,poisoning_other,7,0.0,0.0,"retracted, or excluded for another reason"
+included,included_papers,127,0.0,1.0,reports
+included,included_papers_abstract_only,83,0.0,0.0,reports extracted from the abstract only
+included,included_studies,119,0.0,1.0,studies (linked reports counted once); language of the primary report
+included,included_studies_main_layer,65,0.0,1.0,at least one main-layer record
+included,included_studies_biomarker_layer,67,0.0,1.0,at least one biomarker-layer record
+included,included_studies_both_layers,15,0.0,1.0,records in both layers (pem.linkage.layer_overlap)
+included,included_studies_no_record,2,0.0,0.0,"included studies with no association record (zero-row includes, DEV-22): in the studies, in neither layer"
+identification,arm_references_identified,13332,,,"from outputs/backward_log.csv: unique_references | outputs/backward_topup_log.csv: unique_references; rounds: backward 13107, backward_topup 225"
+identification,arm_candidates,1705,,,"from outputs/backward_log.csv: to_screen | outputs/backward_topup_log.csv: to_screen; rounds: backward 1684, backward_topup 21"
+screening,arm_screened,1673,,,"from outputs/backward_log.csv: after_key_dedup | outputs/backward_topup_log.csv: screened; rounds: backward 1652, backward_topup 21"
+screening,arm_excluded_at_title_abstract,1490,,,"from outputs/backward_log.csv: after_key_dedup minus data/search/records_backward.csv rows | outputs/backward_topup_log.csv: screened minus data/search/records_backward_topup_kept.csv rows; rounds: backward 1474, backward_topup 16; computed"
+screening,arm_kept,183,,,"from data/search/records_backward.csv: rows | data/search/records_backward_topup_kept.csv: rows; rounds: backward 178, backward_topup 5; full text sought"
+retrieval,arm_fulltext_not_obtained,91,,,"from data/extraction/not_obtained_backward.csv: rows | data/extraction/not_obtained_backward_topup.csv: rows; rounds: backward 87, backward_topup 4; settled absence (not_obtained_text)"
+retrieval,arm_fulltext_abstract_only,77,,,"from data/fulltext/status_backward.csv: fulltext_status | data/fulltext/status_backward_topup.csv: fulltext_status; rounds: backward 76, backward_topup 1"
+retrieval,arm_fulltext_full,15,,,"from data/fulltext/status_backward.csv: fulltext_status | data/fulltext/status_backward_topup.csv: fulltext_status; rounds: backward 15, backward_topup 0"
+assessment,arm_assessed,92,,,"from data/extraction/manifest_backward.csv: rows | data/extraction/manifest_backward_topup.csv: rows; rounds: backward 91, backward_topup 1; sent to both readers"
+assessment,arm_excluded:duplicate_text,1,,,"from data/extraction/paper_status_backward.csv: status, reason; rounds: backward 1"
+assessment,arm_excluded:insufficient_information,16,,,"from data/extraction/paper_status_backward.csv: status, reason; rounds: backward 16; 16 of them provisional, held for the author"
+assessment,arm_excluded:no_comparison,2,,,"from data/extraction/paper_status_backward.csv: status, reason; rounds: backward 2"
+assessment,arm_excluded:no_pesticide_exposure,4,,,"from data/extraction/paper_status_backward.csv: status, reason; rounds: backward 4"
+assessment,arm_excluded:not_india,2,,,"from data/extraction/paper_status_backward.csv: status, reason; rounds: backward 2"
+assessment,arm_excluded:out_of_scope_outcome,34,,,"from data/extraction/paper_status_backward.csv: status, reason; rounds: backward 33, backward_topup 1"
+assessment,arm_excluded:review,6,,,"from data/extraction/paper_status_backward.csv: status, reason; rounds: backward 6"
+assessment,arm_retracted,0,,,"from data/extraction/paper_status_backward.csv: status; rounds: backward 0, backward_topup 0"
+included,arm_included_papers,27,,,"from data/extraction/paper_status_backward.csv: status; rounds: backward 27, backward_topup 0"
+included,arm_included_papers_main_layer,8,,,"from data/extraction/records_backward.csv: layer; rounds: backward 8, backward_topup 0; papers with at least one main-layer record"
+included,arm_included_papers_biomarker_layer,21,,,"from data/extraction/records_backward.csv: layer; rounds: backward 21, backward_topup 0; papers with at least one biomarker-layer record"
+included,arm_included_papers_no_records,1,,,"from data/extraction/paper_status_backward.csv, data/extraction/records_backward.csv; rounds: backward 1, backward_topup 0; zero-row includes"
+included,arm_included_records_main_layer,12,,,"from data/extraction/records_backward.csv: layer; rounds: backward 12, backward_topup 0"
+included,arm_included_records_biomarker_layer,21,,,"from data/extraction/records_backward.csv: layer; rounds: backward 21, backward_topup 0"
+included,combined_sent_to_readers,291,,,from data/extraction/reconcile_counts_combined.csv: papers
+included,combined_excluded_full_text,136,,,from data/extraction/reconcile_counts_combined.csv: excluded
+included,combined_retracted,1,,,from data/extraction/reconcile_counts_combined.csv: retracted
+included,combined_included_papers,154,,,from data/extraction/reconcile_counts_combined.csv: included_papers
+included,combined_included_studies,139,,,from data/extraction/reconcile_counts_combined.csv: studies
+included,combined_included_records,298,,,from data/extraction/reconcile_counts_combined.csv: records
+included,combined_included_records_main_layer,184,,,from data/extraction/reconcile_counts_combined.csv: records_main_layer
+included,combined_included_records_biomarker_layer,114,,,from data/extraction/reconcile_counts_combined.csv: records_biomarker_layer
+included,combined_studies_with_papers_from_both_rounds,2,,,from data/extraction/reconcile_counts_combined.csv: studies_with_papers_from_both_rounds

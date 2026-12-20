@@ -1,0 +1,75 @@
+{
+  "n_targets": 35,
+  "n_no_study": 33,
+  "n_with_study": 2,
+  "sensitivity_class": 32,
+  "n_class_not_applicable": 24,
+  "sensitivity_class_applies_to": 11,
+  "sensitivity_biomarker": 33,
+  "sensitivity_ecological": 33,
+  "refuted": false,
+  "refuted_at": 18,
+  "layer_overlap": 17,
+  "n_studies": 133,
+  "n_abstract_only": 90,
+  "n_abstract_only_naming_tier3_target": 0,
+  "n_abstract_only_naming_gap_target": 2,
+  "n_with_study_only_via_abstract_only": 0,
+  "n_with_study_only_via_abstract_only_of": 2,
+  "abstract_only_note": "Molecule counts from abstract-only studies are lower bounds: a molecule panel that sits in a full text that is not open is not seen in the abstract, so abstract-only extraction can only lower the number of molecules named.",
+  "abstract_only_share": [
+    90,
+    133
+  ],
+  "no_study_tier3": [
+    33,
+    35
+  ],
+  "no_study_tier2": [
+    88,
+    91
+  ],
+  "n_records": 298,
+  "n_records_main_layer": 184,
+  "n_records_biomarker_layer": 114,
+  "n_records_in_a_shared_key_group": 58,
+  "n_records_unresolved": 3,
+  "retraction_check_dates": [
+    "2026-12-18",
+    "2026-12-19",
+    "2026-12-20"
+  ],
+  "n_retractions_found": 1,
+  "n_studies_all": 139,
+  "n_studies_no_record": 3,
+  "abstract_only_union": {
+    "n_studies": 139,
+    "n_abstract_only": 93,
+    "n_abstract_only_no_record_studies": 1,
+    "n_included_papers": 154,
+    "n_included_papers_abstract_only": 105,
+    "studies_share": [
+      93,
+      139
+    ]
+  },
+  "included_papers_by_source": {
+    "registered": 127,
+    "backward": 27
+  },
+  "records_by_source": {
+    "registered": 269,
+    "backward": 29
+  },
+  "studies_by_source": {
+    "registered_only": 112,
+    "backward_only": 25,
+    "both_rounds": 2,
+    "all": 139
+  },
+  "n_studies_with_papers_from_both_rounds": 2,
+  "n_included_papers_abstract_only_by_source": {
+    "registered": 83,
+    "backward": 22
+  }
+}

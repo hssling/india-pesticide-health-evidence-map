@@ -1,0 +1,6 @@
+measure,n,of,applies_to,note
+primary,33,35,,hypothesis refuted if 18 or more have a study
+sensitivity_class,32,35,11,class-only studies counted; can differ only for 11 targets whose class is a chemical class
+sensitivity_biomarker,33,35,,biomarker-layer studies counted
+sensitivity_ecological,33,35,,ecological studies counted
+tier2_primary,88,91,,"tier 2 supplement, no hypothesis"

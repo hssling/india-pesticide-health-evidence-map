@@ -1,0 +1,92 @@
+active,tier,cls,n_molecule_studies,n_class_only_studies,n_biomarker_studies,iarc_group,epa_descriptor,clp_carc,clp_stot_re_ns,who_class,ache_inhibitor,n_food_pairs_no_mrl,n_studies_abstract_only_for_molecule,n_ecological_studies
+acephate,2,organophosphate,0,5,1,,Group C--Possible Human Carcinogen.,,,II,True,5,0,0
+acetamiprid,2,neonicotinoid,0,0,1,,Not Likely To Be Carcinogenic To Humans.,,,II,False,4,0,0
+aclonifen,2,other,0,n/a,0,,,2,,U,False,1,0,0
+afidopyropen,2,other,0,n/a,0,,Suggestive Evidence Of Carcinogenic Potential.,,,,False,3,0,0
+amisulbrom,2,other,0,n/a,0,,Suggestive Evidence Of Carcinogenic Potential.,2,,U,False,2,0,0
+bifenthrin,2,pyrethroid,0,0,0,,Group C--Possible Human Carcinogen.,2,yes,II,False,7,0,0
+boscalid,2,other,0,n/a,0,,"Suggestive Evidence Of Carcinogenicity, But Not Sufficient To Assess Human Carcinogenic Potential.",,,U,False,4,0,0
+bupirimate,2,other,0,n/a,0,,,2,,III,False,4,0,0
+carbon tetrachloride,2,other,0,n/a,0,2B,,2,,,False,1,0,0
+carbosulfan,2,carbamate,0,0,0,,,,,II,True,3,0,0
+cartap hydrochloride,2,other,0,n/a,0,,,,,II,False,1,0,0
+chlorfenapyr,2,other,0,n/a,0,,"Suggestive Evidence Of Carcinogenicity, But Not Sufficient To Assess Human Carcinogenic Potential.",,,II,False,5,0,0
+chlorpyrifos,2,organophosphate,3,4,2,,Group E--Evidence Of Non-Carcinogenicity For Humans.,,,II,True,3,1,0
+clodinafop-propargyl,2,other,0,n/a,0,,Suggestive Evidence Of Carcinogenic Potential.,,,,False,6,0,0
+clomazone,2,other,0,n/a,0,,Not Likely To Be Carcinogenic To Humans.,,,II,False,1,0,0
+clothianidin,2,neonicotinoid,0,0,0,,Not Likely To Be Carcinogenic To Humans.,,,II,False,5,0,0
+copper hydroxide,2,other,0,n/a,0,,Group D--Not Classifiable As To Human Carcinogenicity.,,,II,False,7,0,0
+copper oxychloride,2,other,0,n/a,0,,Group D--Not Classifiable As To Human Carcinogenicity.,,,II,False,14,0,0
+copper sulfate,2,other,0,n/a,0,,Group D--Not Classifiable As To Human Carcinogenicity.,,,II,False,9,0,0
+cyflufenamid,2,other,0,n/a,0,,Suggestive Evidence Of Carcinogenic Potential.,,,,False,3,0,0
+cypermethrin,2,pyrethroid,0,0,0,,Group C--Possible Human Carcinogen.,,yes,II,False,3,0,0
+dazomet,2,other,0,n/a,0,,Group D--Not Classifiable As To Human Carcinogenicity.,,,II,False,1,0,0
+deltamethrin,2,pyrethroid,0,0,0,3,Not Likely To Be Carcinogenic To Humans.,,,II,False,2,0,0
+dicamba,2,other,0,n/a,0,,Not Likely To Be Carcinogenic To Humans.,,,II,False,2,0,0
+difenoconazole,2,azole,0,0,0,,Suggestive Evidence Of Carcinogenic Potential.,2,,II,False,12,0,0
+dimethenamid-p,2,other,0,n/a,0,,Group C--Possible Human Carcinogen.,,,II,False,1,0,0
+dimethoate,2,organophosphate,1,5,1,,Group C--Possible Human Carcinogen.,,,II,True,5,0,0
+emamectin benzoate,2,other,0,n/a,0,,Not Likely To Be Carcinogenic To Humans.,,yes,II,False,12,0,0
+ethaboxam,2,other,0,n/a,0,,Suggestive Evidence Of Carcinogenic Potential.,,,,False,2,0,0
+ethalfluralin,2,other,0,n/a,0,,Group C--Possible Human Carcinogen.,,,U,False,3,0,0
+ethiprole,2,other,0,n/a,0,,Suggestive Evidence Of Carcinogenic Potential.,,,U,False,1,0,0
+fenazaquin,2,other,0,n/a,0,,Not Likely To Be Carcinogenic To Humans.,,,II,False,1,0,0
+fenpyroximate,2,other,0,n/a,0,,Not Likely To Be Carcinogenic To Humans.,,,II,False,3,0,0
+fipronil,2,other,0,n/a,0,,Group C--Possible Human Carcinogen.,,,II,False,4,0,0
+flonicamid,2,other,0,n/a,0,,"Suggestive Evidence Of Carcinogenicity, But Not Sufficient To Assess Human Carcinogenic Potential.",,,II,False,7,0,0
+fluensulfone,2,other,0,n/a,0,,Suggestive Evidence Of Carcinogenic Potential.,,,II,False,4,0,0
+flumioxazin,2,other,0,n/a,0,,Not Likely To Be Carcinogenic To Humans.,,,III,False,5,0,0
+fluopicolide,2,other,0,n/a,0,,Not Likely To Be Carcinogenic To Humans.,,,U,False,5,0,0
+flupyradifurone,2,other,0,n/a,0,,Not Likely To Be Carcinogenic To Humans.,,,II,False,1,0,0
+flutriafol,2,azole,0,0,0,,Not Likely To Be Carcinogenic To Humans.,,,II,False,1,0,0
+fluxametamide,2,other,0,n/a,0,,Suggestive Evidence Of Carcinogenic Potential.,,,,False,6,0,0
+fomesafen,2,other,0,n/a,0,,,,,II,False,2,0,0
+forchlorfenuron,2,other,0,n/a,0,,Not Likely To Be Carcinogenic To Humans.,2,,,False,1,0,0
+hexaconazole,2,azole,0,0,0,,Group C--Possible Human Carcinogen.,,,III,False,7,0,0
+imazamox,2,other,0,n/a,0,,Not Likely To Be Carcinogenic To Humans.,,,III,False,3,0,0
+imidacloprid,2,neonicotinoid,0,0,1,,Group E--Evidence Of Non-Carcinogenicity For Humans.,,,II,False,12,0,0
+indoxacarb,2,other,0,n/a,0,,Not Likely To Be Carcinogenic To Humans.,,yes,II,False,2,0,0
+iprobenfos,2,organophosphate,0,5,0,,,,,II,True,6,0,0
+lambda-cyhalothrin,2,pyrethroid,1,0,0,,,,,II,False,5,1,0
+mepiquat chloride,2,other,0,n/a,0,,Not Likely To Be Carcinogenic To Humans.,,,II,False,9,0,0
+mesotrione,2,other,0,n/a,0,,Not Likely To Be Carcinogenic To Humans.,,yes,III,False,2,0,0
+metalaxyl,2,other,0,n/a,0,,Group E--Evidence Of Non-Carcinogenicity for Humans.,,,II,False,9,0,0
+metalaxyl-m,2,other,0,n/a,0,,Group E--Evidence Of Non-Carcinogenicity for Humans.,,,II,False,8,0,0
+metaldehyde,2,other,0,n/a,0,,Suggestive Evidence Of Carcinogenic Potential.,,,II,False,4,0,0
+metamitron,2,other,0,n/a,0,,Not Likely To Be Carcinogenic To Humans.,,,II,False,1,0,0
+metrafenone,2,other,0,n/a,0,,Suggestive Evidence Of Carcinogenic Potential.,,,U,False,4,0,0
+metribuzin,2,other,0,n/a,0,,Group D--Not Classifiable As To Human Carcinogenicity.,,,II,False,2,0,0
+nitenpyram,2,neonicotinoid,0,0,0,,,,,II,False,2,0,0
+oxadiargyl,2,other,0,n/a,0,,,,,,False,1,0,0
+paclobutrazol,2,azole,0,0,0,,Group D--Not Classifiable As To Human Carcinogenicity.,,,II,False,7,0,0
+paraquat,2,bipyridyl,0,0,0,,Group E--Evidence Of Non-Carcinogenicity For Humans.,,,II,False,1,0,0
+penconazole,2,azole,0,0,0,,,,,III,False,1,0,0
+pendimethalin,2,other,0,n/a,0,,Group C--Possible Human Carcinogen.,,,II,False,7,0,0
+penflufen,2,other,0,n/a,0,,Suggestive Evidence Of Carcinogenic Potential.,2,,,False,5,0,0
+permethrin,2,pyrethroid,0,0,0,3,Suggestive Evidence Of Carcinogenic Potential.,,,II,False,1,0,0
+phenthoate,2,organophosphate,0,5,0,,,,,II,True,1,0,0
+phosalone,2,organophosphate,0,5,0,,Not Likely To Be Carcinogenic To Humans.,,,II,True,3,0,0
+phosmet,2,organophosphate,0,5,0,,"Suggestive Evidence Of Carcinogenicity, But Not Sufficient",,,II,True,4,0,0
+picarbutrazox,2,other,0,n/a,0,,Suggestive Evidence Of Carcinogenic Potential.,,,,False,3,0,0
+picoxystrobin,2,other,0,n/a,0,,Suggestive Evidence Of Carcinogenic Potential.,,,III,False,5,0,0
+prochloraz,2,azole,0,0,0,,Group C--Possible Human Carcinogen.,,,II,False,5,0,0
+profenofos,2,organophosphate,0,5,2,,Group E--Evidence Of Non-Carcinogenicity For Humans.,,,II,True,6,0,0
+pydiflumetofen,2,other,0,n/a,0,,Not Likely To Be Carcinogenic To Humans.,2,,U,False,7,0,0
+pyraclostrobin,2,other,0,n/a,0,,Not Likely To Be Carcinogenic To Humans.,,,,False,4,0,0
+pyridaben,2,other,0,n/a,0,,Group E--Evidence Of Non-Carcinogenicity For Humans.,,,II,False,5,0,0
+pyriofenone,2,other,0,n/a,0,,Not Likely To Be Carcinogenic To Humans.,2,,III,False,2,0,0
+quinalphos,2,organophosphate,0,5,1,,,,,II,True,13,0,0
+sedaxane,2,other,0,n/a,0,,Suggestive Evidence Of Carcinogenic Potential.,2,,U,False,7,0,0
+spirotetramat,2,other,0,n/a,0,,Not Likely To Be Carcinogenic To Humans.,,,III,False,6,0,0
+tebuconazole,2,azole,0,0,0,,Group C--Possible Human Carcinogen.,,,II,False,11,0,0
+tebufenpyrad,2,other,0,n/a,0,,"Suggestive Evidence Of Carcinogenicity, But Not Sufficient To Assess Human Carcinogenic Potential.",,,II,False,2,0,0
+tembotrione,2,other,0,n/a,0,,Suggestive Evidence Of Carcinogenic Potential.,,,,False,1,0,0
+tetraconazole,2,azole,0,0,0,,Not Likely To Be Carcinogenic To Humans: At Doses That Do Not Cause A Mitogenic Response In The Liver.,,,II,False,5,0,0
+tetraniliprole,2,other,0,n/a,0,,Suggestive Evidence Of Carcinogenic Potential.,,,,False,9,0,0
+thiamethoxam,2,neonicotinoid,0,0,0,,Not Likely To Be Carcinogenic To Humans.,,,II,False,4,0,0
+thiram,2,dithiocarbamate,0,0,0,3,Not Likely To Be Carcinogenic To Humans.,,,II,False,3,0,0
+tolpyralate,2,other,0,n/a,0,,Suggestive Evidence Of Carcinogenic Potential.,2,,,False,1,0,0
+tricyclazole,2,other,0,n/a,0,,Not Likely To Be Carcinogenic To Humans.,,,II,False,1,0,0
+triticonazole,2,azole,0,0,0,,Not Likely To Be Carcinogenic To Humans.,,,III,False,1,0,0
+valifenalate,2,other,0,n/a,0,,Not Likely To Be Carcinogenic To Humans.,2,,,False,4,0,0
+ziram,2,dithiocarbamate,0,0,0,3,"Suggestive Evidence Of Carcinogenicity, But Not Sufficient To Assess Human Carcinogenic Potential.",,,II,False,3,0,0
