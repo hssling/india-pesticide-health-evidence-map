@@ -2,7 +2,7 @@
 
 Code and derived outputs for a study by Siddalingaiah H S.
 
-**Status:** Phase 2 complete. v0.1.0 ([10.5281/zenodo.25323584](https://doi.org/10.5281/zenodo.25323584), 17 December 2026) froze the analysis plan before any search and serves as the pre-registration; v1.0.0 (21 December 2026) adds the executed pipeline, derived outputs, figures and the deviations log (`docs/DEVIATIONS.md`). The registered result is in `outputs/headline.json`.
+**Status:** Phase 2 complete. v0.1.0 ([10.5281/zenodo.25323584](https://doi.org/10.5281/zenodo.25323584), 17 December 2026) froze the analysis plan before any search and serves as the pre-registration; v1.0.0 ([10.5281/zenodo.25463897](https://doi.org/10.5281/zenodo.25463897), 21 December 2026) adds the executed pipeline, derived outputs, figures and the deviations log (`docs/DEVIATIONS.md`). The registered result is in `outputs/headline.json`.
 
 ## Data
 
