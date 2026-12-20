@@ -24,7 +24,8 @@ over all studies, `abstract_only_union`). prisma.csv holds three parts (`pem.pri
 read from outputs/prisma_backward.csv) and the included box (`combined_*` lines, read from reconcile_counts_combined.csv); they are checked against one another.
 
 WRITES (outputs/): prisma.csv, table1.csv, table2.csv, table3.csv (the 35 tier 3 pesticides), table3_summary.csv (the primary measure
-and its three sensitivity analyses, each out of the targets), table3_tier2.csv (the supplement, with the ecological column), table4.csv
+and its three sensitivity analyses, each out of the targets, plus a fifth row for the affiliation-only sensitivity, final review
+I-2: `pem.tables.affiliation_only_sensitivity`), table3_tier2.csv (the supplement, with the ecological column), table4.csv
 and headline.json. Nothing is written unless every input is consistent and every table can be built.
 
 NOT READY WHILE RETRIEVAL IS UNFINISHED: a record whose full-text status is `retrieval_failed` (a service failed, not "no open copy")
@@ -168,7 +169,7 @@ def build_all(inputs: dict, hazard=hazard_of) -> dict:
     return {"prisma": flow_of(inputs), "table1": table1(records, inputs["pool_all"], abstract_only_studies=ao),
             "table2": table2(records, inputs["census"], abstract_only_studies=ao, hazard=hazard),
             "table3": table3(records, targets, "3", abstract_only_studies=ao, hazard=hazard),
-            "table3_summary": table3_summary(records, targets),
+            "table3_summary": table3_summary(records, targets, paper_status=inputs["paper_status"]),  # final review I-2: the affiliation-only sensitivity row
             "table3_tier2": table3(records, targets, "2", abstract_only_studies=ao, hazard=hazard),
             "table4": table4_with_unresolved(table4(records), unresolved, records), "headline": headline}
 

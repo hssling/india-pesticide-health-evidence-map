@@ -154,9 +154,31 @@ def table3(records: pd.DataFrame, targets: pd.DataFrame, tier: str = "3", *, abs
     return table
 
 
-def table3_summary(records: pd.DataFrame, targets: pd.DataFrame) -> pd.DataFrame:
+def affiliation_only_sensitivity(records: pd.DataFrame, paper_status: pd.DataFrame, targets: pd.DataFrame) -> dict:
+    """Final review I-2: the DEV-17 sensitivity analysis, computed (DEV-17(e) said it was "computable, not computed"). An `affiliation_only`
+    paper or record is one whose Indian basis rests on the author's recorded address alone (`pem.indiabasis`), not on the paper's own
+    words, NLM's indexing, or a reader's recorded answer. `n_papers` and `n_records` count those among the INCLUDED papers and the
+    association records; `n_no_study_without` is the primary measure (`pem.linkage.no_study_share`, tier 3) recomputed with every
+    affiliation_only record removed: because removing a record can only take a tier-3 molecule from "has a study" to "has none", never the
+    other way, `n_no_study_without` is always `n_no_study` or more. ValueError if either frame has no `india_basis` column."""
+    for frame, name in ((records, "records"), (paper_status, "paper_status")):
+        if "india_basis" not in frame.columns:
+            raise ValueError(f"{name} has no india_basis column: DEV-17's basis table has not been read into it")
+    if "status" not in paper_status.columns:
+        raise ValueError("paper_status has no status column")
+    n_papers = int((paper_status["status"].eq("included") & paper_status["india_basis"].eq("affiliation_only")).sum())
+    n_records = int(records["india_basis"].eq("affiliation_only").sum())
+    without = records[~records["india_basis"].eq("affiliation_only")]
+    n_no_study_without, n_targets = no_study_share(without, targets, HEADLINE_TIER)
+    return {"n_papers": n_papers, "n_included_papers": int(paper_status["status"].eq("included").sum()), "n_records": n_records,
+            "n_total_records": len(records), "n_no_study_without": n_no_study_without, "n_targets": n_targets}
+
+
+def table3_summary(records: pd.DataFrame, targets: pd.DataFrame, paper_status: pd.DataFrame | None = None) -> pd.DataFrame:
     """The primary measure (the number of the 35 tier 3 pesticides with no study) and its three sensitivity analyses, each out of
-    the targets, with the tier 2 primary measure beside them. `applies_to` is what the class analysis can differ for."""
+    the targets, with the tier 2 primary measure beside them. `applies_to` is what the class analysis can differ for. When `paper_status`
+    is given AND both frames carry `india_basis` (final review I-2; older fixture tables may not), a fifth row adds the affiliation-only
+    sensitivity (`affiliation_only_sensitivity`); otherwise the five original rows are unchanged."""
     h = headline(records, targets)
     n2, of2 = no_study_share(records, targets, "2")
     rows = [("primary", h["n_no_study"], h["n_targets"], "", f"hypothesis refuted if {REFUTED_AT} or more have a study"),
@@ -165,6 +187,11 @@ def table3_summary(records: pd.DataFrame, targets: pd.DataFrame) -> pd.DataFrame
             ("sensitivity_biomarker", h["sensitivity_biomarker"], h["n_targets"], "", "biomarker-layer studies counted"),
             ("sensitivity_ecological", h["sensitivity_ecological"], h["n_targets"], "", "ecological studies counted"),
             ("tier2_primary", n2, of2, "", "tier 2 supplement, no hypothesis")]
+    if paper_status is not None and "india_basis" in records.columns and "india_basis" in paper_status.columns:
+        s = affiliation_only_sensitivity(records, paper_status, targets)
+        rows.append(("sensitivity_without_affiliation_only", s["n_no_study_without"], s["n_targets"], s["n_papers"],
+                    f"affiliation_only papers and records removed (final review I-2): {s['n_papers']} of {s['n_included_papers']} included papers, "
+                    f"{s['n_records']} of {s['n_total_records']} records rest on author affiliation alone"))
     return pd.DataFrame(rows, columns=["measure", "n", "of", "applies_to", "note"])
 
 

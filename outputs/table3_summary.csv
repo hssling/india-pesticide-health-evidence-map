@@ -4,3 +4,4 @@ sensitivity_class,32,35,11,class-only studies counted; can differ only for 11 ta
 sensitivity_biomarker,33,35,,biomarker-layer studies counted
 sensitivity_ecological,33,35,,ecological studies counted
 tier2_primary,88,91,,"tier 2 supplement, no hypothesis"
+sensitivity_without_affiliation_only,33,35,38,"affiliation_only papers and records removed (final review I-2): 38 of 154 included papers, 70 of 298 records rest on author affiliation alone"

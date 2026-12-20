@@ -91,3 +91,15 @@ def test_pmid_25647813_is_retracted_and_the_question_says_so():
     status = pd.read_csv(ROOT / "data/extraction/paper_status.csv", dtype=str, keep_default_na=False).set_index("paper")
     assert status.at["pmid:25647813", "status"] == "retracted"
     has("the second retracted")
+
+
+def test_table3_summarys_affiliation_only_row_is_the_final_reviews_sensitivity(built):
+    """Final review I-2: DEV-17(e) said the sensitivity analysis was computable, not computed; DEV-28 computes it."""
+    s = built["table3_summary"].set_index("measure").loc["sensitivity_without_affiliation_only"]
+    assert (int(s["n"]), int(s["of"]), int(s["applies_to"])) == (33, 35, 38)
+    assert "38 of 154 included papers" in s["note"] and "70 of 298 records" in s["note"]
+    records, ps = t11.load_inputs(ROOT)["records"], t11.load_inputs(ROOT)["paper_status"]
+    import importlib as _il
+    tb = _il.import_module("pem.tables")
+    direct = tb.affiliation_only_sensitivity(records, ps, t11.targets_of(t11.load_inputs(ROOT)))
+    assert direct["n_no_study_without"] == 33 and direct["n_no_study_without"] >= 33          # removing affiliation-only records cannot lower the count below the primary 33

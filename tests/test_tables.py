@@ -6,6 +6,7 @@ import pytest
 from p12_fixtures import FULLTEXT, PAPER_STATUS, POOL, RECORDS, rec, records_frame
 
 from pem.linkage import REFUTED_AT, headline, layer_overlap
+from pem import tables as tb
 from pem.tables import abstract_only_counts, abstract_only_studies, headline_record, table1, table2, table3, table3_summary, table4
 
 TARGETS = pd.DataFrame({"active": ["ddt", "chlorpyrifos", "mancozeb", "dicofol"], "tier": ["3", "3", "3", "2"],
@@ -326,3 +327,42 @@ def test_with_two_abstract_only_studies_the_targets_resting_only_on_them_are_cou
     assert (w["n_with_study_only_via_abstract_only"], w["n_with_study_only_via_abstract_only_of"]) == (2, 4)      # mancozeb, endosulfan of four
     assert _shown_by_table3_as_only_abstract_only(r, targets, ps, ft) == 2
 
+
+
+# ---- final review I-2: the affiliation-only sensitivity (DEV-17(e) said it was "computable, not computed") ---------------------
+
+def _with_india_basis(records, bases):
+    """RECORDS with an `india_basis` column, one value per study_id (looked up by `rec`'s `study_id`)."""
+    out = records.copy()
+    out["india_basis"] = [bases.get(s, "reader") for s in out["study_id"]]
+    return out
+
+
+def test_affiliation_only_sensitivity_counts_papers_and_records_and_recomputes_the_primary_measure():
+    records = _with_india_basis(RECORDS, {"S1": "affiliation_only", "S2": "reader"})
+    ps = PAPER_STATUS.assign(india_basis=["affiliation_only", "nlm_mesh", "", "", ""])
+    s = tb.affiliation_only_sensitivity(records, ps, TARGETS)
+    assert (s["n_papers"], s["n_included_papers"]) == (1, 2)                                          # k4 only, of the 2 included papers
+    assert (s["n_records"], s["n_total_records"]) == (3, 4)                                           # S1's three records
+    without = records[~records["india_basis"].eq("affiliation_only")]
+    want, of = tb.no_study_share(without, TARGETS, tb.HEADLINE_TIER)
+    assert (s["n_no_study_without"], s["n_targets"]) == (want, of)
+
+
+def test_affiliation_only_sensitivity_raises_for_a_frame_with_no_india_basis_column():
+    with pytest.raises(ValueError, match="india_basis"):
+        tb.affiliation_only_sensitivity(RECORDS, PAPER_STATUS, TARGETS)
+    with pytest.raises(ValueError, match="india_basis"):
+        tb.affiliation_only_sensitivity(_with_india_basis(RECORDS, {}), PAPER_STATUS, TARGETS)
+
+
+def test_table3_summary_adds_the_affiliation_only_row_only_when_both_frames_carry_the_column():
+    plain = table3_summary(RECORDS, TARGETS, paper_status=PAPER_STATUS)                               # no india_basis anywhere: unchanged, no error
+    assert "sensitivity_without_affiliation_only" not in set(plain["measure"])
+    records = _with_india_basis(RECORDS, {"S1": "affiliation_only"})
+    ps = PAPER_STATUS.assign(india_basis=["affiliation_only", "", "", "", ""])
+    full = table3_summary(records, TARGETS, paper_status=ps).set_index("measure")
+    row = full.loc["sensitivity_without_affiliation_only"]
+    s = tb.affiliation_only_sensitivity(records, ps, TARGETS)
+    assert (row["n"], row["of"], row["applies_to"]) == (s["n_no_study_without"], s["n_targets"], s["n_papers"])
+    assert f"{s['n_papers']} of {s['n_included_papers']} included papers" in row["note"] and f"{s['n_records']} of {s['n_total_records']} records" in row["note"]
