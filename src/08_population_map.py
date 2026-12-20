@@ -154,23 +154,83 @@ def list_union(root=ROOT) -> pd.DataFrame:
     return union_listing(list_labels(root), population_rows(arm.included_papers(root)))
 
 
-def togetherness_changes(registered_map, union_map, registered_listed) -> pd.DataFrame:
-    """One row (COMPARISON_COLUMNS) for every pair of REGISTERED papers (`registered_listed`: paper, label) that are in one population in one map and not in the other.
-    A pair is together when their labels carry the same population_id; population ids are the grouper's own names for a session, so only the equality is compared."""
-    label_of = dict(zip(registered_listed["paper"], registered_listed["label"].map(_n)))
-    reg = {_n(a): b for a, b in zip(registered_map["label"], registered_map["population_id"])}
-    uni = {_n(a): b for a, b in zip(union_map["label"], union_map["population_id"])}
-    missing = sorted({label for label in label_of.values() if label not in reg or label not in uni})
+def pair_changes(groups_a, groups_b, papers, name_a, name_b) -> pd.DataFrame:
+    """One row (paper_a, paper_b, together_<name_a>, together_<name_b>) for every pair of `papers` that is in one group in one grouping and not in the other. `groups_a` and
+    `groups_b` map paper -> the grouping's own group id (ids are names within one session, so only equality is compared). A paper missing from either is a ValueError."""
+    papers = sorted(papers)
+    missing = [p for p in papers if p not in groups_a or p not in groups_b]
     if missing:
-        raise ValueError(f"labels absent from one of the two maps: {missing[:5]}")
-    papers = sorted(label_of)
+        raise ValueError(f"papers absent from one of the two groupings: {missing[:5]}")
+    columns = ["paper_a", "paper_b", f"together_{name_a}", f"together_{name_b}"]
     rows = []
     for i, a in enumerate(papers):
         for b in papers[i + 1:]:
-            together = (reg[label_of[a]] == reg[label_of[b]], uni[label_of[a]] == uni[label_of[b]])
+            together = (groups_a[a] == groups_a[b], groups_b[a] == groups_b[b])
             if together[0] != together[1]:
-                rows.append({"paper_a": a, "paper_b": b, "together_registered": "yes" if together[0] else "no", "together_union": "yes" if together[1] else "no"})
-    return pd.DataFrame(rows, columns=COMPARISON_COLUMNS)
+                rows.append(dict(zip(columns, [a, b, "yes" if together[0] else "no", "yes" if together[1] else "no"])))
+    return pd.DataFrame(rows, columns=columns)
+
+
+def groups_by_paper(label_map, listed) -> dict:
+    """{paper: population_id} for the papers of `listed`, through the label-keyed map."""
+    by_label = {_n(a): b for a, b in zip(label_map["label"], label_map["population_id"])}
+    missing = sorted({label for label in listed["label"] if _n(label) not in by_label})
+    if missing:
+        raise ValueError(f"labels absent from the map: {missing[:5]}")
+    return {paper: by_label[_n(label)] for paper, label in zip(listed["paper"], listed["label"])}
+
+
+def togetherness_changes(registered_map, union_map, registered_listed) -> pd.DataFrame:
+    """One row (COMPARISON_COLUMNS) for every pair of REGISTERED papers (`registered_listed`: paper, label) that are in one population in one map and not in the other.
+    A pair is together when their labels carry the same population_id; population ids are the grouper's own names for a session, so only the equality is compared."""
+    try:
+        reg, uni = groups_by_paper(registered_map, registered_listed), groups_by_paper(union_map, registered_listed)
+    except ValueError as err:
+        raise ValueError(str(err).replace("absent from the map", "absent from one of the two maps")) from None
+    return pair_changes(reg, uni, reg, "registered", "union")
+
+
+AUTHOR_CHECK_COLUMNS = ["group", "papers", "n_papers", "rounds", "n_values", "n_differ", "registered_map_kept_apart", "run1_kept_apart", "author_decision"]
+NOT_STATED = "not stated"
+
+
+def author_check_table(listed, union_groups, registered_groups, run1_groups=None) -> pd.DataFrame:
+    """One row for every group of the union grouping that holds more than one paper (AUTHOR_CHECK_COLUMNS), for the author to confirm or split.
+    `n_values` is `paper=n` for each paper from the listing's n column (blank is `not stated`); `n_differ` is `yes` when the papers' n are not all the same (a stated n and a
+    blank one differ); `registered_map_kept_apart` is `yes` when the registered-only map put two of the group's REGISTERED papers in different populations (`n/a` with fewer
+    than two); `run1_kept_apart` is the same for the first union run over the papers present in it (`n/a` with fewer than two there, `not run` without that run). `author_decision`
+    is empty: the author's answer (confirm or split) is a later, committed override, which is not built here."""
+    info = listed.set_index("paper")
+    rows = []
+    for group in sorted(set(union_groups.values())):
+        papers = sorted(p for p, g in union_groups.items() if g == group)
+        if len(papers) < 2:
+            continue
+        n = {p: (str(info.at[p, "n"]).strip() or NOT_STATED) for p in papers}
+        registered = [p for p in papers if info.at[p, "source"] == "registered"]
+        rounds = ", ".join(f"{s} {sum(info.at[p, 'source'] == s for p in papers)}" for s in SOURCES if any(info.at[p, "source"] == s for p in papers))
+
+        def apart(members, groups):
+            members = [p for p in members if p in groups]
+            return "n/a" if len(members) < 2 else ("yes" if len({groups[p] for p in members}) > 1 else "no")
+        rows.append({"group": group, "papers": "; ".join(papers), "n_papers": str(len(papers)), "rounds": rounds,
+                     "n_values": "; ".join(f"{p}={v}" for p, v in n.items()), "n_differ": "yes" if len(set(n.values())) > 1 else "no",
+                     "registered_map_kept_apart": apart(registered, registered_groups),
+                     "run1_kept_apart": "not run" if run1_groups is None else apart(papers, run1_groups), "author_decision": ""})
+    return pd.DataFrame(rows, columns=AUTHOR_CHECK_COLUMNS)
+
+
+def read_superseded(root):
+    """The first union run's grouping as {paper: group}, from data_raw/extraction/population_union/returned_superseded/*.csv, or None when there is no such folder. Read as is
+    (the file is the controller's record and is never edited); only `paper` and `group` are used."""
+    folder = _folder(root, True) / "returned_superseded"
+    files = sorted(folder.glob("*.csv")) if folder.is_dir() else []
+    if not files:
+        return None
+    frame = pd.concat([pd.read_csv(f, dtype=str, keep_default_na=False, encoding="utf-8-sig") for f in files], ignore_index=True)
+    if frame["paper"].duplicated().any():
+        raise ValueError("the superseded grouping names a paper more than once")
+    return dict(zip(frame["paper"].str.strip(), frame["group"].str.strip()))
 
 
 def _returned(root, union=False) -> pd.DataFrame:
@@ -182,14 +242,29 @@ def _returned(root, union=False) -> pd.DataFrame:
 
 
 def collect_union(root=ROOT, listed=None) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Read the union grouping (as strictly as `read_grouping`), write data/extraction/population_map_union.csv and outputs/population_union_vs_registered.csv, and return
-    (the union map, the changed pairs). `listed` is `list_union(root)` unless given (tests give it). The registered-only map is read, never written."""
+    """Read the union grouping (as strictly as `read_grouping`) and write, under `root`:
+      data/extraction/population_map_union.csv          the union map (MAP_COLUMNS)
+      outputs/population_union_vs_registered.csv        the pairs of REGISTERED papers the union groups differently from the registered-only map
+      outputs/population_union_author_check.csv         every multi-paper group of the union, for the author (AUTHOR_CHECK_COLUMNS, `author_decision` empty)
+    and, when the first, superseded run is on disk (returned_superseded/):
+      data/extraction/population_union_run1.csv         that run's grouping, paper -> group (ids only)
+      outputs/population_union_vs_run1.csv              the pairs of papers present in both runs that the two runs group differently
+    Returns (the union map, the registered comparison). `listed` is `list_union(root)` unless given (tests give it). The registered-only map is read, never written."""
+    root = Path(root)
     listed = list_union(root) if listed is None else listed
     table = read_grouping(_returned(root, union=True), listed)
-    registered_map = pd.read_csv(Path(root) / "data" / "extraction" / "population_map.csv", dtype=str, keep_default_na=False, encoding="utf-8")
-    changes = togetherness_changes(registered_map, table, listed[listed["source"] == "registered"])
-    for frame, path in ((table, Path(root) / "data" / "extraction" / "population_map_union.csv"),
-                        (changes, Path(root) / "outputs" / "population_union_vs_registered.csv")):
+    registered_map = pd.read_csv(root / "data" / "extraction" / "population_map.csv", dtype=str, keep_default_na=False, encoding="utf-8")
+    registered = listed[listed["source"] == "registered"]
+    changes = togetherness_changes(registered_map, table, registered)
+    union_groups = groups_by_paper(table, listed)
+    run1 = read_superseded(root)
+    outputs = [(table, root / "data" / "extraction" / "population_map_union.csv"), (changes, root / "outputs" / "population_union_vs_registered.csv"),
+               (author_check_table(listed, union_groups, groups_by_paper(registered_map, registered), run1), root / "outputs" / "population_union_author_check.csv")]
+    if run1 is not None:
+        both = sorted(set(run1) & set(listed["paper"]))
+        outputs += [(pd.DataFrame({"paper": sorted(run1), "group": [run1[p] for p in sorted(run1)]}), root / "data" / "extraction" / "population_union_run1.csv"),
+                    (pair_changes(run1, union_groups, both, "run1", "union"), root / "outputs" / "population_union_vs_run1.csv")]
+    for frame, path in outputs:
         path.parent.mkdir(parents=True, exist_ok=True)
         frame.to_csv(path, index=False, encoding="utf-8", lineterminator="\n")
     return table, changes

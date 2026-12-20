@@ -31,7 +31,11 @@ ARM_COMMITTED = ([f"data/extraction/{n}{sfx}.csv" for sfx in ("_backward", "_bac
                  + ["data/extraction/india_basis_backward_sources.csv", "outputs/prisma_backward.csv", "outputs/log_normalisation_backward.csv"])
 # Task 29 (DEV-25): the correction-notice check and the one table it feeds (ids, codes and dates; the PubMed and Crossref replies stay in git-ignored data_raw/)
 NOTICE_COMMITTED = ["outputs/correction_notice_check.csv", "data/extraction/correction_notices_backward.csv"]
-COMMITTED = COMMITTED + ARM_COMMITTED + NOTICE_COMMITTED
+# Task 29 (DEV-25): the union grouping, its two comparisons and the author-check list, and the combined tables (ids, group ids, counts and codes; the grouper's returned files stay in git-ignored data_raw/)
+UNION_COMMITTED = (["data/extraction/population_map_union.csv", "data/extraction/population_union_run1.csv"]
+                   + [f"data/extraction/{n}_combined.csv" for n in ("records", "paper_status", "exclusions", "reconcile_counts")]
+                   + [f"outputs/population_union_{n}.csv" for n in ("vs_registered", "vs_run1", "author_check")])
+COMMITTED = COMMITTED + ARM_COMMITTED + NOTICE_COMMITTED + UNION_COMMITTED
 LIMIT = 1000     # characters in any one cell
 VERBATIM = 15    # words in a run copied from a source
 

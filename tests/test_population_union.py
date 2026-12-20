@@ -105,6 +105,9 @@ def test_collect_union_writes_the_union_map_and_the_comparison_and_leaves_the_re
     assert list(written.columns) == pm.MAP_COLUMNS and len(written) == 3
     assert pd.read_csv(tmp_path / "outputs" / "population_union_vs_registered.csv", dtype=str)["together_union"].tolist() == ["yes"]
     assert registered_map.read_bytes() == before
+    check = pd.read_csv(tmp_path / "outputs" / "population_union_author_check.csv", dtype=str, keep_default_na=False)
+    assert list(check.columns) == pm.AUTHOR_CHECK_COLUMNS and list(check["papers"]) == ["pmid:1; pmid:2"] and list(check["run1_kept_apart"]) == ["not run"]
+    assert not (tmp_path / "outputs" / "population_union_vs_run1.csv").exists()            # no superseded run on disk: no run-1 outputs
     with pytest.raises(ValueError, match="no CSV"):
         pm.collect_union(tmp_path / "data", listed)
 

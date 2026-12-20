@@ -1,0 +1,12 @@
+group,papers,n_papers,rounds,n_values,n_differ,registered_map_kept_apart,run1_kept_apart,author_decision
+G001,pmid:21291901; pmid:21736951,2,registered 2,pmid:21291901=230; pmid:21736951=230,no,no,no,
+G002,pmid:32562175; pmid:32643432; pmid:33551103; pmid:37962435; pmid:40887174,5,registered 5,pmid:32562175=450; pmid:32643432=450; pmid:33551103=450; pmid:37962435=450; pmid:40887174=450,no,no,no,
+G003,doi:10.1200/jgo.18.76300; pmid:31807478,2,"registered 1, backward 1",doi:10.1200/jgo.18.76300=84; pmid:31807478=84,no,n/a,no,
+G004,pmid:21461159; pmid:21584215,2,registered 2,pmid:21461159=1240; pmid:21584215=989,yes,yes,yes,
+G005,pmid:21545194; pmid:23621236; pmid:24289558,3,registered 3,pmid:21545194=1791; pmid:23621236=1773; pmid:24289558=1629,yes,yes,yes,
+G006,pmid:38019237; pmid:39436919,2,registered 2,pmid:38019237=360; pmid:39436919=360,no,no,no,
+G007,pmid:38642639; pmid:39040553,2,registered 2,pmid:38642639=493; pmid:39040553=493,no,no,no,
+G008,pmid:30512980; pmid:31326030,2,registered 2,pmid:30512980=not stated; pmid:31326030=not stated,no,no,no,
+G009,pmid:21787695; pmid:23424210,2,registered 2,pmid:21787695=140; pmid:23424210=140,no,yes,no,
+G010,pmid:2739682; pmid:2911275,2,"registered 1, backward 1",pmid:2739682=97; pmid:2911275=97,no,n/a,yes,
+G011,pmid:12621077; pmid:16887377,2,registered 2,pmid:12621077=108; pmid:16887377=108,no,yes,no,
