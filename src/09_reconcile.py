@@ -122,7 +122,7 @@ from pathlib import Path
 import pandas as pd
 
 from import_guard import assert_pem_is_local
-from pem import correctionnotice, eligibilityoverride, indiabasis, linkage, rereadmerge, zerorowinclude
+from pem import correctionnotice, eligibilityoverride, indiabasis, linkage, rereadmerge, robredo, zerorowinclude
 from pem.adjudicationlog import public_log
 from pem.check import VERIFY_FIELDS, _cell, verify_compare
 from pem.evidence import (_FULLTEXT_RANK, _REPORT_RANK, ASSOCIATION_COLUMNS, BIOMARKER_GROUPS, EXTRACT_COLUMNS, OUTCOME_GROUPS,
@@ -451,7 +451,7 @@ def _problems_raise(problems):
 
 
 def build_tables(rows, population_map=None, *, adjudicated=(), corrections=None, settlements=None, retracted=None, india_basis=None,
-                 overrides=None, zero_rows=None, notices=None) -> Tables:
+                 overrides=None, zero_rows=None, notices=None, rob_redo=None) -> Tables:
     """Everything derived from the settled rows (EXTRACT_COLUMNS, both row types, optionally a `year` on paper rows).
 
     `adjudicated` is the set of papers whose rows are the adjudicator's; `retracted` maps paper -> retraction signal; `india_basis` is the lookup that
@@ -510,7 +510,7 @@ def build_tables(rows, population_map=None, *, adjudicated=(), corrections=None,
                           .assign(population=paper_rows["population_id"]))
     linked["population"] = linked["population_label"]
     linked = linked.set_index("paper")
-    base.records, extra = _records(assoc, linked, problems)
+    base.records, extra = _records(assoc, linked, problems, rob=rob_redo)
     _problems_raise(problems)
     check_records(base.records)
     resolved = base.records[base.records["level"] != UNRESOLVED]
@@ -544,8 +544,13 @@ def _text_read(paper) -> str:
     return "abstract_only" if _n(paper["report_type"]) == "conference_abstract" else paper["fulltext_status"]
 
 
-def _records(assoc, linked, problems):
-    """(records, number of records that share a (study, level, pesticide, outcome group) key with another record from the same paper)."""
+def _records(assoc, linked, problems, rob=None):
+    """(records, number of records that share a (study, level, pesticide, outcome group) key with another record from the same paper).
+
+    `rob` (Task 33, DEV-30; `pem.robredo.read_lookup`) is the risk-of-bias redo's final rating of each key item, paper -> item -> rating: laid over the paper's three `rob_*` cells before the tier is
+    computed, as a correction is laid over a row; None or {} changes nothing."""
+    if rob:
+        linked = robredo.apply(linked, rob)
     study = linked["study_id"]
     order = linked.assign(_rank=lambda t: list(zip(~t["primary"], t["report_type"].map(_REPORT_RANK), t["fulltext_status"].map(_FULLTEXT_RANK),
                                                     -pd.to_numeric(t["year"], errors="coerce").fillna(0), t.index)))["_rank"]
@@ -596,11 +601,11 @@ def _records(assoc, linked, problems):
 
 
 def reconcile_studies(papers, population_map, *, adjudicated=(), corrections=None, settlements=None, retracted=None, india_basis=None,
-                      overrides=None, zero_rows=None) -> pd.DataFrame:
+                      overrides=None, zero_rows=None, rob_redo=None) -> pd.DataFrame:
     """The association records (RECORD_FILE_COLUMNS) of the studies in `papers`: extraction rows of both kinds, from which the rule picks
     the included papers. See `build_tables` for the arguments."""
     return build_tables(papers, population_map, adjudicated=adjudicated, corrections=corrections, settlements=settlements,
-                        retracted=retracted, india_basis=india_basis, overrides=overrides, zero_rows=zero_rows).records
+                        retracted=retracted, india_basis=india_basis, overrides=overrides, zero_rows=zero_rows, rob_redo=rob_redo).records
 
 
 # ---- the files -------------------------------------------------------------------------------------------------------
@@ -1183,7 +1188,7 @@ def load_inputs(root=None, with_corrections=True, need_map=True, paths=None, hel
               "population_map": _read(paths["map"]) if need_map else None,
               "corrections": _read(paths["corrections"]) if with_corrections and paths["corrections"].exists() else None,
               "settlements": _read(paths["settlements"]) if paths["settlements"].exists() else None, "india_basis": india_basis, "overrides": overrides,
-              "zero_rows": zero_rows}
+              "zero_rows": zero_rows, "rob_redo": robredo.read_lookup(ROOT if root is None else root)}      # data/extraction/rob_redo_items.csv (Task 33, DEV-30); absent: nothing is redone
     return kwargs, {"log": kept_log, "normalisation": normalisation, "unrunnable": set(unrunnable["paper"]), "manifest": manifest, "routes": routes, "supersession": supersession,
                     "retraction_unreachable": unreachable, "retraction_checked_on": checked}
 

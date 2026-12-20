@@ -329,7 +329,7 @@ def _reconcile_round(root, arm, source):
     unresolved = assoc[assoc["level"] == rec.UNRESOLVED]
     unresolved = unresolved.assign(record_id=unresolved["row_id"])[rec.UNRESOLVED_COLUMNS].assign(source=source).reset_index(drop=True)
     problems = []
-    records, _ = rec._records(assoc, _linked_alone(tables.included_papers), problems)
+    records, _ = rec._records(assoc, _linked_alone(tables.included_papers), problems, rob=kwargs.get("rob_redo"))
     if problems:
         raise ValueError("; ".join(problems))
     rec.check_records(records)

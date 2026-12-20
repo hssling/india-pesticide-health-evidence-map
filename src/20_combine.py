@@ -28,7 +28,7 @@ from pathlib import Path
 import pandas as pd
 
 from import_guard import assert_pem_is_local
-from pem import linkage, popoverride
+from pem import linkage, popoverride, robredo
 from pem.evidence import link_reports
 
 rec = importlib.import_module("09_reconcile")
@@ -60,10 +60,11 @@ def link_union(paper_rows, population_map) -> pd.DataFrame:
     return linked.set_index("paper")
 
 
-def combined_records(assoc, linked) -> tuple:
-    """(records with a `source` column, the number of records that share a key with another record from the same paper) over BOTH rounds' association rows."""
+def combined_records(assoc, linked, rob=None) -> tuple:
+    """(records with a `source` column, the number of records that share a key with another record from the same paper) over BOTH rounds' association rows. `rob` is the risk-of-bias redo's
+    lookup (`pem.robredo.read_lookup`, Task 33, DEV-30), laid over the papers' key-item ratings before the tiers are computed; None changes nothing."""
     problems = []
-    records, shared = rec._records(assoc, linked, problems)
+    records, shared = rec._records(assoc, linked, problems, rob=rob)
     if problems:
         raise ValueError("; ".join(problems))
     rec.check_records(records)
@@ -101,17 +102,27 @@ def arm_round(table) -> pd.DataFrame:
     return table.assign(source="backward")
 
 
-def build(root=None) -> dict:
-    """Write the combined tables and return the counts. ValueError, nothing written, on any problem."""
-    root = Path(ROOT if root is None else root)
+def combined_inputs(root) -> tuple:
+    """(papers, association rows, linked) of the two rounds together, before any record is built: the step `build` and the risk-of-bias redo (`21_rob_redo.py`) share. ValueError on a problem."""
+    root = Path(root)
     registered, arms = round_inputs(root)
     papers = pd.concat([registered.included_papers.assign(source="registered")] + [t.included_papers.assign(source="backward") for t in arms], ignore_index=True)
     assoc = pd.concat([registered.assoc_rows] + [t.assoc_rows for t in arms], ignore_index=True)
     if not papers["paper"].is_unique:
         raise ValueError(f"a paper is included in both rounds: {sorted(papers.loc[papers['paper'].duplicated(), 'paper'])}")
     union_map = popoverride.apply(read_committed(root, "population_map_union.csv"), papers[["paper", "population"]], popoverride.read_table(root))      # the author's answers (DEV-29), over the grouper's own map
-    linked = link_union(papers, union_map)
-    records, shared = combined_records(assoc, linked)
+    return papers, assoc, link_union(papers, union_map)
+
+
+def build(root=None) -> dict:
+    """Write the combined tables and return the counts. ValueError, nothing written, on any problem."""
+    root = Path(ROOT if root is None else root)
+    papers, assoc, linked = combined_inputs(root)
+    rob = robredo.read_lookup(root)                  # data/extraction/rob_redo_items.csv (Task 33, DEV-30); absent: nothing is redone
+    gone = robredo.stale(rob, papers["paper"])
+    if gone:
+        raise ValueError(f"rob_redo_items.csv holds papers that are not included papers of the combined set: {gone[:5]}")
+    records, shared = combined_records(assoc, linked, rob=rob)
     status = pd.concat([read_committed(root, "paper_status.csv").assign(source="registered"),
                         arm_round(read_committed(root, "paper_status_backward.csv")).assign(study_id="")], ignore_index=True)
     included = set(status.loc[status["status"] == "included", "paper"])
