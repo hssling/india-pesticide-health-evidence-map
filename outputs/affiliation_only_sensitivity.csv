@@ -1,0 +1,5 @@
+measure,n,of,note
+included_papers_affiliation_only,38,157,"an included paper or an association record whose India basis rests on the author's recorded address alone (pem.indiabasis, DEV-17)"
+association_records_affiliation_only,70,301,"an included paper or an association record whose India basis rests on the author's recorded address alone (pem.indiabasis, DEV-17)"
+tier3_no_study_primary,33,35,"the primary measure: tier 3 pesticides with no included study (table3_summary.csv, primary)"
+tier3_no_study_without_affiliation_only,33,35,"the primary measure with every affiliation-only record removed (table3_summary.csv, sensitivity_without_affiliation_only)"

@@ -1,0 +1,6 @@
+stage,round,n,n_agree,percent,kappa,basis
+full_text_eligibility,registered,198,190,95.9596,0.9127,include or exclude as coded by both readers: data/extraction/pass1.csv and pass2.csv (pem.armflow.both_decided)
+full_text_eligibility,citation_arm,72,62,86.1111,0.6886,"as above, the arm's first round: data/extraction/pass1_backward.csv and pass2_backward.csv (the figure the paper quotes; reconcile_counts_backward.csv agrees)"
+full_text_eligibility,citation_arm_topup,1,1,100.0000,,the top-up round: pass1_backward_topup.csv and pass2_backward_topup.csv (one paper decided by both; kappa has no value)
+full_text_eligibility,citation_arm_both_rounds,73,63,86.3014,0.6907,the two rounds of the arm together
+title_abstract_screen,citation_arm,1652,1585,95.9443,0.7462,"from the 2x2 counts DEV-14(f) recorded (111 kept by both, 20 by pass 1 alone, 47 by pass 2 alone, 1,652 screened); the record-level passes of this screen are not committed, so this row is computed from those counts"
