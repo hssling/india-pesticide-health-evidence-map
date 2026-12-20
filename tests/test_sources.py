@@ -112,11 +112,11 @@ def test_citation_readme_and_zenodo_metadata_agree_on_title_version_date_and_key
     import re
     import yaml
     cff = yaml.safe_load((ROOT / "CITATION.cff").read_text(encoding="utf-8"))
-    meta = json.loads((ROOT / "zenodo_meta_v0.1.0.json").read_text(encoding="utf-8"))
+    meta = json.loads((ROOT / "zenodo_meta_v1.0.0.json").read_text(encoding="utf-8"))
     readme_title = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()[0].removeprefix("# ")
     assert cff["title"] == readme_title and meta["title"].startswith(cff["title"])
     assert "unregulated" not in cff["title"] and cff["title"].endswith("linked to the pesticide register")
-    assert cff["version"] == meta["version"] == "0.1.0"
+    assert cff["version"] == meta["version"] == "1.0.0"  # v0.1.0 metadata stays as the record of the protocol deposit
     assert str(cff["date-released"]) == meta["publication_date"]
     if "doi" in cff:  # added on deposit day, never invented before Zenodo issues it
         assert re.fullmatch(r"10\.5281/zenodo\.\d+", cff["doi"])
@@ -131,6 +131,6 @@ def test_citation_readme_and_zenodo_metadata_agree_on_title_version_date_and_key
 # the public text files are checked for it, here and in the other places a reader meets the title.
 def test_public_text_has_no_a_before_evidence():
     import re
-    for name in ("zenodo_meta_v0.1.0.json", "README.md", "CITATION.cff", "docs/ANALYSIS_PLAN.md", "docs/SCREENING_PROTOCOL.md"):
+    for name in ("zenodo_meta_v0.1.0.json", "zenodo_meta_v1.0.0.json", "README.md", "CITATION.cff", "docs/ANALYSIS_PLAN.md", "docs/SCREENING_PROTOCOL.md"):
         text = (ROOT / name).read_text(encoding="utf-8")
         assert not re.search(r"\ba evidence\b", text, re.I), name
