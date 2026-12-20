@@ -355,7 +355,7 @@ def test_the_committed_table_has_its_columns_holds_no_prose_and_matches_the_figu
     assert len(entry) == 1 and "merge_reread" not in entry[0]
     # DEV-20 counted the lines it read on 19 December. The targeted round (DEV-21, Task 25) adds the lines of its two re-read papers (pmid:23543683, pmid:29450776: 12 N4 and
     # 1 N6, listed in DEV-21's completion), which DEV-20's figures do not include: they are checked on the lines of every other paper.
-    from measured_on_129 import LEFT
+    LEFT = ("pmid:23543683", "pmid:29450776")          # the two papers of DEV-21's targeted round: it is DEV-20's figures that predate them, not a 129-based figure
     older = table[~table["key"].map(lambda key: key.split("|")[0].strip()).isin(LEFT)]
     assert table.drop(older.index)["rule"].value_counts().to_dict() == {"N4": 12, "N6": 1}
     counts = older["rule"].value_counts()

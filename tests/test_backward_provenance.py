@@ -1,7 +1,7 @@
 """Phase 2, Task 19, part A: the backward arm's fetch-and-prefilter step is in the repository (src/14g_backward_provenance.py).
 
 WHICH OF THESE RUN ON A CLEAN CHECKOUT. Every test that builds its own world in tmp_path runs there: all but two. The exceptions,
-`test_the_rebuild_reproduces_the_committed_candidates_file` and `test_the_shipped_rule_drops_none_of_the_129_included_papers`, read data_raw/ (git-ignored) and SKIP on a clean checkout: they do not protect CI. The published ablation and country figures are pinned on a clean checkout by tests/test_prefilter_figures_pinned.py.
+`test_the_rebuild_reproduces_the_committed_candidates_file` and `test_the_shipped_rule_drops_none_of_the_127_included_papers`, read data_raw/ (git-ignored) and SKIP on a clean checkout: they do not protect CI. The published ablation and country figures are pinned on a clean checkout by tests/test_prefilter_figures_pinned.py.
 The topical rule was NOT recovered: the shipped one is the registered vocabulary, unedited, and disagrees with the record on 90 rows; the replay test pins how far it agrees (1,967 of 2,057). The top-up (part B)
 is tested in tests/test_backward_topup.py, which also uses this file's fixtures."""
 import importlib
@@ -229,26 +229,25 @@ def test_the_committed_list_of_the_ninety_disagreements_is_the_list_replay_write
 
 @pytest.mark.skipif(not (ROOT / "data_raw" / "screening" / "batches" / "pass1").exists() or not (ROOT / "data_raw" / "extraction").exists(),
                     reason="data_raw/ is git-ignored: absent from a clean checkout, so this test does not run in CI")
-def test_the_shipped_rule_drops_none_of_the_129_included_papers():
+def test_the_shipped_rule_drops_none_of_the_127_included_papers():
     """SKIPS on a clean checkout, where tests/test_prefilter_figures_pinned.py pins the same numbers (document <-> committed outputs/backward_topical_ablation.csv)
     and this test is the recomputation behind them. The one reproducible figure for the prefilter's recall (DEV-14, DEV-15), and a weak one: low power and partly circular
-    (the 129 were found by searches built on the same vocabulary), insensitive to removing three of the four term groups, and near-guaranteed by the
+    (the included papers were found by searches built on the same vocabulary), insensitive to removing three of the four term groups, and near-guaranteed by the
     rule's permissiveness. It is the only measurement there is, and it does not validate the filter."""
     import glob
     import re
-    from measured_on_129 import with_left
-    included = with_left(prov.source_papers(prov.load_included(ROOT)))          # the 129 DEV-14 and DEV-15 measured: the two the targeted round excluded are put back
+    included = prov.source_papers(prov.load_included(ROOT))          # the 127 since the targeted round (DEV-21); DEV-14 and DEV-15 measured the 129 (addendum of 20 December)
     index = pd.read_csv(ROOT / "data" / "screening" / "batch_index.csv", dtype=str, keep_default_na=False)
     key_of = dict(zip(index.loc[index["pass"] == "1", "batch_id"], index.loc[index["pass"] == "1", "key"]))
     stored = {}
     for path in sorted(glob.glob(str(ROOT / "data_raw" / "screening" / "batches" / "pass1" / "*.txt"))):
         for m in re.finditer(r"### (R\d+)\nT: ([^\n]*)\nA: (.*?)(?=\n### R|\Z)", Path(path).read_text(encoding="utf-8"), re.S):
             stored[key_of[m[1]]] = (m[2], "" if m[3].strip() == "(no abstract)" else m[3])
-    assert len(included) == 129 and all(p in stored for p in included), "every included paper has a stored title and abstract"
+    assert len(included) == 127 and all(p in stored for p in included), "every included paper has a stored title and abstract"
     verdicts = [prov.topical_verdict(*stored[p]) for p in included]
     assert verdicts.count(prov.DROP) == 0
-    assert verdicts.count(prov.KEEP_NO_ABSTRACT) == 2 and verdicts.count(prov.KEEP_TOPICAL) == 127, "127 tested on an abstract, 2 kept untested"
-    # ... and HOW LITTLE that 0 says: removing any one of three of the four term groups still gives 0, and the cancer group alone drops 88. The figure is
+    assert verdicts.count(prov.KEEP_NO_ABSTRACT) == 2 and verdicts.count(prov.KEEP_TOPICAL) == 125, "125 tested on an abstract, 2 kept untested"
+    # ... and HOW LITTLE that 0 says: removing any one of three of the four term groups still gives 0, and the cancer group alone drops 87. The figure is
     # insensitive to losing the pesticide, neurological or biomarker group, and the rule's permissiveness makes a 0 near-guaranteed (it keeps 1,219 of
     # 1,584 testable candidates). The named-term tests and the deposit comparison, not this figure, guard the vocabulary.
     import yaml
@@ -261,4 +260,4 @@ def test_the_shipped_rule_drops_none_of_the_129_included_papers():
         return sum(1 for p in included if stored[p][1].strip() and not pattern.search(f"{stored[p][0]} {stored[p][1]}"))
 
     assert {g: dropped([x for x in groups if x != g]) for g in groups} == {"pesticides": 0, "cancers": 2, "neurological": 0, "biomarkers": 0}
-    assert {g: dropped([g]) for g in groups} == {"pesticides": 2, "cancers": 88, "neurological": 93, "biomarkers": 52}
+    assert {g: dropped([g]) for g in groups} == {"pesticides": 2, "cancers": 87, "neurological": 91, "biomarkers": 52}

@@ -404,12 +404,19 @@ def test_the_figures_deviations_states_are_the_figures_of_the_committed_table():
     row = next(line for line in DOC.splitlines() if line.startswith("| DEV-17 |"))
     assert re.search(r"the other 34 \((\d+) abstract-only, (\d+) full text\)", row).groups() == ("31", "3")
     assert "**6 of the 34 carry India in the paper's own words or in NLM's indexing**" in row and f"**{n_affiliation} rest on author affiliation alone**" in row
-    stated = [tuple(int(x) for x in m.groups()) for m in re.finditer(r"(\d+) of the (\d+) included papers rest on author affiliation alone", DOC)]
-    # every statement of the figure, DEV-14 and DEV-15 included, is the table's count of affiliation-only papers, over the 129 included when it was made. The targeted round
-    # (DEV-21) excluded two papers, neither in the table, so the numerator stands and the denominator is now 127: the entries still say 129 (a stale figure the controller corrects)
-    from measured_on_129 import LEFT, check
-    check()
-    assert stated and set(stated) == {(n_affiliation, n_included + len(LEFT))} and not set(LEFT) & set(table["paper"])
+    figure = r"(\d+) of the (\d+) included papers rest on author affiliation alone"
+    marker = "**20 December 2026 (DEV-22): the included set is now 127.**"
+    head, *addenda = DOC.split(marker)
+    assert len(addenda) == 4, "one addendum each in DEV-14, DEV-15, DEV-17 and DEV-19 (Task 26)"
+    # the two papers the targeted round (DEV-21) excluded, neither in the table: the numerator stands and only the denominator moves (129 -> 127)
+    left = ("pmid:23543683", "pmid:29450776")
+    assert set(left) <= set(included.loc[included["eligibility"] == "exclude", "paper"]) and not set(left) & set(table["paper"])
+    # every statement written on 18-19 December (DEV-14, DEV-15, DEV-17) is the table's count over the 129 included when it was made, and is left as written ...
+    historical = [tuple(int(x) for x in m.groups()) for m in re.finditer(figure, head)]
+    assert historical and set(historical) == {(n_affiliation, n_included + len(left))}
+    # ... and each dated addendum states it over the 127 the included set now holds
+    stated = [tuple(int(x) for x in m.groups()) for m in re.finditer(figure, "".join(addenda))]
+    assert len(stated) >= 3 and set(stated) == {(n_affiliation, n_included)}
     assert "26 abstract-only, 2 full text" in row and "5 by the `India` MeSH descriptor" in row and "A first pass that matched the terms as substrings counted 7 and 27" in row
 
 
