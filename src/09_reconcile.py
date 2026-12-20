@@ -319,7 +319,7 @@ def _apply_corrections(assoc, corrections, problems):
         return assoc
     assoc = assoc.copy()
     index = {rid: i for i, rid in zip(assoc.index, assoc["row_id"])}
-    seen = set()
+    seen, moved = set(), {}
     for c in corrections.to_dict("records"):
         parts = [p.strip() for p in c["record_id"].split(" | ")]
         rid, name = (row_id(*parts) if len(parts) == 3 else c["record_id"].strip()), c["field"].strip()
@@ -339,6 +339,8 @@ def _apply_corrections(assoc, corrections, problems):
         else:
             decision = c["decision"].strip()
             if decision.lower() != "none":
+                if name == "direction" and _cell(assoc.at[index[rid], name]) != _cell(decision):
+                    moved[rid] = decision                  # the rule that decided it follows, below (Task 30 step 3b, DEV-26)
                 assoc.at[index[rid], name] = decision
             elif name in BLANK_WHEN_NONE:
                 assoc.at[index[rid], name] = ""          # `none` means "the paper prints no value"
@@ -346,7 +348,21 @@ def _apply_corrections(assoc, corrections, problems):
                 assoc.at[index[rid], name] = "none"       # `none` IS the controlled value of a paper that reports no measure
             else:
                 problems.append(f"corrections: {rid} / {name}: `none` is not a value of {name}; give the direction the paper reports")
+    for rid in moved:
+        assoc.at[index[rid], "direction_rule"] = _rule_after_direction_change(assoc.loc[index[rid]], moved[rid])
     return assoc
+
+
+def _rule_after_direction_change(row, direction) -> str:
+    """The `direction_rule` a corrected `direction` leaves on its row, as the rule's own consequence (`pem.evidence.direction_rule_problem`; Task 30 step 3b, DEV-26): a new direction of
+    mixed or not_reported is `not_applicable`; a row that WAS `not_applicable` and is now a direction again is `interval` when both interval ends are printed (after every correction of
+    the row) and `authors` when not; any other row keeps its rule. `row` carries the corrected values."""
+    old = str(row["direction_rule"]).strip()
+    if direction.strip().lower() in ("mixed", "not_reported"):
+        return "not_applicable"
+    if old == "not_applicable":
+        return "interval" if str(row["ci_low"]).strip() and str(row["ci_high"]).strip() else "authors"
+    return old
 
 
 def _resolve_names(assoc, settlements, problems):

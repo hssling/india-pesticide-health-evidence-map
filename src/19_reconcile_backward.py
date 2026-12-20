@@ -81,7 +81,8 @@ def arm_vocabulary():
 
 
 def round_paths(root, arm) -> dict:
-    """The key set `09_reconcile.load_inputs` reads, for one round: the arm's files (`pem.arms.names`), no re-read, no verification corrections, no name settlements."""
+    """The key set `09_reconcile.load_inputs` reads, for one round: the arm's files (`pem.arms.names`), no re-read, no name settlements. `corrections` is the round's verification corrections
+    (`data/verification/corrections<suffix>.csv`, written by `10_verify.py --arm collect`, settled by the adjudicator, Task 30, DEV-26): read when the file exists, as the registered round's is."""
     root, names = Path(root), arms.names(arm)
     sfx, ex = names.suffix, Path(root) / OUT
     return {"manifest": ex / f"manifest{sfx}.csv", "agreed": ex / f"agreed{sfx}.csv", "disagreements": ex / f"disagreements{sfx}.csv",
@@ -239,13 +240,15 @@ def reconcile_round(root, arm, source):
         return _reconcile_round(root, arm, source)
 
 
-def round_tables(root, arm, notices=True):
+def round_tables(root, arm, notices=True, corrections=True):
     """(tables, kwargs, notes, held) of one round, before any record is built: `09_reconcile.build_tables` over the round's rows without its provisional holds. The
-    `tables.included_papers` are the arm's included papers (Task 29 lists them for the union grouping); `_reconcile_round` builds the arm's tables from the same call. `notices`: apply `data/extraction/correction_notices_backward.csv` (DEV-25: an included paper that is a correction notice is excluded); False for the check that finds them."""
+    `tables.included_papers` are the arm's included papers (Task 29 lists them for the union grouping); `_reconcile_round` builds the arm's tables from the same call. `notices`: apply `data/extraction/correction_notices_backward.csv` (DEV-25: an included paper that is a correction notice is excluded); False for the check that finds them.
+    `corrections` (Task 30, DEV-26): apply `data/verification/corrections<suffix>.csv` when it exists, through `09_reconcile._apply_corrections` exactly as the registered round does (a stale or undecided correction stops the run); with the file absent the tables are what they were
+    before Task 30. False gives the rows BEFORE any correction, which is what `10_verify.py --arm` sends to the verifier and what a correction is checked against (`assoc_rows`)."""
     root = Path(root)
     paths = round_paths(root, arm)
     held_table, held = read_held(paths)
-    kwargs, notes = rec.load_inputs(root, with_corrections=False, need_map=False, paths=paths, held=set(held or ()),
+    kwargs, notes = rec.load_inputs(root, with_corrections=corrections, need_map=False, paths=paths, held=set(held or ()),
                                     zero_evidence=armzero.evidence_problems, sole_row=True)
     rows = kwargs["rows"]
     papers = rows[rows["row_type"] == "paper"].drop_duplicates("paper")
@@ -265,12 +268,12 @@ def round_tables(root, arm, notices=True):
 
 def included_papers(root=None, notices=True) -> pd.DataFrame:
     """The arm's included papers (the arm and its top-up), the `09_reconcile` paper rows with a `source` column, in round order: what is a study at this point, with
-    the provisional holds left out. Never read from the committed tables."""
+    the provisional holds left out. Never read from the committed tables. Read without the verification corrections, as `08_population_map.py` reads the registered round's: a correction never changes which papers are included."""
     root = Path(ROOT if root is None else root)
     frames = []
     for source, arm in ROUNDS:
         with arm_vocabulary():
-            tables = round_tables(root, arm, notices)[0]
+            tables = round_tables(root, arm, notices, corrections=False)[0]
         frames.append(tables.included_papers.assign(source=source))
     return pd.concat(frames, ignore_index=True)
 

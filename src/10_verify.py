@@ -3,6 +3,8 @@
 Run (NOT with -I: isolated mode ignores PYTHONPATH and drops the script folder from sys.path, so `import pem` fails):
   PYTHONPATH=src python src/10_verify.py            write the verifier's prompt files and data/verification/rows.csv
   PYTHONPATH=src python src/10_verify.py collect    read the verdicts, compare by code, write data/verification/corrections.csv
+  PYTHONPATH=src python src/10_verify.py --arm            the same for the backward-citation arm's rows (Task 30, DEV-26), into files of its own
+  PYTHONPATH=src python src/10_verify.py --arm collect
 
 WHAT IS VERIFIED. Every association row of every paper that is a study (09_reconcile.py's decisions, BEFORE any correction), not only
 the rows that print an estimate: the plan verifies "every extracted effect estimate and direction", and a row without an estimate still has
@@ -25,6 +27,13 @@ counted); an `unverifiable` record is listed on all five fields. Every remaining
 answer, and `to_adjudicate.csv` gives the verifier's own rows (with `where`) for the same items. 09_reconcile.py refuses any correction
 that has no decision, so a disagreement cannot be left unsettled by accident. A corrections.csv that already holds decisions is never
 overwritten.
+
+THE BACKWARD ARM (`--arm`, Task 30, DEV-26). The arm was reconciled with verification off (`19_reconcile_backward.round_tables(corrections=False)`), so its rows were never verified. `--arm` is the SAME code, the same
+frozen docs/prompts/verify.md, the same strict reading and the same comparison by `pem.check.verify_compare`; only the paths and the row source differ. The rows are the arm's included association rows BEFORE any
+correction, from `19_reconcile_backward.round_tables(corrections=False)` (the reading code itself, not the committed CSVs), `record_id` = `09_reconcile.row_id`; the papers are `07_extract_batches.load_papers(root, arm=True)`.
+The paths take the suffix `_backward`: data/verification/{rows,corrections,to_adjudicate}_backward.csv, data_raw/verification/batches_backward/ and returned_backward/. A round with no included paper (the top-up
+has none) is skipped; a top-up that DID have included rows is refused, because `19_reconcile_backward` would read its corrections from corrections_backward_topup.csv, which this mode does not write. The registered
+mode (no `--arm`) is unchanged.
 """
 import csv
 import importlib
@@ -45,14 +54,16 @@ ROWS_COLUMNS = ["record_id", "paper", "pesticide_as_named", "outcome_text", "eff
 VERDICT_COLUMNS = ["record_id", "paper", "verdict", "field", "extracted", "paper_value", "where"]
 VERDICTS = ("ok", "wrong", "unverifiable")
 UNVERIFIABLE = "unverifiable"
-USAGE = "usage: PYTHONPATH=src python src/10_verify.py  |  PYTHONPATH=src python src/10_verify.py collect"
+USAGE = "usage: PYTHONPATH=src python src/10_verify.py [--arm]  |  PYTHONPATH=src python src/10_verify.py [--arm] collect"
+SUFFIX = {False: "", True: "_backward"}               # the arm's files are the registered round's with this suffix
 
 
-def _paths(root):
-    root = Path(root)
-    return {"rows": root / "data" / "verification" / "rows.csv", "corrections": root / "data" / "verification" / "corrections.csv",
-            "to_adjudicate": root / "data" / "verification" / "to_adjudicate.csv",
-            "batches": root / "data_raw" / "verification" / "batches", "returned": root / "data_raw" / "verification" / "returned"}
+def _paths(root, arm=False):
+    """The files of one mode: the registered round's, or (`arm`) the backward arm's, the same names with the suffix `_backward`."""
+    root, sfx = Path(root), SUFFIX[bool(arm)]
+    return {"rows": root / "data" / "verification" / f"rows{sfx}.csv", "corrections": root / "data" / "verification" / f"corrections{sfx}.csv",
+            "to_adjudicate": root / "data" / "verification" / f"to_adjudicate{sfx}.csv",
+            "batches": root / "data_raw" / "verification" / f"batches{sfx}", "returned": root / "data_raw" / "verification" / f"returned{sfx}"}
 
 
 def _read(path):
@@ -78,18 +89,43 @@ def verify_prompt(paper, rows) -> str:
     return f"{protocol}\n\n---\n\nThe rows to verify for this paper:\n\n{table}\n---\n\n### {key}\n{body}"
 
 
-def write_batches(root=ROOT) -> pd.DataFrame:
+def arm_assoc(root) -> pd.DataFrame:
+    """The backward arm's included association rows BEFORE any correction (the arm's equivalent of `09_reconcile`'s `tables.assoc_rows` in the registered mode), read by the arm's own
+    reading code, `19_reconcile_backward.round_tables(corrections=False)`. A round with no included paper is skipped (the top-up has none). RuntimeError for a top-up that has included
+    rows (see the module docstring) and for two rows with one `row_id` (a verdict could not tell them apart)."""
+    arm_mod = importlib.import_module("19_reconcile_backward")
+    frames = []
+    for i, (source, arm) in enumerate(arm_mod.ROUNDS):
+        with arm_mod.arm_vocabulary():
+            assoc = arm_mod.round_tables(root, arm, corrections=False)[0].assoc_rows
+        if assoc.empty:
+            continue
+        if i > 0:
+            raise RuntimeError(f"the {source} round has {len(assoc)} included association rows: `10_verify.py --arm` verifies the arm round only, because 19_reconcile_backward would read this "
+                               f"round's corrections from corrections_{source}.csv, which this mode does not write")
+        frames.append(assoc)
+    assoc = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=rec.EXTRACT_COLUMNS + ["row_id"])
+    if assoc["row_id"].duplicated().any():
+        raise RuntimeError(f"two arm rows have one record_id: {sorted(assoc.loc[assoc['row_id'].duplicated(), 'row_id'])[:5]}")
+    return assoc
+
+
+def write_batches(root=ROOT, arm=False) -> pd.DataFrame:
     """Write one prompt file per included paper and data/verification/rows.csv; return the rows. RuntimeError, nothing written, if a
-    verdict file already exists (writing again would orphan it) or an included paper has no text or abstract."""
-    paths = _paths(root)
+    verdict file already exists (writing again would orphan it) or an included paper has no text or abstract. `arm`: the backward arm's
+    rows, papers and files (`rows_backward.csv`, `batches_backward/`)."""
+    paths = _paths(root, arm)
     returned = sorted(paths["returned"].glob("*.csv")) if paths["returned"].is_dir() else []
     if returned:
         raise RuntimeError(f"verdicts already exist ({len(returned)} files, for example {returned[0]}); writing the batches again would "
                            "orphan them")
-    kwargs, _ = rec.load_inputs(root, with_corrections=False, need_map=False)
-    tables = rec.build_tables(**kwargs)
-    rows = verification_rows(tables.assoc_rows)
-    papers, _ = eb.load_papers(root)
+    if arm:
+        assoc = arm_assoc(root)
+    else:
+        kwargs, _ = rec.load_inputs(root, with_corrections=False, need_map=False)
+        assoc = rec.build_tables(**kwargs).assoc_rows
+    rows = verification_rows(assoc)
+    papers, _ = eb.load_papers(root, True) if arm else eb.load_papers(root)
     by_key = {p["key"]: p for p in papers}
     absent = sorted(set(rows["paper"]) - set(by_key))
     if absent:
@@ -204,10 +240,10 @@ def disagreements(verdicts, primary) -> tuple[pd.DataFrame, int]:
     return out[rec.CORRECTION_COLUMNS], len(wrong) - int(out[out["verifier"] != UNVERIFIABLE].shape[0])
 
 
-def collect(root=ROOT) -> dict:
-    """Read the verdicts, compare, write corrections.csv and to_adjudicate.csv. ValueError, nothing written, if the verdict file is not sound
+def collect(root=ROOT, arm=False) -> dict:
+    """Read the verdicts, compare, write corrections.csv and to_adjudicate.csv (`arm`: the `_backward` files). ValueError, nothing written, if the verdict file is not sound
     or a corrections.csv that holds decisions already exists."""
-    paths = _paths(root)
+    paths = _paths(root, arm)
     if not paths["rows"].exists():
         raise ValueError(f"{paths['rows']} is missing: write the batches first")
     primary, verdicts = _read(paths["rows"]), read_verdicts(paths["returned"])
@@ -230,16 +266,17 @@ def collect(root=ROOT) -> dict:
 
 def main(argv):
     assert_pem_is_local()
-    if argv not in ([], ["collect"]):
+    arm = argv[:1] == ["--arm"]
+    if argv[arm:] not in ([], ["collect"]):
         sys.exit(USAGE)
     try:
-        if argv:
-            s = collect(ROOT)
+        if argv[arm:]:
+            s = collect(ROOT, arm)
             print(f"{s['rows']} rows verified {s['verdicts']}; {s['disagreements']} disagreements for adjudication "
-                  f"(data/verification/corrections.csv); {s['dismissed_wrong_rows']} `wrong` rows dismissed because the printed values are the same")
+                  f"(data/verification/corrections{SUFFIX[arm]}.csv); {s['dismissed_wrong_rows']} `wrong` rows dismissed because the printed values are the same")
         else:
-            rows = write_batches(ROOT)
-            print(f"{len(rows)} rows of {rows['paper'].nunique()} papers: {_paths(ROOT)['batches']}")
+            rows = write_batches(ROOT, arm)
+            print(f"{len(rows)} rows of {rows['paper'].nunique()} papers: {_paths(ROOT, arm)['batches']}")
     except (ValueError, RuntimeError) as err:
         sys.exit(f"stopped, nothing was written: {err}")
 
