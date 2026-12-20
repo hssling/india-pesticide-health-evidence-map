@@ -1,0 +1,96 @@
+record_id,paper,source,fulltext_status,tier_before
+doi:10.22438/jeb/38/2/ms-188 | pesticides | adult_function,doi:10.22438/jeb/38/2/ms-188,backward,full,3
+pmid:19151435 | pesticides | other_solid_cancer,pmid:19151435,registered,full,3
+pmid:20442829 | pesticides | adult_function,pmid:20442829,registered,full,3
+pmid:20442829 | pesticides | neuropathy,pmid:20442829,registered,full,3
+pmid:21059511 | herbicides | parkinson,pmid:21059511,registered,full,2
+pmid:21059511 | pesticides | parkinson,pmid:21059511,registered,full,2
+pmid:21059511 | rodenticides | parkinson,pmid:21059511,registered,full,2
+pmid:21120082 | organophosphate pesticides | neuropathy,pmid:21120082,registered,full,3
+pmid:21461159 | pesticides | other_solid_cancer,pmid:21461159,registered,full,3
+pmid:22912943 | insecticides and pesticides | mnd,pmid:22912943,registered,full,3
+pmid:23621236 | pesticides | haem_cancer,pmid:23621236,registered,full,3
+pmid:23936670 | dieldrin | parkinson,pmid:23936670,registered,full,2
+pmid:23936670 | organochlorine pesticides | parkinson,pmid:23936670,registered,full,2
+pmid:23936670 | pp′-dde | parkinson,pmid:23936670,registered,full,2
+pmid:23936670 | β-hch | parkinson,pmid:23936670,registered,full,2
+pmid:24289558 | pesticides | haem_cancer,pmid:24289558,registered,full,3
+pmid:24568495 | pesticides | childhood_cancer,pmid:24568495,registered,full,3
+pmid:25839025 | pesticides | other_solid_cancer,pmid:25839025,registered,full,3
+pmid:26500412 | pesticides | neuropathy,pmid:26500412,registered,full,3
+pmid:27688820 | organophosphorus pesticide | adult_function,pmid:27688820,registered,full,3
+pmid:27688820 | organophosphorus pesticide | dementia_cognitive,pmid:27688820,registered,full,3
+pmid:29576811 | dieldrin | other_solid_cancer,pmid:29576811,registered,full,2
+pmid:29576811 | endosulfan-i | other_solid_cancer,pmid:29576811,registered,full,2
+pmid:29576811 | endosulfan-ii | other_solid_cancer,pmid:29576811,registered,full,2
+pmid:29576811 | heptachlor | other_solid_cancer,pmid:29576811,registered,full,2
+pmid:29576811 | htea | other_solid_cancer,pmid:29576811,registered,full,2
+pmid:29576811 | hteb | other_solid_cancer,pmid:29576811,registered,full,2
+"pmid:29576811 | o,p’-dde | other_solid_cancer",pmid:29576811,registered,full,2
+"pmid:29576811 | p,p’-dde | other_solid_cancer",pmid:29576811,registered,full,2
+pmid:29576811 | α-hch | other_solid_cancer,pmid:29576811,registered,full,2
+pmid:29576811 | β-hch | other_solid_cancer,pmid:29576811,registered,full,2
+pmid:30575301 | atrazine | breast_cancer,pmid:30575301,registered,full,3
+pmid:30575301 | atrazine | other_solid_cancer,pmid:30575301,registered,full,3
+pmid:30575301 | carbendazim | other_solid_cancer,pmid:30575301,registered,full,3
+pmid:30575301 | diuron | breast_cancer,pmid:30575301,registered,full,3
+pmid:30575301 | diuron | other_solid_cancer,pmid:30575301,registered,full,3
+pmid:31807478 | aldrin | breast_cancer,pmid:31807478,registered,full,3
+pmid:31807478 | alpha-hch | breast_cancer,pmid:31807478,registered,full,3
+pmid:31807478 | beta-hch | breast_cancer,pmid:31807478,registered,full,3
+pmid:31807478 | dieldrin | breast_cancer,pmid:31807478,registered,full,3
+pmid:31807478 | endosulfan-1 | breast_cancer,pmid:31807478,registered,full,3
+pmid:31807478 | endosulfan-2 | breast_cancer,pmid:31807478,registered,full,3
+pmid:31807478 | gamma-hch | breast_cancer,pmid:31807478,registered,full,3
+pmid:31807478 | heptachlor | breast_cancer,pmid:31807478,registered,full,3
+pmid:31807478 | methoxychlor | breast_cancer,pmid:31807478,registered,full,3
+"pmid:31807478 | p,p'-ddd | breast_cancer",pmid:31807478,registered,full,3
+"pmid:31807478 | p,p'-dde | breast_cancer",pmid:31807478,registered,full,3
+"pmid:31807478 | p,p'-ddt | breast_cancer",pmid:31807478,registered,full,3
+pmid:32167062 | insecticide | adult_function,pmid:32167062,registered,full,3
+pmid:32167062 | insecticide | neurodevelopment,pmid:32167062,registered,full,3
+pmid:32167062 | insecticide | other_solid_cancer,pmid:32167062,registered,full,3
+pmid:37322018 | pesticides | breast_cancer,pmid:37322018,registered,full,3
+pmid:37508933 | pesticides | parkinson,pmid:37508933,registered,full,2
+pmid:38019237 | pesticides | breast_cancer,pmid:38019237,registered,full,3
+pmid:38019237 | pesticides | haem_cancer,pmid:38019237,registered,full,3
+pmid:40741694 | pesticide/insecticide/fungicide | parkinson,pmid:40741694,registered,full,2
+pmid:41296574 | pesticides | dementia_cognitive,pmid:41296574,registered,full,3
+pmid:41459846 | aminomethyl phosphonic acid | other_solid_cancer,pmid:41459846,registered,full,2
+pmid:41459846 | chlorpyriphos | other_solid_cancer,pmid:41459846,registered,full,2
+pmid:41459846 | dimethylphosphate (dmp) | other_solid_cancer,pmid:41459846,registered,full,2
+pmid:41459846 | methamidophos (acephate) | other_solid_cancer,pmid:41459846,registered,full,2
+pmid:41459846 | pesticides | other_solid_cancer,pmid:41459846,registered,full,2
+pmid:41945954 | aldrin | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | alpha hch | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | atrazine | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | beta hch | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | chlordane | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | chlorobenzilate | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | chlorpyrifos | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | ddd | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | dde | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | ddt | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | delta hch | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | dieldrin | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | dimethoate | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | endosulphan | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | endrin | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | ethion | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | fenitrothion | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | gamma hch | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | heptachlor | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | hexachlorobenzene | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | malaoxon | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | malathion | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | methoxychlor | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | monocrotophos | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | paraoxon methyl | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | parathion methyl | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | pesticides | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | phorate sulfone | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | phorate sulfoxide | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | phorate | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | phosphamidon | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:41945954 | vinclozolin | other_solid_cancer,pmid:41945954,registered,full,2
+pmid:6501005 | ddt | dementia_cognitive,pmid:6501005,backward,full,1
