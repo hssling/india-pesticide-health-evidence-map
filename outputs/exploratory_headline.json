@@ -1,0 +1,609 @@
+{
+  "status": "exploratory, post hoc, not pre-registered (DEV-31, 21 December 2026): requested by the author after the author check; none of it alters a registered table, figure or headline; no pooling, no causal claim",
+  "deviation": "DEV-31",
+  "seed": 27,
+  "registered_readback": {
+    "n_targets": 35,
+    "n_no_study": 33,
+    "n_with_study": 2,
+    "note": "read back from outputs/headline.json and reproduced from the records here; the registered numbers are not recomputed under another rule"
+  },
+  "hazard_frame": {
+    "n_frame": 226,
+    "n_studied_in_frame": 5,
+    "n_studied_outside_frame": 24,
+    "n_tier3_studied": 2,
+    "n_tier3_unstudied": 33,
+    "n_studied_molecules_main_layer": 29,
+    "n_flags_not_matched_in_studied_outside_frame": 2,
+    "frame_note": "the 226 pesticides study 25 graded (the only register list with a uniform hazard classification in the plan); the 24 studied molecules outside it are projected on the same axes and enter no test"
+  },
+  "concentration": {
+    "n_main_records": 187,
+    "n_main_molecule_level_records": 122,
+    "n_main_molecules": 29,
+    "main_molecule_top5": [
+      {
+        "molecule": "ddt",
+        "n_studies": 16,
+        "n_records": 26
+      },
+      {
+        "molecule": "hch",
+        "n_studies": 18,
+        "n_records": 25
+      },
+      {
+        "molecule": "endosulfan",
+        "n_studies": 10,
+        "n_records": 13
+      },
+      {
+        "molecule": "dieldrin",
+        "n_studies": 9,
+        "n_records": 9
+      },
+      {
+        "molecule": "lindane",
+        "n_studies": 6,
+        "n_records": 6
+      }
+    ],
+    "main_molecule_top5_share_of_molecule_records": 0.6475409836065574,
+    "main_molecule_gini_among_studied": 0.5963821368004523,
+    "main_molecule_hhi_among_studied": 0.11408223595807576,
+    "register_frame_n_pesticides_incl_studied_outside": 250,
+    "register_frame_gini_records": 0.9531803278688524,
+    "register_frame_gini_studies": 0.9481702127659575,
+    "register_frame_hhi_records": 0.1140822359580758,
+    "n_main_records_with_a_state": 78,
+    "n_states_named": 12,
+    "top_state": "Punjab",
+    "top_state_n_records": 43,
+    "top_state_share_of_records_naming_a_state": 0.5512820512820513,
+    "top3_states_share": 0.7948717948717948,
+    "main_classes_top": [
+      {
+        "class": "organochlorine",
+        "n_studies": 26,
+        "n_records": 100
+      },
+      {
+        "class": "organophosphate",
+        "n_studies": 9,
+        "n_records": 25
+      },
+      {
+        "class": "other",
+        "n_studies": 2,
+        "n_records": 4
+      }
+    ],
+    "main_organochlorine_share_of_class_named_records": 0.746268656716418,
+    "main_exposure_route_records": {
+      "not stated": 128,
+      "occupational": 42,
+      "mixed": 12,
+      "residential": 5
+    },
+    "main_occupational_share_of_route_stated": 0.711864406779661
+  },
+  "legacy_vs_registered": {
+    "main_molecule_level_records_by_status": {
+      "registered": 18,
+      "banned_or_withdrawn": 100,
+      "refused_or_never_registered": 4
+    },
+    "main_molecule_level_studies_by_status": {
+      "registered": 5,
+      "banned_or_withdrawn": 24,
+      "refused_or_never_registered": 3
+    },
+    "main_molecules_by_status": {
+      "registered": 11,
+      "banned_or_withdrawn": 15,
+      "refused_or_never_registered": 3
+    },
+    "main_banned_or_withdrawn_share_of_molecule_records": 0.819672131147541,
+    "main_registered_share_of_molecule_records": 0.14754098360655737,
+    "main_refused_or_never_share_of_molecule_records": 0.03278688524590164,
+    "main_all_records_by_status": {
+      "registered": 18,
+      "banned_or_withdrawn": 100,
+      "refused_or_never_registered": 4,
+      "class_only": 12,
+      "unspecified": 53
+    },
+    "biomarker_molecule_level_records_by_status": {
+      "registered": 16,
+      "banned_or_withdrawn": 9
+    },
+    "note": "status is the registered Fig. 3 group (pem.names.fig3_group); DDT and fenitrothion are banned_or_withdrawn for agriculture"
+  },
+  "network": {
+    "n_pesticide_nodes": 40,
+    "n_outcome_nodes": 9,
+    "n_edges": 84,
+    "n_unspecified_records_left_out": 123,
+    "density": 0.23333333333333334,
+    "n_isolated_register_pesticides_main": 221,
+    "n_isolated_register_pesticides_all_layers": 216,
+    "n_isolated_tier3_main": 33,
+    "n_isolated_tier3_all_layers": 33,
+    "n_isolated_tier2_main": 88,
+    "top_pesticide_nodes_by_weighted_degree": [
+      {
+        "node": "class: organophosphate",
+        "degree": 7,
+        "weighted_degree": 23,
+        "n_studies": 19
+      },
+      {
+        "node": "hch",
+        "degree": 7,
+        "weighted_degree": 19,
+        "n_studies": 19
+      },
+      {
+        "node": "ddt",
+        "degree": 5,
+        "weighted_degree": 16,
+        "n_studies": 16
+      },
+      {
+        "node": "endosulfan",
+        "degree": 3,
+        "weighted_degree": 10,
+        "n_studies": 10
+      },
+      {
+        "node": "dieldrin",
+        "degree": 4,
+        "weighted_degree": 9,
+        "n_studies": 9
+      }
+    ],
+    "outcome_nodes_by_weighted_degree": {
+      "other_solid_cancer": 54,
+      "cholinesterase": 27,
+      "breast_cancer": 25,
+      "genotoxicity": 17,
+      "dementia_cognitive": 10,
+      "parkinson": 8,
+      "neuropathy": 5,
+      "childhood_cancer": 4,
+      "adult_function": 2
+    },
+    "n_pesticide_nodes_with_one_outcome": 18
+  },
+  "hazard_space": {
+    "pca_variables": [
+      "iarc",
+      "epa",
+      "clp_carc",
+      "stot_ns",
+      "who",
+      "ache"
+    ],
+    "explained_share": [
+      0.26823082717646246,
+      0.21240035441318353,
+      0.17519401278547822
+    ],
+    "explained_share_pc1_pc2": 0.480631181589646,
+    "loadings_pc1": {
+      "iarc": 0.3630896066664342,
+      "epa": 0.43699224437992423,
+      "clp_carc": 0.600553755335164,
+      "stot_ns": 0.02448590566654086,
+      "who": -0.42697262361036514,
+      "ache": -0.36555946430972497
+    },
+    "loadings_pc2": {
+      "iarc": 0.11977490082117184,
+      "epa": 0.35964691642384405,
+      "clp_carc": 0.3308510165529055,
+      "stot_ns": 0.4613828203018906,
+      "who": 0.5649689924655079,
+      "ache": 0.4634453626575532
+    },
+    "n_studied": 29,
+    "n_unstudied_tier3": 33,
+    "n_unstudied_tier2": 88,
+    "centroid_distance_studied_vs_unstudied_tier3": 3.826528203439107,
+    "centroid_distance_studied_vs_unstudied_tier2": 3.7638202003592722,
+    "mean_nearest_studied_distance_unstudied_tier3": 2.1498547064784255,
+    "mean_nearest_studied_distance_unstudied_tier2": 1.0146464769241381,
+    "share_unstudied_tier3_within_1_sd_of_a_studied_pesticide": 0.21212121212121213,
+    "share_unstudied_tier2_within_1_sd_of_a_studied_pesticide": 0.6022727272727273,
+    "mean_PC1_studied": 0.4979467327798459,
+    "mean_PC1_unstudied_tier3": 1.160520566962894,
+    "mean_PC2_studied": 1.628271266245742,
+    "mean_PC2_unstudied_tier3": 1.0696084414844396,
+    "mean_PC1_register_frame": 1.5719972030090712e-17,
+    "reading": "Descriptive, in the standardised six-attribute space of the register frame: the studied pesticides are 3.83 standard units from the unstudied tier 3 pesticides at the centroid, and 21% of the unstudied tier 3 pesticides have a studied pesticide within one standard unit. No test is made."
+  },
+  "hazard_tests": {
+    "register_frame_226": {
+      "n_tests": 8,
+      "n_p_below_0.05_raw": 1,
+      "n_p_below_0.05_holm": 0,
+      "n_tests_that_cannot_reach_0.05": 0,
+      "tests": [
+        {
+          "attribute": "iarc_1_2A_2B",
+          "flagged": "1 of 5",
+          "unflagged": "4 of 221",
+          "p_fisher": 0.10673877228552017,
+          "p_holm": 0.7471714059986412,
+          "min_attainable_p": 2.1280627653896435e-10
+        },
+        {
+          "attribute": "epa_carc_potential",
+          "flagged": "2 of 58",
+          "unflagged": "3 of 168",
+          "p_fisher": 0.6047981490756998,
+          "p_holm": 1.0,
+          "min_attainable_p": 0.0009751030446296131
+        },
+        {
+          "attribute": "clp_carc_any",
+          "flagged": "0 of 26",
+          "unflagged": "5 of 200",
+          "p_fisher": 1.0,
+          "p_holm": 1.0,
+          "min_attainable_p": 1.3998396870733075e-05
+        },
+        {
+          "attribute": "any_carc_descriptor",
+          "flagged": "3 of 68",
+          "unflagged": "2 of 158",
+          "p_fisher": 0.16187869271027333,
+          "p_holm": 0.97127215626164,
+          "min_attainable_p": 0.0022183198658455613
+        },
+        {
+          "attribute": "clp_stot_re_ns",
+          "flagged": "0 of 7",
+          "unflagged": "5 of 219",
+          "p_fisher": 1.0,
+          "p_holm": 1.0,
+          "min_attainable_p": 4.468931807318251e-09
+        },
+        {
+          "attribute": "who_Ia_Ib_II",
+          "flagged": "3 of 68",
+          "unflagged": "2 of 158",
+          "p_fisher": 0.16187869271027333,
+          "p_holm": 0.97127215626164,
+          "min_attainable_p": 0.0022183198658455613
+        },
+        {
+          "attribute": "ache_inhibitor",
+          "flagged": "2 of 12",
+          "unflagged": "3 of 214",
+          "p_fisher": 0.023710442484004928,
+          "p_holm": 0.18968353987203943,
+          "min_attainable_p": 1.6854257101885975e-07
+        },
+        {
+          "attribute": "study25_tier3",
+          "flagged": "2 of 35",
+          "unflagged": "3 of 191",
+          "p_fisher": 0.17221342438513754,
+          "p_holm": 0.97127215626164,
+          "min_attainable_p": 6.908372716539707e-05
+        }
+      ]
+    },
+    "tier3_35": {
+      "n_tests": 7,
+      "n_p_below_0.05_raw": 0,
+      "n_p_below_0.05_holm": 0,
+      "n_tests_that_cannot_reach_0.05": 4,
+      "tests": [
+        {
+          "attribute": "iarc_1_2A_2B",
+          "flagged": "1 of 4",
+          "unflagged": "1 of 31",
+          "p_fisher": 0.2184873949579832,
+          "p_holm": 1.0,
+          "min_attainable_p": 0.010084033613445379
+        },
+        {
+          "attribute": "epa_carc_potential",
+          "flagged": "1 of 22",
+          "unflagged": "1 of 13",
+          "p_fisher": 1.0,
+          "p_holm": 1.0,
+          "min_attainable_p": 0.13109243697478992
+        },
+        {
+          "attribute": "clp_carc_any",
+          "flagged": "0 of 13",
+          "unflagged": "2 of 22",
+          "p_fisher": 0.519327731092437,
+          "p_holm": 1.0,
+          "min_attainable_p": 0.13109243697478992
+        },
+        {
+          "attribute": "any_carc_descriptor",
+          "flagged": "2 of 25",
+          "unflagged": "0 of 10",
+          "p_fisher": 1.0,
+          "p_holm": 1.0,
+          "min_attainable_p": 0.07563025210084033
+        },
+        {
+          "attribute": "clp_stot_re_ns",
+          "flagged": "0 of 2",
+          "unflagged": "2 of 33",
+          "p_fisher": 1.0,
+          "p_holm": 1.0,
+          "min_attainable_p": 0.0016806722689075631
+        },
+        {
+          "attribute": "who_Ia_Ib_II",
+          "flagged": "0 of 11",
+          "unflagged": "2 of 24",
+          "p_fisher": 1.0,
+          "p_holm": 1.0,
+          "min_attainable_p": 0.09243697478991597
+        },
+        {
+          "attribute": "ache_inhibitor",
+          "flagged": "0 of 2",
+          "unflagged": "2 of 33",
+          "p_fisher": 1.0,
+          "p_holm": 1.0,
+          "min_attainable_p": 0.0016806722689075631
+        }
+      ]
+    }
+  },
+  "correspondence": {
+    "main_layer": {
+      "rows": [
+        "organochlorine",
+        "organophosphate",
+        "pyrethroid",
+        "triazine"
+      ],
+      "columns": [
+        "breast_cancer",
+        "other_solid_cancer",
+        "childhood_cancer",
+        "parkinson",
+        "dementia_cognitive",
+        "neuropathy",
+        "adult_function"
+      ],
+      "total_inertia": 0.3548504273504274,
+      "pct_inertia": [
+        76.34019313042546,
+        19.955737415527942,
+        3.70406945404659
+      ],
+      "pct_dim1_dim2": 96.29593054595341,
+      "n_study_cells": 41.0,
+      "note": "descriptive: counts are small and a study can fall in several cells; no test is made; `other` is a supplementary row"
+    },
+    "main_plus_biomarker": {
+      "rows": [
+        "carbamate",
+        "neonicotinoid",
+        "organochlorine",
+        "organophosphate",
+        "pyrethroid",
+        "triazine"
+      ],
+      "columns": [
+        "breast_cancer",
+        "other_solid_cancer",
+        "childhood_cancer",
+        "parkinson",
+        "dementia_cognitive",
+        "neuropathy",
+        "adult_function",
+        "cholinesterase",
+        "genotoxicity"
+      ],
+      "total_inertia": 0.7682978595478596,
+      "pct_inertia": [
+        76.76239943282184,
+        15.212619986481187,
+        6.016954140419801,
+        1.643800904698572,
+        0.36422553557859916
+      ],
+      "pct_dim1_dim2": 91.97501941930302,
+      "n_study_cells": 72.0,
+      "note": "descriptive: counts are small and a study can fall in several cells; no test is made; `other` is a supplementary row"
+    }
+  },
+  "direction": {
+    "n_records": 301,
+    "counts": {
+      "positive": 186,
+      "null": 74,
+      "inverse": 9,
+      "mixed": 14,
+      "not_reported": 18
+    },
+    "positive_share": 0.6179401993355482,
+    "positive_ci": [
+      0.5604437420034694,
+      0.673090403726097
+    ],
+    "null_share": 0.24584717607973422,
+    "inverse_share": 0.029900332225913623,
+    "inverse_ci": [
+      0.013761645022318473,
+      0.05599942257086725
+    ],
+    "positive_share_main_layer": 0.5454545454545454,
+    "positive_share_biomarker_layer": 0.7368421052631579,
+    "positive_share_by_rob_tier": {
+      "1": 0.0,
+      "2": 0.26785714285714285,
+      "3": 0.5789473684210527,
+      "not_assessable": 0.7065217391304348,
+      "checklist": 0.7368421052631579
+    },
+    "n_by_rob_tier": {
+      "1": 1,
+      "2": 56,
+      "3": 38,
+      "not_assessable": 92,
+      "checklist": 114
+    },
+    "reading": "A pattern of what is reported and published, not of exposure effects: the records are tabulated as the included reports printed them, with no pooling and no allowance for selective reporting, publication or the choice of comparison, and with case-control and cross-sectional designs only."
+  },
+  "effects": {
+    "n_records_with_a_printed_estimate": 82,
+    "n_usable_ratio_with_interval": 64,
+    "n_studies_usable": 17,
+    "excluded": {
+      "not_a_ratio": 10,
+      "no_interval": 8,
+      "estimate_outside_interval": 0
+    },
+    "n_usable_by_outcome": {
+      "other_solid_cancer": 35,
+      "breast_cancer": 14,
+      "parkinson": 5,
+      "haem_cancer": 3,
+      "dementia_cognitive": 3,
+      "adult_function": 2,
+      "mnd": 1,
+      "neuropathy": 1
+    },
+    "n_usable_ratio_gt_1": 49,
+    "n_usable_ratio_lt_1": 15,
+    "n_usable_interval_excludes_1": 27,
+    "median_ratio": 2.0879990421453742,
+    "pooled": "none: the plan registers no pooling and none is made"
+  },
+  "small_study_asymmetry": {
+    "min_records_per_outcome_group": 10,
+    "n_groups_computed": 2,
+    "groups": [
+      {
+        "outcome_group": "haem_cancer",
+        "n_usable": 3,
+        "computed": false,
+        "tau": null,
+        "p_permutation": null
+      },
+      {
+        "outcome_group": "breast_cancer",
+        "n_usable": 14,
+        "computed": true,
+        "tau": 0.6263736263736264,
+        "p_permutation": 0.0008999100089991
+      },
+      {
+        "outcome_group": "other_solid_cancer",
+        "n_usable": 35,
+        "computed": true,
+        "tau": -0.03220357485588836,
+        "p_permutation": 0.8000199980002
+      },
+      {
+        "outcome_group": "parkinson",
+        "n_usable": 5,
+        "computed": false,
+        "tau": null,
+        "p_permutation": null
+      },
+      {
+        "outcome_group": "dementia_cognitive",
+        "n_usable": 3,
+        "computed": false,
+        "tau": null,
+        "p_permutation": null
+      },
+      {
+        "outcome_group": "mnd",
+        "n_usable": 1,
+        "computed": false,
+        "tau": null,
+        "p_permutation": null
+      },
+      {
+        "outcome_group": "neuropathy",
+        "n_usable": 1,
+        "computed": false,
+        "tau": null,
+        "p_permutation": null
+      },
+      {
+        "outcome_group": "adult_function",
+        "n_usable": 2,
+        "computed": false,
+        "tau": null,
+        "p_permutation": null
+      }
+    ],
+    "note": "exploratory; records of one study are not independent; not a test of publication bias"
+  },
+  "policy_numbers": [
+    {
+      "id": 1,
+      "value": 0.6475409836065574,
+      "label": "share of molecule-level main-layer records that sit on five molecules (ddt, hch, endosulfan, dieldrin, lindane)",
+      "detail": "studies: ddt 16, hch 18, endosulfan 10"
+    },
+    {
+      "id": 2,
+      "value": 0.819672131147541,
+      "label": "share of molecule-level main-layer records on banned or withdrawn pesticides",
+      "detail": "registered 0.148; refused or never registered 0.033"
+    },
+    {
+      "id": 3,
+      "value": [
+        221,
+        226
+      ],
+      "label": "register-frame pesticides with no main-layer study (isolated nodes)",
+      "detail": "tier 3: 33 of 35"
+    },
+    {
+      "id": 4,
+      "value": 0.9531803278688524,
+      "label": "Gini index of main-layer molecule-level records across the register frame (0 equal, 1 all on one pesticide)",
+      "detail": "HHI 0.114; Gini among the 29 studied molecules 0.596"
+    },
+    {
+      "id": 5,
+      "value": 0.5512820512820513,
+      "label": "share of main-layer records naming a State that name Punjab",
+      "detail": "43 of 78; 12 States named; top three 0.795"
+    },
+    {
+      "id": 6,
+      "value": [
+        0.6179401993355482,
+        0.029900332225913623
+      ],
+      "label": "share of all 301 records reported as positive, and as inverse (what is reported, not what exposure does)",
+      "detail": "positive 186, null 74, mixed 14, not reported 18, inverse 9"
+    },
+    {
+      "id": 7,
+      "value": [
+        "3 of 68",
+        "2 of 158"
+      ],
+      "label": "pesticides of the register frame with a published carcinogenicity descriptor that have an Indian study, against those without",
+      "detail": "Fisher p 0.162, Holm 0.971; smallest attainable p 0.00222: some power"
+    },
+    {
+      "id": 8,
+      "value": 0.21212121212121213,
+      "label": "share of the unstudied tier 3 pesticides lying within one standard unit of a studied pesticide in hazard space",
+      "detail": "centroid distance 3.83; PC1+PC2 explain 0.481"
+    }
+  ]
+}

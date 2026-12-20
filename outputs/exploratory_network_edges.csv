@@ -1,0 +1,85 @@
+node,node_kind,outcome_group,layer,n_studies,n_records,n_positive,n_null,n_inverse,n_mixed,n_not_reported,positive_share
+acephate,molecule,genotoxicity,biomarker,1,1,0,1,0,0,0,0
+acetamiprid,molecule,cholinesterase,biomarker,1,1,1,0,0,0,0,1
+aldrin,molecule,breast_cancer,main,1,1,0,1,0,0,0,0
+aldrin,molecule,other_solid_cancer,main,2,2,0,2,0,0,0,0
+atrazine,molecule,breast_cancer,main,1,1,0,0,1,0,0,0
+atrazine,molecule,other_solid_cancer,main,2,2,0,1,1,0,0,0
+carbendazim,molecule,other_solid_cancer,main,1,1,0,0,1,0,0,0
+chlorbenzilate,molecule,other_solid_cancer,main,1,1,0,1,0,0,0,0
+chlordane,molecule,other_solid_cancer,main,1,1,0,1,0,0,0,0
+chlorpyrifos,molecule,cholinesterase,biomarker,1,1,1,0,0,0,0,1
+chlorpyrifos,molecule,genotoxicity,biomarker,1,1,0,1,0,0,0,0
+chlorpyrifos,molecule,other_solid_cancer,main,3,3,1,1,1,0,0,0.3333333333
+class: carbamate,class,cholinesterase,biomarker,1,1,0,1,0,0,0,0
+class: organochlorine,class,breast_cancer,main,2,2,2,0,0,0,0,1
+class: organochlorine,class,childhood_cancer,main,1,1,1,0,0,0,0,1
+class: organochlorine,class,genotoxicity,biomarker,1,1,1,0,0,0,0,1
+class: organochlorine,class,other_solid_cancer,main,2,2,2,0,0,0,0,1
+class: organochlorine,class,parkinson,main,1,1,1,0,0,0,0,1
+class: organophosphate,class,adult_function,main,1,1,1,0,0,0,0,1
+class: organophosphate,class,cholinesterase,biomarker,11,11,8,2,0,0,1,0.7272727273
+class: organophosphate,class,dementia_cognitive,main,1,1,1,0,0,0,0,1
+class: organophosphate,class,genotoxicity,biomarker,6,6,4,0,0,1,1,0.6666666667
+class: organophosphate,class,neuropathy,main,2,2,2,0,0,0,0,1
+class: organophosphate,class,other_solid_cancer,main,1,1,1,0,0,0,0,1
+class: organophosphate,class,parkinson,main,1,1,1,0,0,0,0,1
+ddt,molecule,breast_cancer,main,5,11,8,2,0,1,0,0.7272727273
+ddt,molecule,dementia_cognitive,main,2,2,1,0,0,1,0,0.5
+ddt,molecule,neuropathy,main,1,1,0,0,0,0,1,0
+ddt,molecule,other_solid_cancer,main,6,10,7,2,1,0,0,0.7
+ddt,molecule,parkinson,main,2,2,0,1,0,0,1,0
+dichlorvos,molecule,cholinesterase,biomarker,1,1,1,0,0,0,0,1
+dieldrin,molecule,breast_cancer,main,1,1,1,0,0,0,0,1
+dieldrin,molecule,dementia_cognitive,main,3,3,3,0,0,0,0,1
+dieldrin,molecule,other_solid_cancer,main,3,3,0,2,0,0,1,0
+dieldrin,molecule,parkinson,main,2,2,1,0,0,0,1,0.5
+dimethoate,molecule,genotoxicity,biomarker,1,1,0,0,0,0,1,0
+dimethoate,molecule,other_solid_cancer,main,1,1,0,1,0,0,0,0
+diuron,molecule,breast_cancer,main,1,1,0,0,1,0,0,0
+diuron,molecule,other_solid_cancer,main,1,1,0,0,1,0,0,0
+endosulfan,molecule,breast_cancer,main,4,5,3,2,0,0,0,0.6
+endosulfan,molecule,childhood_cancer,main,2,2,1,0,1,0,0,0.5
+endosulfan,molecule,other_solid_cancer,main,4,6,3,3,0,0,0,0.5
+endrin,molecule,other_solid_cancer,main,1,1,0,1,0,0,0,0
+ethion,molecule,genotoxicity,biomarker,1,1,0,1,0,0,0,0
+ethion,molecule,other_solid_cancer,main,1,1,1,0,0,0,0,1
+fenitrothion,molecule,genotoxicity,biomarker,1,1,0,1,0,0,0,0
+fenitrothion,molecule,other_solid_cancer,main,1,1,0,1,0,0,0,0
+fenobucarb,molecule,genotoxicity,biomarker,1,1,0,1,0,0,0,0
+fenthion,molecule,cholinesterase,biomarker,3,3,2,0,0,0,1,0.6666666667
+fenthion,molecule,dementia_cognitive,main,1,1,0,0,0,1,0,0
+fenthion,molecule,neuropathy,main,1,1,0,0,0,0,1,0
+fenvalerate,molecule,other_solid_cancer,main,1,1,1,0,0,0,0,1
+glyphosate,molecule,cholinesterase,biomarker,1,1,1,0,0,0,0,1
+glyphosate,molecule,other_solid_cancer,main,1,1,0,1,0,0,0,0
+hch,molecule,adult_function,main,1,1,1,0,0,0,0,1
+hch,molecule,breast_cancer,main,4,6,3,1,0,2,0,0.5
+hch,molecule,childhood_cancer,main,1,1,0,0,1,0,0,0
+hch,molecule,dementia_cognitive,main,3,3,3,0,0,0,0,1
+hch,molecule,genotoxicity,biomarker,1,1,1,0,0,0,0,1
+hch,molecule,other_solid_cancer,main,7,12,8,4,0,0,0,0.6666666667
+hch,molecule,parkinson,main,2,2,1,0,0,0,1,0.5
+heptachlor,molecule,breast_cancer,main,2,2,2,0,0,0,0,1
+heptachlor,molecule,other_solid_cancer,main,2,4,2,2,0,0,0,0.5
+hexachlorobenzene,molecule,other_solid_cancer,main,1,1,0,1,0,0,0,0
+imidacloprid,molecule,cholinesterase,biomarker,1,1,1,0,0,0,0,1
+lambda-cyhalothrin,molecule,neuropathy,main,1,1,0,0,0,1,0,0
+lindane,molecule,breast_cancer,main,3,3,1,1,0,1,0,0.3333333333
+lindane,molecule,other_solid_cancer,main,3,3,2,1,0,0,0,0.6666666667
+malathion,molecule,cholinesterase,biomarker,2,2,1,0,0,0,1,0.5
+malathion,molecule,genotoxicity,biomarker,1,1,0,1,0,0,0,0
+malathion,molecule,other_solid_cancer,main,2,3,1,2,0,0,0,0.3333333333
+methamidophos,molecule,other_solid_cancer,main,1,1,0,1,0,0,0,0
+methomyl,molecule,cholinesterase,biomarker,1,1,0,0,0,0,1,0
+methoxychlor,molecule,breast_cancer,main,1,1,0,1,0,0,0,0
+methoxychlor,molecule,other_solid_cancer,main,1,1,0,1,0,0,0,0
+monocrotophos,molecule,cholinesterase,biomarker,1,1,1,0,0,0,0,1
+monocrotophos,molecule,other_solid_cancer,main,1,1,0,1,0,0,0,0
+parathion-methyl,molecule,other_solid_cancer,main,1,2,0,2,0,0,0,0
+phorate,molecule,cholinesterase,biomarker,2,2,2,0,0,0,0,1
+phorate,molecule,other_solid_cancer,main,1,3,0,3,0,0,0,0
+phosphamidon,molecule,other_solid_cancer,main,1,1,0,1,0,0,0,0
+profenofos,molecule,cholinesterase,biomarker,1,1,1,0,0,0,0,1
+profenofos,molecule,genotoxicity,biomarker,1,1,1,0,0,0,0,1
+quinalphos,molecule,genotoxicity,biomarker,1,1,0,0,0,1,0,0

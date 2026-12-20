@@ -1,0 +1,114 @@
+layer,dimension,category,n_studies,n_records,share_of_records
+main,molecule,ddt,16,26,0.2131147541
+main,molecule,hch,18,25,0.2049180328
+main,molecule,endosulfan,10,13,0.106557377
+main,molecule,dieldrin,9,9,0.0737704918
+main,molecule,lindane,6,6,0.04918032787
+main,molecule,heptachlor,4,6,0.04918032787
+main,molecule,aldrin,3,3,0.02459016393
+main,molecule,chlorpyrifos,3,3,0.02459016393
+main,molecule,atrazine,2,3,0.02459016393
+main,molecule,malathion,2,3,0.02459016393
+main,molecule,phorate,1,3,0.02459016393
+main,molecule,fenthion,2,2,0.01639344262
+main,molecule,methoxychlor,2,2,0.01639344262
+main,molecule,diuron,1,2,0.01639344262
+main,molecule,parathion-methyl,1,2,0.01639344262
+main,molecule,carbendazim,1,1,0.008196721311
+main,molecule,chlorbenzilate,1,1,0.008196721311
+main,molecule,chlordane,1,1,0.008196721311
+main,molecule,dimethoate,1,1,0.008196721311
+main,molecule,endrin,1,1,0.008196721311
+main,molecule,ethion,1,1,0.008196721311
+main,molecule,fenitrothion,1,1,0.008196721311
+main,molecule,fenvalerate,1,1,0.008196721311
+main,molecule,glyphosate,1,1,0.008196721311
+main,molecule,hexachlorobenzene,1,1,0.008196721311
+main,molecule,lambda-cyhalothrin,1,1,0.008196721311
+main,molecule,methamidophos,1,1,0.008196721311
+main,molecule,monocrotophos,1,1,0.008196721311
+main,molecule,phosphamidon,1,1,0.008196721311
+main,class,organochlorine,26,100,0.5347593583
+main,class,organophosphate,9,25,0.1336898396
+main,class,other,2,4,0.02139037433
+main,class,triazine,2,3,0.01604278075
+main,class,pyrethroid,2,2,0.01069518717
+main,state,not stated,52,109,0.5828877005
+main,state,Punjab,4,43,0.2299465241
+main,state,Delhi,1,12,0.06417112299
+main,state,Uttar Pradesh,3,7,0.03743315508
+main,state,West Bengal,3,5,0.02673796791
+main,state,Bihar,1,4,0.02139037433
+main,state,Tamil Nadu,3,3,0.01604278075
+main,state,Madhya Pradesh,1,2,0.01069518717
+main,state,Telangana,1,2,0.01069518717
+main,state,Gujarat,1,1,0.005347593583
+main,state,Jammu and Kashmir,1,1,0.005347593583
+main,state,Karnataka,1,1,0.005347593583
+main,state,Kerala,1,1,0.005347593583
+main,outcome_group,other_solid_cancer,17,80,0.4278074866
+main,outcome_group,breast_cancer,11,37,0.1978609626
+main,outcome_group,parkinson,11,20,0.1069518717
+main,outcome_group,dementia_cognitive,11,15,0.08021390374
+main,outcome_group,adult_function,11,11,0.05882352941
+main,outcome_group,neuropathy,10,10,0.05347593583
+main,outcome_group,childhood_cancer,4,6,0.0320855615
+main,outcome_group,haem_cancer,4,4,0.02139037433
+main,outcome_group,neurodevelopment,3,3,0.01604278075
+main,outcome_group,mnd,1,1,0.005347593583
+main,exposure_route,not stated,33,128,0.6844919786
+main,exposure_route,occupational,29,42,0.2245989305
+main,exposure_route,mixed,7,12,0.06417112299
+main,exposure_route,residential,3,5,0.02673796791
+main,status_group,banned_or_withdrawn,24,100,0.5347593583
+main,status_group,unspecified,39,53,0.2834224599
+main,status_group,registered,5,18,0.09625668449
+main,status_group,class_only,11,12,0.06417112299
+main,status_group,refused_or_never_registered,3,4,0.02139037433
+biomarker,molecule,fenthion,3,3,0.12
+biomarker,molecule,malathion,3,3,0.12
+biomarker,molecule,chlorpyrifos,2,2,0.08
+biomarker,molecule,phorate,2,2,0.08
+biomarker,molecule,profenofos,2,2,0.08
+biomarker,molecule,acephate,1,1,0.04
+biomarker,molecule,acetamiprid,1,1,0.04
+biomarker,molecule,dichlorvos,1,1,0.04
+biomarker,molecule,dimethoate,1,1,0.04
+biomarker,molecule,ethion,1,1,0.04
+biomarker,molecule,fenitrothion,1,1,0.04
+biomarker,molecule,fenobucarb,1,1,0.04
+biomarker,molecule,glyphosate,1,1,0.04
+biomarker,molecule,hch,1,1,0.04
+biomarker,molecule,imidacloprid,1,1,0.04
+biomarker,molecule,methomyl,1,1,0.04
+biomarker,molecule,monocrotophos,1,1,0.04
+biomarker,molecule,quinalphos,1,1,0.04
+biomarker,class,organophosphate,23,36,0.3157894737
+biomarker,class,carbamate,3,3,0.02631578947
+biomarker,class,organochlorine,2,2,0.01754385965
+biomarker,class,neonicotinoid,1,2,0.01754385965
+biomarker,class,other,1,1,0.008771929825
+biomarker,state,not stated,54,60,0.5263157895
+biomarker,state,Punjab,7,18,0.1578947368
+biomarker,state,Telangana,4,14,0.1228070175
+biomarker,state,Andhra Pradesh,3,4,0.0350877193
+biomarker,state,West Bengal,3,4,0.0350877193
+biomarker,state,Maharashtra,3,3,0.02631578947
+biomarker,state,Uttar Pradesh,3,3,0.02631578947
+biomarker,state,Tamil Nadu,2,2,0.01754385965
+biomarker,state,Assam,1,2,0.01754385965
+biomarker,state,Bihar,1,1,0.008771929825
+biomarker,state,Gujarat,1,1,0.008771929825
+biomarker,state,Haryana,1,1,0.008771929825
+biomarker,state,Himachal Pradesh,1,1,0.008771929825
+biomarker,state,Jammu and Kashmir,1,1,0.008771929825
+biomarker,state,Puducherry,1,1,0.008771929825
+biomarker,outcome_group,cholinesterase,57,69,0.6052631579
+biomarker,outcome_group,genotoxicity,34,45,0.3947368421
+biomarker,exposure_route,occupational,79,109,0.9561403509
+biomarker,exposure_route,mixed,3,3,0.02631578947
+biomarker,exposure_route,not stated,2,2,0.01754385965
+biomarker,status_group,unspecified,61,70,0.6140350877
+biomarker,status_group,class_only,17,19,0.1666666667
+biomarker,status_group,registered,4,16,0.1403508772
+biomarker,status_group,banned_or_withdrawn,9,9,0.07894736842

@@ -1,0 +1,9 @@
+outcome_group,n_usable,n_studies,computed,tau,p_permutation,note
+haem_cancer,3,3,False,,,not computed: fewer than 10 usable records
+breast_cancer,14,3,True,0.6263736264,0.000899910009,exploratory small-study asymmetry; records of one study are not independent
+other_solid_cancer,35,3,True,-0.03220357486,0.800019998,exploratory small-study asymmetry; records of one study are not independent
+parkinson,5,3,False,,,not computed: fewer than 10 usable records
+dementia_cognitive,3,2,False,,,not computed: fewer than 10 usable records
+mnd,1,1,False,,,not computed: fewer than 10 usable records
+neuropathy,1,1,False,,,not computed: fewer than 10 usable records
+adult_function,2,2,False,,,not computed: fewer than 10 usable records

@@ -1,0 +1,15 @@
+measure,value
+n_studied,29
+n_unstudied_tier3,33
+n_unstudied_tier2,88
+centroid_distance_studied_vs_unstudied_tier3,3.826528203
+centroid_distance_studied_vs_unstudied_tier2,3.7638202
+mean_nearest_studied_distance_unstudied_tier3,2.149854706
+mean_nearest_studied_distance_unstudied_tier2,1.014646477
+share_unstudied_tier3_within_1_sd_of_a_studied_pesticide,0.2121212121
+share_unstudied_tier2_within_1_sd_of_a_studied_pesticide,0.6022727273
+mean_PC1_studied,0.4979467328
+mean_PC1_unstudied_tier3,1.160520567
+mean_PC2_studied,1.628271266
+mean_PC2_unstudied_tier3,1.069608441
+mean_PC1_register_frame,1.571997203e-17

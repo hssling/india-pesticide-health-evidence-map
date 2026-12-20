@@ -1,0 +1,15 @@
+from,to,kind,from_anchor_x,from_anchor_y,to_anchor_x,to_anchor_y,note
+S_OCC,EXP,causal,1,0.5,0,0.85,
+S_RES,EXP,causal,1,0.5,0,0.62,
+S_FOOD,EXP,causal,1,0.5,0,0.38,
+S_TAKE,EXP,causal,1,0.5,0,0.15,
+EXP,OUT,causal,1,0.5,0,0.5,the registered main-layer question
+EXP,DOSE,causal,1,0.1,0,0.6,
+DOSE,OUT,causal,1,0.6,0.2,0,"the biomarker layer measures dose, not disease"
+CONF,EXP,confounding,0.45,0,0.4,1,
+CONF,OUT,confounding,1,0.1,0.5,1,
+EXP,SEL,selection,0.85,1,0,0.5,
+OUT,SEL,selection,0.1,1,1,0.5,
+M_EXP,EXP,measurement,0.5,1,0.5,0,
+M_DOSE,DOSE,measurement,0.5,1,0.5,0,
+M_OUT,OUT,measurement,0.5,1,0.5,0,

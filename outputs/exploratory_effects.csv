@@ -1,0 +1,65 @@
+study_id,record_id,layer,outcome_group,effect_measure,estimate,ci_low,ci_high,log_estimate,se,direction,rob_tier
+S035,pmid:19151435 | pesticides | other_solid_cancer,main,other_solid_cancer,OR,7.4,2.6,22.3,2.00148,0.5482435477,positive,3
+S042,pmid:20442829 | pesticides | adult_function,main,adult_function,RR,2.88,1.16,7.18,1.057790294,0.4650287908,positive,3
+S046,pmid:21059511 | pesticides | parkinson,main,parkinson,OR,17.12,4.97,58.84,2.840247371,0.6304712882,positive,2
+S053,pmid:21685404 | pesticides | adult_function,main,adult_function,OR,7,2,23,1.945910149,0.623059157,positive,not_assessable
+S061,pmid:22912943 | insecticides and pesticides | mnd,main,mnd,OR,1.61,1.27,1.99,0.476234179,0.114572956,positive,3
+S064,pmid:23621236 | pesticides | haem_cancer,main,haem_cancer,OR,3.1,1.5,6.2,1.131402111,0.3620179207,positive,3
+S069,pmid:23936670 | dieldrin | parkinson,main,parkinson,OR,2.09,1.41,3.11,0.737164066,0.2017978447,positive,2
+S069,pmid:23936670 | pp′-dde | parkinson,main,parkinson,OR,1.22,0.95,1.57,0.1988508587,0.1281576891,null,2
+S069,pmid:23936670 | β-hch | parkinson,main,parkinson,OR,2.56,1.68,3.91,0.9400072585,0.2154997695,positive,2
+S072,pmid:24289558 | pesticides | haem_cancer,main,haem_cancer,OR,0.5,0.2,1.3,-0.6931471806,0.4775093259,null,3
+S075,pmid:24584466 | beta-hch | dementia_cognitive,main,dementia_cognitive,OR,2.064,1.373,3.102,0.7246458476,0.2079244665,positive,not_assessable
+S075,pmid:24584466 | dieldrin | dementia_cognitive,main,dementia_cognitive,OR,2.086,1.224,3.555,0.7352483566,0.2720026692,positive,not_assessable
+S080,pmid:26500412 | pesticides | neuropathy,main,neuropathy,OR,6.66,2.53,17.51,1.896119485,0.4935174431,positive,3
+S096,pmid:31807478 | aldrin | breast_cancer,main,breast_cancer,OR,1.052,0.851,1.299,0.05069311432,0.1078943001,null,3
+S096,pmid:31807478 | alpha-hch | breast_cancer,main,breast_cancer,OR,1.275,0.940,1.730,0.2429461786,0.1556142899,null,3
+S096,pmid:31807478 | beta-hch | breast_cancer,main,breast_cancer,OR,4.153,2.355,7.326,1.423830965,0.2895178016,positive,3
+S096,pmid:31807478 | dieldrin | breast_cancer,main,breast_cancer,OR,11.739,3.927,35.092,2.462916632,0.5587085805,positive,3
+S096,pmid:31807478 | endosulfan-1 | breast_cancer,main,breast_cancer,OR,1.771,0.793,3.953,0.5715443588,0.4098051907,null,3
+S096,pmid:31807478 | endosulfan-2 | breast_cancer,main,breast_cancer,OR,1.598,0.944,2.705,0.4687528473,0.2685587657,null,3
+S096,pmid:31807478 | gamma-hch | breast_cancer,main,breast_cancer,OR,1.380,0.871,2.188,0.3220834992,0.2349791085,null,3
+S096,pmid:31807478 | heptachlor | breast_cancer,main,breast_cancer,OR,3.138,1.762,5.587,1.143585654,0.294391362,positive,3
+S096,pmid:31807478 | methoxychlor | breast_cancer,main,breast_cancer,OR,1.828,0.782,4.272,0.603222473,0.4331667929,null,3
+S096,"pmid:31807478 | p,p'-ddd | breast_cancer",main,breast_cancer,OR,1.724,0.604,4.920,0.5446471722,0.5350837086,null,3
+S096,"pmid:31807478 | p,p'-dde | breast_cancer",main,breast_cancer,OR,8.814,3.434,22.622,2.176341366,0.4809264664,positive,3
+S096,"pmid:31807478 | p,p'-ddt | breast_cancer",main,breast_cancer,OR,1.163,0.839,1.613,0.1510028735,0.1667480555,null,3
+S122,pmid:38019237 | pesticides | breast_cancer,main,breast_cancer,OR,4.04,1.249,13.07,1.396244692,0.5989845468,positive,3
+S122,pmid:38019237 | pesticides | haem_cancer,main,haem_cancer,OR,5.34,1.805,15.826,1.675225653,0.5538605723,positive,3
+S125,pmid:40741694 | pesticide/insecticide/fungicide | parkinson,main,parkinson,OR,1.67,1.41,1.99,0.5128236264,0.08789573032,positive,2
+S128,pmid:41296574 | pesticides | dementia_cognitive,main,dementia_cognitive,OR,2.89,1.43,5.84,1.061256502,0.35894954,positive,3
+S130,pmid:41455010 | pesticide exposure | breast_cancer,main,breast_cancer,OR,2.5,1.4,4.2,0.9162907319,0.2802633846,positive,not_assessable
+S131,pmid:41459846 | dimethylphosphate (dmp) | other_solid_cancer,main,other_solid_cancer,OR,5.41,1.42,20.67,1.688249093,0.6831825743,positive,2
+S131,pmid:41459846 | pesticides | other_solid_cancer,main,other_solid_cancer,OR,1.38,1.01,1.89,0.3220834992,0.1598566347,positive,2
+S132,pmid:41945954 | aldrin | other_solid_cancer,main,other_solid_cancer,OR,0.16,0.01,1.57,-1.832581464,1.289882316,null,2
+S132,pmid:41945954 | alpha hch | other_solid_cancer,main,other_solid_cancer,OR,0.39,0.01,10.3,-0.9416085399,1.769755486,null,2
+S132,pmid:41945954 | atrazine | other_solid_cancer,main,other_solid_cancer,OR,8.3,0.8,83.2,2.116255515,1.184815359,null,2
+S132,pmid:41945954 | beta hch | other_solid_cancer,main,other_solid_cancer,OR,0.37,0.09,1.4,-0.9942522733,0.7001194525,null,2
+S132,pmid:41945954 | chlordane | other_solid_cancer,main,other_solid_cancer,OR,4.4,0.16,116.9,1.481604541,1.682148328,null,2
+S132,pmid:41945954 | chlorobenzilate | other_solid_cancer,main,other_solid_cancer,OR,12.0,0.5,252.7,2.48490665,1.588128709,null,2
+S132,pmid:41945954 | chlorpyrifos | other_solid_cancer,main,other_solid_cancer,OR,0.12,0.02,0.57,-2.120263536,0.8545830656,inverse,2
+S132,pmid:41945954 | ddd | other_solid_cancer,main,other_solid_cancer,OR,0.37,0.079,1.76,-0.9942522733,0.7917546535,null,2
+S132,pmid:41945954 | dde | other_solid_cancer,main,other_solid_cancer,OR,6.39,1.35,30.3,1.854734268,0.7936480262,positive,2
+S132,pmid:41945954 | ddt | other_solid_cancer,main,other_solid_cancer,OR,0.1,0.01,0.44,-2.302585093,0.9653722298,inverse,2
+S132,pmid:41945954 | delta hch | other_solid_cancer,main,other_solid_cancer,OR,1.2,0.07,21.9,0.1823215568,1.465778625,null,2
+S132,pmid:41945954 | dieldrin | other_solid_cancer,main,other_solid_cancer,OR,0.19,0.01,7.4,-1.660731207,1.685400902,null,2
+S132,pmid:41945954 | dimethoate | other_solid_cancer,main,other_solid_cancer,OR,0.44,0.03,5.88,-0.8209805521,1.346482553,null,2
+S132,pmid:41945954 | endosulphan | other_solid_cancer,main,other_solid_cancer,OR,0.9,0.23,3.4,-0.1053605157,0.6871175699,null,2
+S132,pmid:41945954 | endrin | other_solid_cancer,main,other_solid_cancer,OR,2.2,0.5,9.4,0.7884573604,0.7484466219,null,2
+S132,pmid:41945954 | ethion | other_solid_cancer,main,other_solid_cancer,OR,6.29,1.37,28.8,1.838961071,0.7769440274,positive,2
+S132,pmid:41945954 | fenitrothion | other_solid_cancer,main,other_solid_cancer,OR,4.5,0.9,23.13,1.504077397,0.8282016894,null,2
+S132,pmid:41945954 | gamma hch | other_solid_cancer,main,other_solid_cancer,OR,3.96,0.1,104.0,1.376244025,1.772220304,null,2
+S132,pmid:41945954 | heptachlor | other_solid_cancer,main,other_solid_cancer,OR,1.2,0.1,10.2,0.1823215568,1.179861674,null,2
+S132,pmid:41945954 | hexachlorobenzene | other_solid_cancer,main,other_solid_cancer,OR,0.05,0.003,1.11,-2.995732274,1.508574394,null,2
+S132,pmid:41945954 | malaoxon | other_solid_cancer,main,other_solid_cancer,OR,5.8,0.21,157.5,1.757857918,1.688825205,null,2
+S132,pmid:41945954 | malathion | other_solid_cancer,main,other_solid_cancer,OR,0.18,0.01,1.75,-1.714798428,1.317571643,null,2
+S132,pmid:41945954 | methoxychlor | other_solid_cancer,main,other_solid_cancer,OR,0.46,0.07,2.7,-0.7765287895,0.9317803312,null,2
+S132,pmid:41945954 | monocrotophos | other_solid_cancer,main,other_solid_cancer,OR,1.2,0.06,21.2,0.1823215568,1.496816242,null,2
+S132,pmid:41945954 | paraoxon methyl | other_solid_cancer,main,other_solid_cancer,OR,2.4,0.18,31.5,0.8754687374,1.317571643,null,2
+S132,pmid:41945954 | parathion methyl | other_solid_cancer,main,other_solid_cancer,OR,16.2,0.8,325,2.785011242,1.53241813,null,2
+S132,pmid:41945954 | pesticides | other_solid_cancer,main,other_solid_cancer,OR,6.7,1.4,32.7,1.902107526,0.8038165092,positive,2
+S132,pmid:41945954 | phorate sulfone | other_solid_cancer,main,other_solid_cancer,OR,2.8,0.1,74.5,1.029619417,1.687118799,null,2
+S132,pmid:41945954 | phorate sulfoxide | other_solid_cancer,main,other_solid_cancer,OR,0.1,0.01,1.84,-2.302585093,1.33036519,null,2
+S132,pmid:41945954 | phorate | other_solid_cancer,main,other_solid_cancer,OR,2.8,0.1,74.5,1.029619417,1.687118799,null,2
+S132,pmid:41945954 | phosphamidon | other_solid_cancer,main,other_solid_cancer,OR,0.06,0.003,1.36,-2.813410717,1.560392867,null,2
+S132,pmid:41945954 | vinclozolin | other_solid_cancer,main,other_solid_cancer,OR,4.4,0.16,116.9,1.481604541,1.682148328,null,2

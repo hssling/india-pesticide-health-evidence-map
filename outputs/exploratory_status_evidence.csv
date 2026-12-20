@@ -1,0 +1,16 @@
+layer,scope,status_group,n_studies,n_records,n_molecules,share_of_records
+main,all_records,registered,5,18,11,0.09625668449
+main,all_records,banned_or_withdrawn,24,100,15,0.5347593583
+main,all_records,refused_or_never_registered,3,4,3,0.02139037433
+main,all_records,class_only,11,12,0,0.06417112299
+main,all_records,unspecified,39,53,0,0.2834224599
+main,molecule_level_records,registered,5,18,11,0.1475409836
+main,molecule_level_records,banned_or_withdrawn,24,100,15,0.8196721311
+main,molecule_level_records,refused_or_never_registered,3,4,3,0.03278688525
+biomarker,all_records,registered,4,16,12,0.1403508772
+biomarker,all_records,banned_or_withdrawn,9,9,6,0.07894736842
+biomarker,all_records,refused_or_never_registered,0,0,0,0
+biomarker,all_records,class_only,17,19,0,0.1666666667
+biomarker,all_records,unspecified,61,70,0,0.6140350877
+biomarker,molecule_level_records,registered,4,16,12,0.64
+biomarker,molecule_level_records,banned_or_withdrawn,9,9,6,0.36

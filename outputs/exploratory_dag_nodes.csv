@@ -1,0 +1,41 @@
+id,label,x,y,w,h,kind,ohat,field,inside,badge
+CONF,Confounders and effect modifiers,2,76,62,22,group,confounding,rob_confounding,,C
+C_AGE,Age,4,87,9,6,confounder,confounding,rob_confounding,CONF,
+C_SEX,Sex,15,87,9,6,confounder,confounding,rob_confounding,CONF,
+C_SMOKE,Smoking,26,87,11,6,confounder,confounding,rob_confounding,CONF,
+C_ALC,Alcohol,39,87,11,6,confounder,confounding,rob_confounding,CONF,
+C_OCC,Other occupational exposures,4,78,22,6.5,confounder,confounding,rob_confounding,CONF,
+C_SEP,"Socio-economic
+position",28,78,16,6.5,confounder,confounding,rob_confounding,CONF,
+C_CO,"Co-exposure to
+other pesticides",46,78,16,6.5,confounder,confounding,rob_confounding,CONF,
+S_OCC,"Occupational
+(mixing, spraying)",2,59,24,9,source,,exposure_route = occupational,,
+S_RES,"Residential,
+spray drift",2,48,24,9,source,,exposure_route = residential,,
+S_FOOD,"Food and
+drinking water",2,37,24,9,source,,exposure_route = dietary,,
+S_TAKE,"Take-home
+(clothing, household)",2,26,24,9,source,,exposure_route = mixed (not scored separately),,
+EXP,"Pesticide exposure
+(molecule, class or
+'pesticides' as named)",33,42,20,16,exposure,,"pesticide_as_named, level",,E
+DOSE,"Internal dose
+(biomarker layer:
+cholinesterase,
+genotoxicity)",58,25,20,14,dose,,layer = biomarker,,
+OUT,"Cancer or
+neurological
+outcome",83,42,15,16,outcome,,outcome_group (main layer),,O
+SEL,"Hospital-based controls
+(selection; collider)",55,59,20,10,collider,not scored,design_group = case_control (no item scores selection),,S
+M_EXP,"Exposure misclassification:
+job title or recall rather than
+records or measurement",28,5,28,13,measurement,exposure,"rob_exposure, exposure_method",,E
+M_DOSE,"Biomarker checklist:
+no comparison group, lab
+not blind, small n, smoking
+and age not controlled",58,5,21,13,measurement,biomarker checklist,"bm_comparison, bm_lab_blinded, bm_n_adequate, bm_smoking_age",,B
+M_OUT,"Outcome ascertainment:
+self-report, no confirmation,
+assessors aware of exposure",81,5,18,13,measurement,outcome,rob_outcome,,O
