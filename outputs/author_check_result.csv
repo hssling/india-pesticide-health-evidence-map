@@ -1,0 +1,20 @@
+scope,name,n_checked,n_blank_both,n_na_both,n_applicable,n_disagree,rate,rate_applicable,redo
+overall,eleven compared fields (not outcome),60,,,,7,0.010606060606060607,,False
+outcome_verdict,"outcome (yes/no verdict rate, not comparable with the field rates)",60,,,,1,0.016666666666666666,0.016666666666666666,False
+field,molecule,60,0.0,35.0,25.0,0,0.0,0.0,False
+field,class,60,0.0,26.0,34.0,0,0.0,0.0,False
+field,outcome,60,0.0,0.0,60.0,1,0.016666666666666666,0.016666666666666666,False
+field,outcome_group,60,0.0,0.0,60.0,0,0.0,0.0,False
+field,design,60,0.0,0.0,60.0,1,0.016666666666666666,0.016666666666666666,False
+field,comparison,60,0.0,0.0,60.0,0,0.0,0.0,False
+field,effect_measure,60,0.0,0.0,60.0,0,0.0,0.0,False
+field,effect_estimate,60,44.0,0.0,16.0,1,0.016666666666666666,0.0625,False
+field,ci_low,60,46.0,0.0,14.0,0,0.0,0.0,False
+field,ci_high,60,46.0,0.0,14.0,0,0.0,0.0,False
+field,direction,60,0.0,0.0,60.0,1,0.016666666666666666,0.016666666666666666,False
+field,rob_tier,60,0.0,0.0,60.0,4,0.06666666666666667,0.06666666666666667,True
+exclusions,exclusion_correct,20,,,,0,,,False
+exclusion_reason,animal_or_in_vitro,7,,,,0,,,False
+exclusion_reason,not_india,1,,,,0,,,False
+exclusion_reason,out_of_scope_outcome,9,,,,0,,,False
+exclusion_reason,review,3,,,,0,,,False

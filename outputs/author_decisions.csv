@@ -1,0 +1,42 @@
+decision_id,record,kind,answer,note,status
+D001,pmid:20565773,eligibility_registered,keep_excluded,All 86 participants had colorectal cancer. The pesticide analysis concerned tumour SMAD4 mutations within cases.,answered
+D002,doi:10.1080/135475000230352,hold_backward,exclude_not_india,Likely Italian farm workers. Moretti et al. reanalysed 17 exposed men and 17 controls. Residence is indirect.,answered
+D003,doi:10.1080/13590849961726,hold_backward,exclude_not_india,UK COPIND postal surveys of farmers and sheep dippers. Residence is inferred from the study context.,answered
+D004,doi:10.4172/2157-7609.1000156,hold_backward,include,"Methods, Subject selection, p. 2. The 93 women lived in or around New Delhi, India. Benign lesions served as controls.",answered
+D005,pmid:10740433,hold_backward,exclude_not_india,Denmark. PubMed indexes the nested study of 240 cases and 477 controls under Denmark.,answered
+D006,pmid:1115534,hold_backward,exclude_not_india,US study. Rodnitzky et al. studied 23 exposed workers and matched controls in the Iowa pesticide study.,answered
+D007,pmid:2208156,hold_backward,exclude_not_india,US referral centre in Philadelphia. The MDS case-control series is also indexed in the literature as a US study.,answered
+D008,pmid:2478149,hold_backward,exclude_not_india,China. PubMed geographic indexing identifies the 35-county cerumen survey.,answered
+D009,pmid:2797033,hold_backward,exclude_not_india,Novozir production workers. The Bratislava study suggests former Czechoslovakia. Residence is indirect.,answered
+D010,pmid:280800,hold_backward,exclude_not_india,Crossen et al. studied 57 sprayers. New Zealand is inferred from the study context. Residence is unconfirmed.,answered
+D011,pmid:3415921,hold_backward,exclude_not_india,The pyrethroid packaging survey of 199 workers appears to be Chinese. The abstract omits residence.,answered
+D012,pmid:3821766,hold_backward,exclude_not_india,Hungary. Geographic indexing in PubMed identifies the study of 80 workers and 24 controls.,answered
+D013,pmid:8553003,hold_backward,exclude_not_india,Danish greenhouse study of 134 sprayers and 157 referents. The research team was based in Odense.,answered
+D014,title:epidemiologicalstudiesofpesticideexposedindividualsandtheirc:2007,hold_backward,include,"Jamil et al., Current Science 92, pp. 340–341. The agricultural workers were from Andhra Pradesh, India. Matched controls were enrolled.",answered
+D015,title:pesticidesinthebloodsamplesofsprayworkersatagricultureenviro:2008,hold_backward,exclude_not_india,"Soomro et al. studied spray workers in Sindh, Pakistan.",answered
+D016,pmid:33103993,hold_backward,include,"Rangareddy district, Telangana, India. Lari et al., Tables 4–5, compare headache by bare-hand mixing and other practices among 217 farmers.",answered
+D017,pmid:40271925,hold_backward,exclude_no_comparison,"Low confidence. INRS locates the workers in Assam, India. The abstract and INRS summary give no human comparator or exposure gradient. This is a provisional judgment pending the full methods.",answered
+D018,G001,population_group,confirm,"Likely common sample of 115 organophosphate workers and 115 controls, with complementary genotype analyses. Recruitment dates unconfirmed.",answered
+D019,G002,population_group,confirm,All five Punjab reports use 225 exposed agricultural workers and 225 controls with overlapping DNA repair analyses. Linkage is probable.,answered
+D020,G003,population_group,confirm,The Delhi conference report and paper both describe 42 young breast cancer cases and 42 age-matched controls with the same serum pesticide panel.,answered
+D021,G004,population_group,confirm,"Both Methods sections identify 432 brain tumour cases and 457 neurological controls at SKIMS, Jan 2005 to Dec 2008. Both report 389 exposed cases.",answered
+D022,G005,population_group,split,"Different case series at Tata Memorial in 1997–99. Lung cancer, lymphoma and leukaemia account for 408, 390 and 246 cases. The 1,383 controls appear shared. Treat analyses as dependent.",answered
+D023,G006,population_group,confirm,"Same Hyderabad hospital and groups of 180 farmers with cancer, 90 non-farmers with cancer and 90 healthy controls.",answered
+D024,G007,population_group,confirm,Same Telangana sampling groups of 341 exposed participants and 152 controls. The second report describes the biomonitoring dataset.,answered
+D025,G008,population_group,confirm,"Dutta and Bahadur used four groups in North Bengal. The comet study methods and a review of the cholinesterase paper both give 225 participants, including 95 exposed workers.",answered
+D026,G009,population_group,split,Singh et al. recruited Delhi community health sprayers. Sharma et al. recruited farm and orchard sprayers around Allahabad and Lucknow. Both recruited 70 plus 70.,answered
+D027,G010,population_group,confirm,Both reports compare 50 exposed smokers with 20 unexposed nonsmokers and 27 unexposed smokers. The unusual three-group split strongly supports linkage.,answered
+D028,G011,population_group,confirm,The production-worker reports match on 54 exposed and 54 controls and a mean exposure of 8.57 years (range 3–13). Likely shared sample.,answered
+D029,preprint_twin,kept_apart,merge,The preprint names the Scientific Reports article as its version of record. Both cite Bharathiar approval BU/HGMB/S.S/HEC/2016/06. Use the journal sample of 251 cases and 204 controls.,answered
+D030,burdwan_pair,kept_apart,keep_apart,Burdwan ALS recruitment in 2008–11 differs from the 2018–20 neurological screening sample.,answered
+D031,rangareddy_pair,kept_apart,keep_apart,Farm women and children differ from the 180 workers followed for protective equipment use. No common recruitment demonstrated.,answered
+D032,punjab_agricultural_workers,kept_apart,keep_apart,"The Punjab samples have different exposed/control counts of 210/50, 148/148 and 225/225. No common recruitment demonstrated.",answered
+D033,malihabad_mango_sprayers,kept_apart,keep_apart,The seven orchard reports vary in participant counts and sampling details. Shared geography alone cannot establish a single cohort.,answered
+D034,design_groups_s118,design_groups,accept,The Hyderabad cross-sectional survey and case-control biomarker analysis use the same recruitment. Retain the design for each layer.,answered
+D035,comparison_flag_6470423,comparison_flag,accept,The 40 formulators serve as their own controls. Pre-exposure activity was compared with weeks 1 and 2 and after cessation. This provides a within-person exposure contrast.,answered
+D036,pmid:21584215 | pesticides | other_solid_cancer,direction,,,not_applicable
+D037,pmid:30575301 | atrazine | breast_cancer,direction,inverse,"Figure 6C, breast cancer, atrazine, p < 0.001. Antibody titres were lower in cases than household controls. The direction applies to titre only. Pesticide dose was not measured by this comparison.",answered
+D038,pmid:30575301 | atrazine | other_solid_cancer,direction,inverse,"Figure 4B, pooled cancers, atrazine, p < 0.001. Antibody titres were lower in cases than household controls. The direction applies to titre only. Pesticide dose was not measured by this comparison.",answered
+D039,pmid:30575301 | carbendazim | other_solid_cancer,direction,inverse,"Figure 4C, pooled cancers, carbendazim, p < 0.001. Antibody titres were lower in cases than household controls. The direction applies to titre only. Pesticide dose was not measured by this comparison.",answered
+D040,pmid:30575301 | diuron | breast_cancer,direction,inverse,"Figure 6A, breast cancer, diuron, p < 0.01. Antibody titres were lower in cases than household controls. The direction applies to titre only. Pesticide dose was not measured by this comparison.",answered
+D041,pmid:30575301 | diuron | other_solid_cancer,direction,inverse,"Figure 4A, pooled cancers, diuron, p < 0.001. Antibody titres were lower in cases than household controls. The direction applies to titre only. Pesticide dose was not measured by this comparison.",answered

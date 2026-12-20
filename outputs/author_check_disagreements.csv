@@ -1,0 +1,9 @@
+item,record_id,paper,field,key,answer
+10,pmid:31807478 | endosulfan-1 | breast_cancer,pmid:31807478,rob_tier,3,2
+16,pmid:21558303 | bhc | genotoxicity,pmid:21558303,direction,positive,not_reported
+26,pmid:27688820 | organophosphorus pesticide | adult_function,pmid:27688820,effect_estimate,,0.215
+31,title:associationofpesticideusewithcognitioninagingcommunitydwellingruraladultsinsouthindia:2024 | pesticides | dementia_cognitive,title:associationofpesticideusewithcognitioninagingcommunitydwellingruraladultsinsouthindia:2024,rob_tier,not_assessable,2
+37,pmid:31807478 | beta-hch | breast_cancer,pmid:31807478,rob_tier,3,2
+40,pmid:31807478 | endosulfan-2 | breast_cancer,pmid:31807478,rob_tier,3,2
+48,pmid:3983971 | fenthion | cholinesterase,pmid:3983971,design,cross_sectional,cohort
+59,pmid:20593958 | pesticides | other_solid_cancer,pmid:20593958,outcome,yes,no
