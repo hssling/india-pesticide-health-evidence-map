@@ -45,6 +45,11 @@ COMMITTED = COMMITTED + ARM_COMMITTED + NOTICE_COMMITTED + UNION_COMMITTED + VER
 # (the next test, and the verbatim guard below); tests/test_tables_combined.py and tests/test_decisions.py run the same steps on fixtures and on a scratch copy of the real tables and apply the same size guard to what they write
 STEP_OUTPUTS = [f"outputs/{n}.csv" for n in ("prisma", "table1", "table2", "table3", "table3_summary", "table3_tier2", "table4", "author_check_key", "author_check_result",
                                               "author_check_disagreements", "author_check_wrong_exclusions", "author_decisions")] + ["outputs/headline.json"]
+# Task 35 (DEV-31): the EXPLORATORY analytics' tables (numbers, codes and pesticide, outcome and State names; no source text); `exploratory_headline.json` is the JSON guard's
+EXPLORATORY_OUTPUTS = [f"outputs/exploratory_{n}.csv" for n in (
+    "concentration", "concentration_indices", "status_evidence", "network_edges", "network_nodes", "network_summary", "hazard_frame", "hazard_pca", "hazard_space", "hazard_tests",
+    "ca_class_outcome_counts", "ca_coordinates", "ca_inertia", "direction", "effects", "small_study", "dag_nodes", "dag_edges")] + ["outputs/exploratory_headline.json"]
+STEP_OUTPUTS = STEP_OUTPUTS + EXPLORATORY_OUTPUTS
 LIMIT = 1000     # characters in any one cell
 VERBATIM = 15    # words in a run copied from a source
 
