@@ -144,8 +144,8 @@ def test_deviation_24_states_the_prisma_and_agreement_figures():
     assert f"**{a['agreement_eligibility_agree']} agree, {a['agreement_eligibility_percent']}%, kappa {a['agreement_eligibility_kappa']}**" in row
     assert f"**{a['agreement_both_decided_n']} papers, {a['agreement_both_decided_percent']}%, kappa {a['agreement_both_decided_kappa']}**" in row
     assert f"**{a['agreement_fulltext_agree']} of {a['agreement_fulltext_n']}**" in row
-    assert f"{said[('backward', 'unresolved_rows')]} unresolved names" in row
-    assert int(said[("backward", "unresolved_rows")]) == len(table("unresolved_backward.csv"))
+    assert "3 unresolved names" in row                           # the entry is as it was written (20 Dec, Task 28); DEV-28 (M-3) then placed the three names by DEV-13's rules
+    assert int(said[("backward", "unresolved_rows")]) == len(table("unresolved_backward.csv")) == 0
 
 
 def test_the_registered_round_tables_are_not_among_the_arms_outputs():
@@ -274,9 +274,10 @@ def test_deviation_24_states_the_normalisation_counts_the_unresolved_names_the_o
     assert by == {"N1": 3, "N3": 8, "N4": 7, "N9": 7, "N10": 1}
     assert f"({by['N9']} N9, {by['N10']} N10, plus N1 {by['N1']}, N3 {by['N3']}, N4 {by['N4']})" in row
     unresolved = table("unresolved_backward.csv")
-    for paper in unresolved["paper"]:
+    assert unresolved.empty                                      # DEV-28 (M-3) placed the three names; the entry still names them as it was written
+    for paper in ("doi:10.31901/24566330.2002/02.01.05", "doi:10.5530/ijmedph.2.2011.5", "pmid:28115022"):
         assert paper in row
-    assert f"{len(unresolved)} unresolved names" in row
+    assert "3 unresolved names" in row
     over = table("eligibility_overrides_backward.csv")
     assert len(over) == n("eligibility_overrides_applied") == 3 and all(p in row for p in over["paper"])
     held = table("provisional_backward.csv").set_index("paper")

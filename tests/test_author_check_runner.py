@@ -43,7 +43,7 @@ def _exclusions() -> pd.DataFrame:
 
 
 def decision_files() -> dict:
-    """The committed inputs of the `decisions` sheet, small: one provisional eligibility row, one arm hold, one multi-paper group, one direction judgement. None of their papers or records is
+    """The committed inputs of the `decisions` sheet, small: one provisional eligibility row, one arm hold, one multi-paper group, one kept-apart near-miss, one direction judgement. None of their papers or records is
     in the pools, so the pools (160 records, 48 exclusions) are what they were before the decisions existed."""
     return {
         "data/extraction/eligibility_overrides_provisional.csv": pd.DataFrame({"paper": ["E001"], "decision": "exclude", "reason": "out_of_scope_outcome", "protocol_basis": "x",
@@ -55,8 +55,10 @@ def decision_files() -> dict:
         "data/verification/direction_recheck.csv": pd.DataFrame({"record_id": ["D001 | atrazine | breast_cancer", "D002 | x | breast_cancer"], "extracted": "not_reported",
                                                                  "adjudicator": ["inverse", "positive"], "applied": "not_reported", "changed": "no",
                                                                  "ground": ["a modelling choice; kept not_reported, flagged for the author check", "direction not printed; not applied"]}),
-        "data/extraction/paper_status_combined.csv": pd.DataFrame({"paper": ["E001", "H001", "D001"], "status": ["excluded", "excluded", "included"],
-                                                                   "reason": ["out_of_scope_outcome", "insufficient_information", "include"], "study_id": ["", "", "SD1"]})}
+        "data/extraction/paper_status_combined.csv": pd.DataFrame({"paper": ["E001", "H001", "D001", "K001", "K002"], "status": ["excluded", "excluded", "included", "included", "included"],
+                                                                   "reason": ["out_of_scope_outcome", "insufficient_information", "include", "include", "include"],
+                                                                   "study_id": ["", "", "SD1", "SK1", "SK2"]}),
+        "data/extraction/author_hold_informational.csv": pd.DataFrame({"item": ["near_miss"], "kind": ["kept_apart"], "papers": ["K001; K002"], "why": ["two reports kept apart"]})}
 
 
 def make_root(tmp_path, records=None, exclusions=None, **replace) -> Path:

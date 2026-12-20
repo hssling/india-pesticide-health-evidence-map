@@ -10,16 +10,16 @@
   "refuted": false,
   "refuted_at": 18,
   "layer_overlap": 17,
-  "n_studies": 133,
-  "n_abstract_only": 90,
+  "n_studies": 136,
+  "n_abstract_only": 92,
   "n_abstract_only_naming_tier3_target": 0,
   "n_abstract_only_naming_gap_target": 2,
   "n_with_study_only_via_abstract_only": 0,
   "n_with_study_only_via_abstract_only_of": 2,
   "abstract_only_note": "Molecule counts from abstract-only studies are lower bounds: a molecule panel that sits in a full text that is not open is not seen in the abstract, so abstract-only extraction can only lower the number of molecules named.",
   "abstract_only_share": [
-    90,
-    133
+    92,
+    136
   ],
   "no_study_tier3": [
     33,
@@ -33,7 +33,7 @@
   "n_records_main_layer": 184,
   "n_records_biomarker_layer": 114,
   "n_records_in_a_shared_key_group": 58,
-  "n_records_unresolved": 3,
+  "n_records_unresolved": 0,
   "retraction_check_dates": [
     "2026-12-18",
     "2026-12-19",

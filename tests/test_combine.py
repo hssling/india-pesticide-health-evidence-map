@@ -164,7 +164,7 @@ def test_the_combined_tables_are_recounted_to_the_counts_file_and_the_entry():
     assert n("records") == len(records) == 298 and n("records_main_layer") == int((records["layer"] == "main").sum()) == 184
     assert n("records_biomarker_layer") == int((records["layer"] == "biomarker").sum()) == 114
     assert (n("records_registered"), n("records_backward")) == (269, 29) == tuple(int((records["source"] == s).sum()) for s in ("registered", "backward"))
-    assert n("records_sharing_a_key") == int((records["key_group_size"].astype(int) > 1).sum()) == 58 and n("unresolved_records") == int((records["level"] == "unresolved").sum()) == 3
+    assert n("records_sharing_a_key") == int((records["key_group_size"].astype(int) > 1).sum()) == 58 and n("unresolved_records") == int((records["level"] == "unresolved").sum()) == 0          # DEV-28 (M-3): the three names are placed by DEV-13's rules; DEV-25 below says 3 as it was written
     rounds = inc.groupby("study_id")["source"].agg(lambda s: set(s))
     assert n("studies_registered_only") == int((rounds == {"registered"}).sum()) == 112 and n("studies_backward_only") == int((rounds == {"backward"}).sum()) == 25
     assert n("studies_with_papers_from_both_rounds") == int(rounds.map(len).eq(2).sum()) == 2

@@ -37,7 +37,9 @@ UNION_COMMITTED = (["data/extraction/population_map_union.csv", "data/extraction
                    + [f"outputs/population_union_{n}.csv" for n in ("vs_registered", "vs_run1", "author_check")])
 # Task 11 (DEV-26 addendum): the verification rows sent, the corrections and the direction re-check (values, codes and the controller's own grounds; the verifiers' sentences stay in git-ignored files)
 VERIFY_COMMITTED = [f"data/verification/{n}.csv" for n in ("rows", "rows_backward", "corrections", "corrections_backward", "direction_recheck")]
-COMMITTED = COMMITTED + ARM_COMMITTED + NOTICE_COMMITTED + UNION_COMMITTED + VERIFY_COMMITTED
+# the final review's fix wave (DEV-28): the informational rows of the author hold (paper keys and the controller's own words) and the collapsed record ids
+FIX_WAVE_COMMITTED = ["data/extraction/author_hold_informational.csv"]
+COMMITTED = COMMITTED + ARM_COMMITTED + NOTICE_COMMITTED + UNION_COMMITTED + VERIFY_COMMITTED + FIX_WAVE_COMMITTED
 # Task 31 (DEV-27): what 11_tables.py and 13_author_check.py write (the figures are PNGs). They are written by the controller's real run and committed after it, so each is guarded WHERE IT EXISTS
 # (the next test, and the verbatim guard below); tests/test_tables_combined.py and tests/test_decisions.py run the same steps on fixtures and on a scratch copy of the real tables and apply the same size guard to what they write
 STEP_OUTPUTS = [f"outputs/{n}.csv" for n in ("prisma", "table1", "table2", "table3", "table3_summary", "table3_tier2", "table4", "author_check_key", "author_check_result",

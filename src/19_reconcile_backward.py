@@ -418,6 +418,7 @@ def build(root=None) -> dict:
         raise ValueError(f"correction_notices_backward.csv has rows for papers that are in neither round: {stale}: stale rows")
     sfx = {s: arms.names(a).suffix for s, a in ROUNDS}
     frames = {name: pd.concat(frames, ignore_index=True) for name, frames in parts.items()}
+    rec.check_names_placed(frames["unresolved"])          # DEV-13's guard, which the registered round has always had: an unplaced name would drop its molecule out of the map (DEV-28, M-3)
     flow_rounds = []
     for (source, arm), status, records in zip(ROUNDS, parts["status"], parts["records"]):
         n = arms.names(arm)

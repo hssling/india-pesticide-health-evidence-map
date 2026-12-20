@@ -120,3 +120,11 @@ def test_the_step_runs_when_the_name_has_an_alias_row(tmp_path):
     agreed = [paper_row("pmid:1"), assoc_row("pmid:1", "Gamma HCH"), assoc_row("pmid:1", "total OCPs")]
     root = make_root(tmp_path, agreed=agreed)
     assert rec.build(root)["unresolved_rows"] == 0
+
+
+@pytest.mark.parametrize("name, level, cls", [("organophosphorous insecticides", "class", "organophosphate"), ("total OP residues", "class", "organophosphate"),
+                                              ("Baytex-1000", "unspecified", None)])
+def test_the_three_names_the_arm_left_unplaced_are_placed_by_dev_13s_rules(name, level, cls):
+    """DEV-28 (M-3): a group term goes to its class, never a member; a trade name with no verified Indian registration source goes to unspecified, never guessed."""
+    r = resolve(name)
+    assert (r.level, r.active, r.cls) == (level, None, cls)

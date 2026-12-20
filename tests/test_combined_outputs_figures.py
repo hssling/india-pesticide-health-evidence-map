@@ -59,10 +59,10 @@ def test_the_arm_lines_of_dev_27_are_the_files_numbers(built):
 
 def test_the_headline_figures_of_dev_27_are_the_ones_the_run_gives(built):
     h = built["headline"]
-    assert (h["n_records"], h["n_records_main_layer"], h["n_records_biomarker_layer"], h["n_records_unresolved"]) == (298, 184, 114, 3)
+    assert (h["n_records"], h["n_records_main_layer"], h["n_records_biomarker_layer"], h["n_records_unresolved"]) == (298, 184, 114, 0)     # 3 before DEV-28 (M-3)
     assert h["included_papers_by_source"] == {"registered": 127, "backward": 27} and h["records_by_source"] == {"registered": 269, "backward": 29}
     assert h["studies_by_source"] == {"registered_only": 112, "backward_only": 25, "both_rounds": 2, "all": 139} and h["n_studies_with_papers_from_both_rounds"] == 2
-    assert (h["n_studies_all"], h["n_studies_no_record"], h["n_studies"]) == (139, 3, 133) and h["abstract_only_share"] == [90, 133]
+    assert (h["n_studies_all"], h["n_studies_no_record"], h["n_studies"]) == (139, 3, 136) and h["abstract_only_share"] == [92, 136]     # 133 and [90, 133] before DEV-28 (M-3)
     assert h["abstract_only_union"]["n_abstract_only"] == 93 and h["abstract_only_union"]["n_included_papers_abstract_only"] == 105
     assert h["n_included_papers_abstract_only_by_source"] == {"registered": 83, "backward": 22}
     has("`included_papers_by_source` 127 registered + 27 arm", "`records_by_source` 269 + 29", "112 registered only, 25 arm only, 2 from both rounds, 139 in all", "`n_records_unresolved` 3",
@@ -71,16 +71,18 @@ def test_the_headline_figures_of_dev_27_are_the_ones_the_run_gives(built):
 
 def test_table_4_holds_every_biomarker_record_including_the_unresolved_ones(built):
     t4 = built["table4"]
-    assert len(t4) == 114 and int((t4["level"] == "unresolved").sum()) == 3
+    assert len(t4) == 114 and int((t4["level"] == "unresolved").sum()) == 0          # the 3 names are placed (DEV-28, M-3); Table 4 still carries any unresolved record as a row of its own
     has("(114)")
 
 
 def test_the_decisions_and_the_pools_of_dev_27_are_the_committed_ones():
+    # DEV-27 states the sheet as it was first built (38 decisions); DEV-28 (final review) changed it to 41: the retracted row dropped, the three names placed, six informational rows added
     d = dec.build_decisions(ROOT)
-    assert len(d) == 38 and d["kind"].value_counts().to_dict() == {"hold_backward": 16, "population_group": 11, "direction": 6, "unresolved_name": 3, "eligibility_registered": 2}
+    assert len(d) == 41 and d["kind"].value_counts().to_dict() == {"hold_backward": 16, "population_group": 11, "direction": 6, "kept_apart": 5, "eligibility_registered": 1, "design_groups": 1,
+                                                                    "comparison_flag": 1}
     records, exclusions, not_auditable, left = ac._pools(ROOT, False)
-    assert left == {"unresolved_left_out": 3, "held_records_left_out": 7, "held_papers_left_out": 17} and not_auditable == 7
-    assert len(records) == 298 - 3 - 7 and len(exclusions) == 136 - 17 - 7
+    assert left == {"unresolved_left_out": 0, "held_records_left_out": 21, "held_papers_left_out": 17} and not_auditable == 7
+    assert len(records) == 298 - 0 - 21 and len(exclusions) == 136 - 17 - 7
     has("16 provisional holds", "11 multi-paper population groups", "3 unresolved pesticide names", "6 direction judgements", "38 decisions", "the 3 unresolved records",
         "the 7 records of the papers and studies of the direction decisions", "the 17 papers whose exclusion is provisional", "7 full-text exclusions are not auditable", "60 + 20 items")
 

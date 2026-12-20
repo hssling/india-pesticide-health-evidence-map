@@ -9,11 +9,11 @@ INPUTS (the combined tables of 20_combine.py, after verification and adjudicatio
   data/extraction/records_combined.csv     the association records: `record_id`, `layer` and the columns of `pem.check.AUTHOR_FIELD_COLUMNS`
   data/extraction/exclusions_combined.csv  the papers excluded at full text (`paper`, `stage`, `reason`, `matched_phrase`); the arm's `no_pesticide_exposure` is carried as `out_of_scope_outcome`
   and, for the `decisions` sheet (`pem.decisions`): data/extraction/eligibility_overrides_provisional.csv, provisional_backward.csv, paper_status_combined.csv,
-  outputs/population_union_author_check.csv, data/verification/direction_recheck.csv
+  outputs/population_union_author_check.csv, data/extraction/author_hold_informational.csv, data/verification/direction_recheck.csv
 
 THE COMBINED POOLS (DEV-27). The draw is the one of Task 13 (seed 27, 60 records stratified by layer, 20 exclusions) over the combined pools, except that the pools do NOT hold what the author
 decides on the `decisions` sheet: the unresolved records (the author cannot answer a pesticide that was never placed: it is a decision), the records of the papers and studies of the direction
-decisions (a decision shows the extracted direction; a blind item must not), and the papers whose exclusion is provisional (their exclusion IS the decision). The draw says how many it left out.
+decisions and of the design_groups and comparison_flag questions (a decision shows the extracted direction, design or comparison; a blind item must not), and the papers whose exclusion is provisional (their exclusion IS the decision). The draw says how many it left out.
 
 THE DRAW (plan, "Verification and the author check"): seed 27, 60 association records stratified by layer (`pem.check.draw_sample`) and 20
 papers excluded at full text (`pem.check.draw_excluded`); fewer than that in a pool gives all of them. Both draws are made HERE and the
@@ -100,19 +100,23 @@ THRESHOLD = 0.05                                  # strictly above: pem.check.ne
 COMPARED = [f for f in AUTHOR_CHECK_FIELDS if f != "outcome"]      # the eleven fields the overall rate is over
 USAGE = "usage: PYTHONPATH=src python src/13_author_check.py [--registered]  |  PYTHONPATH=src python src/13_author_check.py score RETURNED.xlsx [--registered]"
 # the closed lists of the `decisions` sheet (appended to the `lists` sheet after the sample's own lists); the name list only warns, the answer may be free text
-DECISION_LISTS = {"decision_eligibility": dec.ELIGIBILITY, "decision_group": dec.GROUP, "decision_direction": dec.DIRECTION,
-                  "decision_name": ("unspecified", *sorted(known_actives()), *sorted(known_classes()))}
-DECISION_LIST_OF = {"eligibility_registered": "decision_eligibility", "hold_backward": "decision_eligibility", "population_group": "decision_group",
-                    "direction": "decision_direction", "unresolved_name": "decision_name"}
+DECISION_LISTS = {"decision_eligibility": dec.ELIGIBILITY, "decision_hold": dec.HOLD, "decision_group": dec.GROUP, "decision_kept": dec.KEPT, "decision_accept": dec.ACCEPT,
+                  "decision_direction": dec.DIRECTION, "decision_name": ("unspecified", *sorted(known_actives()), *sorted(known_classes()))}
+DECISION_LIST_OF = {"eligibility_registered": "decision_eligibility", "hold_backward": "decision_hold", "population_group": "decision_group", "kept_apart": "decision_kept",
+                    "design_groups": "decision_accept", "comparison_flag": "decision_accept", "direction": "decision_direction", "unresolved_name": "decision_name"}
 DECISIONS_SHEET = "decisions"
 DECISION_INSTRUCTIONS = [
     "DECISIONS (sheet `decisions`). These are questions the pipeline held for you, not a check of the extraction: nothing on this sheet is a sample item. Each row says what is asked "
     "(`question`) and which answers are allowed (`choices`); answer in `author_answer` from the dropdown. `author_note` is free text for anything you want to add (for an include, where "
-    "the paper states its people live).",
-    "A blank answer is reported as missing and is never read as yes, no or any default. Nothing here is applied when the workbook is scored: the answers are written to "
-    "outputs/author_decisions.csv and applied later, as a recorded deviation. Do not change the decision_id, kind or record columns, and do not delete or add rows.",
-    "The eligibility, hold, name and direction questions concern papers and records that are NOT in the sample: none of them is also an item of the `sample` sheet. A population-group "
-    "question names its papers by key only (and the sample sizes they list), which is not one of the twelve fields of the check.",
+    "the paper states its people live; for a veto, why).",
+    "A held paper (kind hold_backward) is answered include, or exclude_<code>: the code is the ONE reason the paper is published as excluded for (exclude_not_india, exclude_out_of_scope_outcome, "
+    "exclude_no_comparison and so on: the frozen codes of the plan). A blank leaves it held, provisionally excluded as insufficient_information.",
+    "A blank answer is reported as missing and is never read as yes, no or any default. A kept_apart row is counted as separate studies until you answer merge. A direction question that says it "
+    "applies only if you answer split to another row falls away (it is reported as not_applicable) when you confirm that row. Nothing here is applied when the workbook is scored: the answers "
+    "are written to outputs/author_decisions.csv and applied later, as a recorded deviation. Do not change the decision_id, kind or record columns, and do not delete or add rows.",
+    "WHERE EACH ANSWER IS APPLIED LATER: " + " | ".join(f"{kind}: {where}" for kind, where in dec.APPLIED_TO.items()),
+    "The eligibility, hold, name, direction, design and comparison questions concern papers and records that are NOT in the sample: none of them is also an item of the `sample` sheet. A "
+    "population-group or kept_apart question names its papers by key only (and the sample sizes they list), which is not one of the twelve fields of the check.",
 ]
 INSTRUCTIONS = [
     "AUTHOR CHECK. One hold. Each row of the `sample` sheet is an item numbered 1 to 80. Do not change the item, paper or pesticide columns, "
@@ -563,7 +567,7 @@ def main(argv):
         if not argv:
             counts = draw(registered=registered)
             left = "" if registered else (f"; left out of the pools for the decisions sheet: {counts['unresolved_left_out']} unresolved records, {counts['held_records_left_out']} records of "
-                                          f"the direction decisions, {counts['held_papers_left_out']} papers whose exclusion is provisional")
+                                          f"the direction, design and comparison decisions, {counts['held_papers_left_out']} papers whose exclusion is provisional")
             print(f"drew {counts['records']} association records and {counts['exclusions']} full-text exclusions at seed {SEED} "
                   f"({counts['not_auditable']} full-text exclusions are not auditable and were not in the pool){left}; workbook and key are in outputs/")
         elif len(argv) == 2 and argv[0] == "score":

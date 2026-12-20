@@ -457,3 +457,15 @@ def test_the_reconcile_of_the_real_inputs_reproduces_the_committed_arm_tables_by
         assert (work / "data" / "extraction" / name).read_bytes() == (ROOT / "data" / "extraction" / name).read_bytes(), name
     for name in ("prisma_backward.csv", "log_normalisation_backward.csv"):
         assert (work / "outputs" / name).read_bytes() == (ROOT / "outputs" / name).read_bytes(), name
+
+
+def test_an_unplaced_pesticide_name_stops_the_arm_as_it_stops_the_registered_round_and_nothing_is_written(tmp_path):
+    """DEV-13's `check_names_placed` guard, which the arm skipped before DEV-28 (final review, M-3): an unresolved name would leave its molecule out of the map."""
+    root = make_arm_root(tmp_path)
+    rows = root / "data_raw" / "extraction" / "adjudication_backward" / "returned" / "adj_t_rows.csv"
+    text = rows.read_text(encoding="utf-8")
+    assert "endosulfan" in text
+    rows.write_text(text.replace("endosulfan", "Zzyxq-9000"), encoding="utf-8")
+    with pytest.raises(ValueError, match="resolve to 'unresolved'.*Zzyxq-9000"):
+        arm.build(root)
+    assert not (root / "data/extraction/records_backward.csv").exists() and not (root / "data/extraction/unresolved_backward.csv").exists()

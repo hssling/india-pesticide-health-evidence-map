@@ -61,7 +61,7 @@ backward,records,33
 backward,records_biomarker_layer,21
 backward,records_main_layer,12
 backward,retracted,0
-backward,unresolved_rows,3
+backward,unresolved_rows,0
 backward,zero_row_included_papers,1
 backward_topup,adjudicated_papers,1
 backward_topup,agreement_both_decided_kappa,nan
@@ -174,5 +174,5 @@ all,records,33
 all,records_biomarker_layer,21
 all,records_main_layer,12
 all,retracted,0
-all,unresolved_rows,3
+all,unresolved_rows,0
 all,zero_row_included_papers,1
