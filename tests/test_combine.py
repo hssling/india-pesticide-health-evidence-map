@@ -106,7 +106,9 @@ def test_the_union_map_and_the_two_runs_are_what_dev_25_says():
     assert (len(umap_), umap_["population_id"].nunique()) == (151, 139)         # labels, populations (a population can hold several labels)
     status = table("paper_status_combined.csv")
     studies = status[status["status"] == "included"].groupby("study_id")["paper"].agg(list)
-    assert len(studies) == 139 == umap_["population_id"].nunique() and int((studies.map(len) > 1).sum()) == 11
+    # DEV-29 (author's answers, 20 Dec 2026): the grouper's map is unchanged (139 populations, 11 with more than one paper); over it the author added 3 papers the grouper never saw,
+    # split G005 (3 reports) and G009 (2 reports) into one study each (+3) and merged the preprint twin into its journal article (-1): 144 studies, 10 with more than one paper
+    assert len(studies) == 144 == umap_["population_id"].nunique() + 3 + 3 - 1 and int((studies.map(len) > 1).sum()) == 10
     assert (len(run1), run1["group"].nunique(), int((run1["group"].value_counts() > 1).sum())) == (155, 143, 9)
     assert (len(reg), reg["population_id"].nunique()) == (124, 119)
     row = dev25()
@@ -125,15 +127,22 @@ def test_the_study_partition_of_the_combined_status_is_the_union_grouping_and_th
     union = inc["study_id"].to_dict()
     old = reg_status["study_id"].to_dict()
     vs_reg = pm.pair_changes(old, union, registered, "registered", "union")
-    assert vs_reg.equals(table("population_union_vs_registered.csv", OUTPUTS)) and len(vs_reg) == 6 and set(vs_reg["together_registered"]) == {"no"}
+    # the committed comparison files are the GROUPER's (DEV-25: 6 and 5 pairs); the final partition is the grouper's with the author's answers over it (DEV-29): the splits of G005 and G009 take
+    # 4 of the 6 registered pairs apart again, the preprint merge adds one pair, and run 1 had G009 together
+    committed_reg, committed_run1 = table("population_union_vs_registered.csv", OUTPUTS), table("population_union_vs_run1.csv", OUTPUTS)
+    assert len(committed_reg) == 6 and set(committed_reg["together_registered"]) == {"no"}
+    assert sorted(zip(vs_reg["paper_a"], vs_reg["paper_b"])) == [("doi:10.21203/rs.3.rs-1341633/v1", "pmid:37322018"), ("pmid:12621077", "pmid:16887377"), ("pmid:21461159", "pmid:21584215")]
+    assert set(vs_reg["together_union"]) == {"yes"} and set(vs_reg["together_registered"]) == {"no"}
     both = sorted(set(run1) & set(inc.index))
     vs_run1 = pm.pair_changes(run1, union, both, "run1", "union")
-    assert vs_run1.equals(table("population_union_vs_run1.csv", OUTPUTS)) and len(vs_run1) == 5 and set(vs_run1["together_run1"]) == {"no"} and len(both) == 154
+    assert len(committed_run1) == 5 and set(committed_run1["together_run1"]) == {"no"} and len(both) == 154
+    assert sorted(zip(vs_run1["paper_a"], vs_run1["paper_b"], vs_run1["together_union"])) == [("doi:10.21203/rs.3.rs-1341633/v1", "pmid:37322018", "yes"), ("pmid:21461159", "pmid:21584215", "yes"),
+                                                                                              ("pmid:21787695", "pmid:23424210", "no"), ("pmid:2739682", "pmid:2911275", "yes")]
     row = dev25()
     assert "**5 pairs** are together in the second run and apart in the first" in row and "**6 pairs** are together in the union map" in row
-    for a, b in zip(vs_run1["paper_a"], vs_run1["paper_b"]):
+    for a, b in zip(committed_run1["paper_a"], committed_run1["paper_b"]):
         assert a in row and b in row
-    assert n("r1_registered_pairs_grouped_differently") == len(vs_reg)
+    assert n("r1_registered_pairs_grouped_differently") == len(committed_reg)
 
 
 def test_the_author_check_lists_every_multi_paper_group_and_leaves_the_decision_empty():
@@ -142,8 +151,11 @@ def test_the_author_check_lists_every_multi_paper_group_and_leaves_the_decision_
     inc = status[status["status"] == "included"]
     multi = inc.groupby("study_id")["paper"].agg(sorted)
     multi = multi[multi.map(len) > 1]
-    assert list(check.columns) == pm.AUTHOR_CHECK_COLUMNS and len(check) == len(multi) == 11
-    assert sorted(check["papers"]) == sorted("; ".join(v) for v in multi) and set(check["author_decision"]) == {""}
+    # the sheet is the grouper's 11 groups (the author's answers are in population_overrides.csv, DEV-29, not in this file); the final partition has 10 multi-paper studies:
+    # G005 and G009 are split, the preprint twin and its journal article are merged
+    assert list(check.columns) == pm.AUTHOR_CHECK_COLUMNS and len(check) == 11 and len(multi) == 10
+    assert set("; ".join(v) for v in multi) == (set(check["papers"]) - {"pmid:21545194; pmid:23621236; pmid:24289558", "pmid:21787695; pmid:23424210"}) | {"doi:10.21203/rs.3.rs-1341633/v1; pmid:37322018"}
+    assert set(check["author_decision"]) == {""}
     assert check["n_differ"].value_counts().to_dict() == {"no": 9, "yes": 2}
     assert set(check.loc[check["n_differ"] == "yes", "papers"]) == {"pmid:21461159; pmid:21584215", "pmid:21545194; pmid:23621236; pmid:24289558"}
     assert check["registered_map_kept_apart"].value_counts().to_dict() == {"no": 5, "yes": 4, "n/a": 2}
@@ -156,21 +168,21 @@ def test_the_combined_tables_are_recounted_to_the_counts_file_and_the_entry():
     assert list(records.columns) == comb.RECORD_COLUMNS and list(status.columns) == comb.STATUS_COLUMNS and list(exclusions.columns) == comb.EXCLUSION_COLUMNS
     assert records["record_id"].is_unique and set(records["source"]) == {"registered", "backward"} and set(status["source"]) == {"registered", "backward"}
     inc = status[status["status"] == "included"]
-    assert n("papers") == len(status) == 291 and n("included_papers") == len(inc) == 154 and n("excluded") == int((status["status"] == "excluded").sum()) == 136
+    assert n("papers") == len(status) == 291 and n("included_papers") == len(inc) == 157 and n("excluded") == int((status["status"] == "excluded").sum()) == 133      # DEV-29: 3 held papers included
     assert n("retracted") == int((status["status"] == "retracted").sum()) == 1
     assert (n("papers_registered"), n("papers_backward")) == (199, 92) == tuple(int((status["source"] == s).sum()) for s in ("registered", "backward"))
-    assert (n("included_papers_registered"), n("included_papers_backward")) == (127, 27) == tuple(int((inc["source"] == s).sum()) for s in ("registered", "backward"))
-    assert n("studies") == inc["study_id"].nunique() == 139 and records["study_id"].nunique() == 136          # three studies are the zero-row includes (DEV-22, DEV-24) and have no record
-    assert n("records") == len(records) == 298 and n("records_main_layer") == int((records["layer"] == "main").sum()) == 184
+    assert (n("included_papers_registered"), n("included_papers_backward")) == (127, 30) == tuple(int((inc["source"] == s).sum()) for s in ("registered", "backward"))
+    assert n("studies") == inc["study_id"].nunique() == 144 and records["study_id"].nunique() == 140          # four studies are the zero-row includes (DEV-22, DEV-24, and DEV-29's D016) and have no record
+    assert n("records") == len(records) == 301 and n("records_main_layer") == int((records["layer"] == "main").sum()) == 187
     assert n("records_biomarker_layer") == int((records["layer"] == "biomarker").sum()) == 114
-    assert (n("records_registered"), n("records_backward")) == (269, 29) == tuple(int((records["source"] == s).sum()) for s in ("registered", "backward"))
+    assert (n("records_registered"), n("records_backward")) == (269, 32) == tuple(int((records["source"] == s).sum()) for s in ("registered", "backward"))
     assert n("records_sharing_a_key") == int((records["key_group_size"].astype(int) > 1).sum()) == 58 and n("unresolved_records") == int((records["level"] == "unresolved").sum()) == 0          # DEV-28 (M-3): the three names are placed by DEV-13's rules; DEV-25 below says 3 as it was written
     rounds = inc.groupby("study_id")["source"].agg(lambda s: set(s))
-    assert n("studies_registered_only") == int((rounds == {"registered"}).sum()) == 112 and n("studies_backward_only") == int((rounds == {"backward"}).sum()) == 25
+    assert n("studies_registered_only") == int((rounds == {"registered"}).sum()) == 114 and n("studies_backward_only") == int((rounds == {"backward"}).sum()) == 28
     assert n("studies_with_papers_from_both_rounds") == int(rounds.map(len).eq(2).sum()) == 2
     arm = inc[inc["source"] == "backward"]
     joined = arm["study_id"].map(lambda s: "registered" in rounds[s])
-    assert n("arm_papers_joining_a_registered_population") == int(joined.sum()) == 2 and n("arm_papers_forming_new_populations") == int((~joined).sum()) == 25
+    assert n("arm_papers_joining_a_registered_population") == int(joined.sum()) == 2 and n("arm_papers_forming_new_populations") == int((~joined).sum()) == 28
     assert set(records["paper"]) <= set(inc["paper"]) and set(records["study_id"]) <= set(inc["study_id"])
     assert (records.groupby("study_id")["primary_paper"].nunique() == 1).all()
     row = dev25()
@@ -184,7 +196,7 @@ def test_the_records_are_the_two_rounds_records_less_what_the_union_collapses():
     comb_records, reg, arm = table("records_combined.csv"), table("records.csv"), table("records_backward.csv")
     got_reg, got_arm = set(comb_records.loc[comb_records["source"] == "registered", "record_id"]), set(comb_records.loc[comb_records["source"] == "backward", "record_id"])
     assert got_reg <= set(reg["record_id"]) and got_arm <= set(arm["record_id"])
-    assert (len(reg), len(reg) - len(got_reg), len(arm), len(arm) - len(got_arm)) == (275, 6, 33, 4)
+    assert (len(reg), len(reg) - len(got_reg), len(arm), len(arm) - len(got_arm)) == (275, 6, 36, 4)        # DEV-29: the arm has 3 more records (D004, D014); of the registered, 2 un-collapse (splits) and 2 collapse (the preprint merge)
     assert n("records_registered") + n("records_backward") == n("records") and "from 275 + 33 (6 registered records and 4 arm records collapse" in dev25()
     # a record that survives is the round's own row but for what the union sets (study, population, key group)
     keep = ["record_id", "paper", "estimate", "ci_low", "ci_high", "direction", "outcome_group", "active", "cls", "layer", "rob_tier"]
@@ -198,8 +210,8 @@ def test_one_reason_vocabulary_and_the_registered_round_is_untouched():
     assert len(carried) == n("r3_no_pesticide_exposure_carried") == int((exclusions["sub_reason"] != "").sum()) == 4
     assert set(carried["reason"]) == {"out_of_scope_outcome"} and set(carried["sub_reason"]) == {"no_pesticide_exposure"} and "no_pesticide_exposure" not in set(status["reason"])
     assert set(carried["source"]) == {"backward"}
-    assert n("insufficient_information_provisional_holds") == int((exclusions["reason"] == "insufficient_information").sum()) == 16
-    assert set(status["reason"]) - set(rec.EXCLUSION_CODES) == {"include", "insufficient_information", "retracted"}
+    assert n("insufficient_information_provisional_holds") == int((exclusions["reason"] == "insufficient_information").sum()) == 0          # DEV-29: the 16 holds are answered
+    assert set(status["reason"]) - set(rec.EXCLUSION_CODES) == {"include", "retracted"}
     assert "`reason` `out_of_scope_outcome`, the word kept in `sub_reason` (4)" in dev25() and "(4 papers)" in dev25()
     reg = table("paper_status.csv")
     assert len(reg) == 199 and int((reg["status"] == "included").sum()) == 127 and reg["study_id"].replace("", pd.NA).nunique() == 119       # DEV-1..24's registered figures

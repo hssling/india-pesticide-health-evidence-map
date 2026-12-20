@@ -1,0 +1,93 @@
+paper,status,reason,decided_by,matched_phrase,rule_unrunnable,retraction_signal,india_basis,source
+doi:10.1080/02772248.2010.484252,included,include,rule,,no,,reader,backward
+doi:10.1080/02772248.2010.496587,included,include,rule,,no,,reader,backward
+doi:10.1080/09751270.2013.11885210,included,include,rule,,no,,reader,backward
+doi:10.1080/135475000230352,excluded,insufficient_information,"eligibility override (DEV-22, PROVISIONAL pending author check)",,yes,,,backward
+doi:10.1080/13590849961726,excluded,insufficient_information,"eligibility override (DEV-22, PROVISIONAL pending author check)",,yes,,,backward
+doi:10.1200/jgo.18.76300,included,include,rule,,no,,reader,backward
+doi:10.1353/cye.2005.0060,included,include,rule,,yes,,reader,backward
+doi:10.1371/annotation/b7bc0625-6200-4433-9971-f4e571203432,excluded,duplicate_text,correction notice (DEV-25),pmid:23936093,no,,reader,backward
+doi:10.18203/2349-3259.ijct20150593,included,include,rule,,no,,reader,backward
+doi:10.22438/jeb/38/2/ms-188,included,include,rule,,no,,reader,backward
+doi:10.30955/gnj.001285,excluded,not_india,rule,,no,,reader,backward
+doi:10.31901/24566330.2002/02.01.05,included,include,rule,,no,,paper_text,backward
+doi:10.31901/24566330.2011/11.02.06,included,include,rule,,yes,,affiliation_only,backward
+doi:10.3923/ajb.2012.37.45,included,include,adjudicator,,yes,,reader,backward
+doi:10.4103/ijnpnd.ijnpnd_48_18,included,include,adjudicator,,no,,reader,backward
+doi:10.4103/jncd.jncd_33_19,excluded,review,rule,,no,,reader,backward
+doi:10.4103/jncd.jncd_49_20,excluded,out_of_scope_outcome,adjudicator,,no,,reader,backward
+doi:10.4103/srmjrds.srmjrds_74_17,included,include,rule,,no,,reader,backward
+doi:10.4172/2157-7609.1000156,excluded,insufficient_information,"eligibility override (DEV-22, PROVISIONAL pending author check)",,yes,,,backward
+doi:10.4172/2476-2067.1000106,included,include,rule,,yes,,reader,backward
+doi:10.47203/ijch.2017.v29i04.012,excluded,no_comparison,rule,,no,,reader,backward
+doi:10.5530/ijmedph.2.2011.5,included,include,adjudicator,,yes,,affiliation_only,backward
+doi:10.5958/0973-9130.2019.00290.1,included,include,rule,,no,,reader,backward
+doi:10.9790/3008-09545563,included,include,rule,,no,,reader,backward
+pmid:10492653,excluded,no_pesticide_exposure,eligibility override (DEV-19),cancer,no,,reader,backward
+pmid:10740433,excluded,insufficient_information,"eligibility override (DEV-22, PROVISIONAL pending author check)",,yes,,,backward
+pmid:1088113,excluded,out_of_scope_outcome,adjudicator,,yes,,reader,backward
+pmid:1115534,excluded,insufficient_information,"eligibility override (DEV-22, PROVISIONAL pending author check)",,yes,,,backward
+pmid:11498075,excluded,out_of_scope_outcome,reader_code (the rule cannot run),,yes,,,backward
+pmid:1279800,excluded,out_of_scope_outcome,adjudicator,,yes,,reader,backward
+pmid:14761695,excluded,out_of_scope_outcome,adjudicator,,yes,,reader,backward
+pmid:15091670,excluded,out_of_scope_outcome,adjudicator,,no,,reader,backward
+pmid:16199087,excluded,out_of_scope_outcome,adjudicator,,yes,,reader,backward
+pmid:16729992,excluded,out_of_scope_outcome,adjudicator,,no,,reader,backward
+pmid:16779578,excluded,out_of_scope_outcome,adjudicator,,yes,,reader,backward
+pmid:16967829,excluded,out_of_scope_outcome,adjudicator,,no,,reader,backward
+pmid:1719409,included,include,rule,,yes,,affiliation_only,backward
+pmid:17336366,excluded,out_of_scope_outcome,adjudicator,,yes,,reader,backward
+pmid:18439095,excluded,no_pesticide_exposure,reader_code (the rule cannot run),,yes,,,backward
+pmid:18488129,excluded,out_of_scope_outcome,adjudicator,,yes,,reader,backward
+pmid:1868815,excluded,out_of_scope_outcome,rule,,no,,reader,backward
+pmid:1879405,included,include,rule,,yes,,affiliation_only,backward
+pmid:18941560,excluded,review,reader_code (the rule cannot run),,yes,,,backward
+pmid:20061226,excluded,not_india,rule,,no,,reader,backward
+pmid:20938028,excluded,no_pesticide_exposure,eligibility override (DEV-19),Parkinson,no,,reader,backward
+pmid:21217838,excluded,review,reader_code (the rule cannot run),,yes,,,backward
+pmid:21247996,excluded,out_of_scope_outcome,adjudicator,,yes,,reader,backward
+pmid:21917296,excluded,out_of_scope_outcome,adjudicator,,yes,,reader,backward
+pmid:2208156,excluded,insufficient_information,"eligibility override (DEV-22, PROVISIONAL pending author check)",,yes,,,backward
+pmid:22323047,excluded,out_of_scope_outcome,adjudicator,,yes,,reader,backward
+pmid:22890893,excluded,no_pesticide_exposure,reader_code (the rule cannot run),,yes,,,backward
+pmid:23105387,included,include,rule,,yes,,affiliation_only,backward
+pmid:23141556,excluded,out_of_scope_outcome,adjudicator,,no,,reader,backward
+pmid:2423460,excluded,out_of_scope_outcome,reader_code (the rule cannot run),,yes,,,backward
+pmid:24583790,excluded,review,reader_code (the rule cannot run),,yes,,,backward
+pmid:2478149,excluded,insufficient_information,"eligibility override (DEV-22, PROVISIONAL pending author check)",,yes,,,backward
+pmid:25773703,excluded,out_of_scope_outcome,adjudicator,,no,,reader,backward
+pmid:25857489,excluded,review,reader_code (the rule cannot run),,yes,,,backward
+pmid:27046999,excluded,out_of_scope_outcome,eligibility override (DEV-19),carcinoma,no,,reader,backward
+pmid:2706354,excluded,out_of_scope_outcome,adjudicator,,yes,,reader,backward
+pmid:2739682,included,include,rule,,yes,,affiliation_only,backward
+pmid:2797033,excluded,insufficient_information,"eligibility override (DEV-22, PROVISIONAL pending author check)",,yes,,,backward
+pmid:280800,excluded,insufficient_information,"eligibility override (DEV-22, PROVISIONAL pending author check)",,yes,,,backward
+pmid:28115022,included,include,rule,,no,,reader,backward
+pmid:29990728,excluded,out_of_scope_outcome,adjudicator,,yes,,reader,backward
+pmid:30880743,excluded,out_of_scope_outcome,adjudicator,,no,,reader,backward
+pmid:33103993,excluded,insufficient_information,"eligibility override (DEV-22, PROVISIONAL pending author check)",,yes,,,backward
+pmid:33795842,excluded,out_of_scope_outcome,adjudicator,,no,,reader,backward
+pmid:3415921,excluded,insufficient_information,"eligibility override (DEV-22, PROVISIONAL pending author check)",,yes,,,backward
+pmid:3521651,excluded,review,reader_code (the rule cannot run),,yes,,,backward
+pmid:37570770,excluded,out_of_scope_outcome,adjudicator,,no,,reader,backward
+pmid:3821766,excluded,insufficient_information,"eligibility override (DEV-22, PROVISIONAL pending author check)",,yes,,,backward
+pmid:3983971,included,include,rule,,yes,,affiliation_only,backward
+pmid:40271925,excluded,insufficient_information,"eligibility override (DEV-22, PROVISIONAL pending author check)",,yes,,,backward
+pmid:4548390,excluded,out_of_scope_outcome,adjudicator,,no,,reader,backward
+pmid:469178,included,include,rule,,yes,,affiliation_only,backward
+pmid:5294993,excluded,out_of_scope_outcome,adjudicator,,yes,,reader,backward
+pmid:6470423,included,include,rule,,yes,,affiliation_only,backward
+pmid:6501005,included,include,rule,,no,,fulltext,backward
+pmid:7295031,excluded,out_of_scope_outcome,reader_code (the rule cannot run),,yes,,,backward
+pmid:7419325,excluded,out_of_scope_outcome,adjudicator,,yes,,reader,backward
+pmid:7509592,excluded,out_of_scope_outcome,adjudicator,,yes,,reader,backward
+pmid:8082605,included,include,rule,,yes,,affiliation_only,backward
+pmid:8553003,excluded,insufficient_information,"eligibility override (DEV-22, PROVISIONAL pending author check)",,yes,,,backward
+pmid:8690133,excluded,out_of_scope_outcome,adjudicator,,yes,,reader,backward
+pmid:8719171,included,include,adjudicator,,no,,nlm_mesh,backward
+pmid:8973020,excluded,out_of_scope_outcome,adjudicator,,yes,,reader,backward
+title:epidemiologicalstudiesofpesticideexposedindividualsandtheirc:2007,excluded,insufficient_information,"eligibility override (DEV-22, PROVISIONAL pending author check)",,yes,,,backward
+title:healthstatusamongpesticideapplicatorsatamangoplantationinind:2008,excluded,no_comparison,rule,,no,,reader,backward
+title:pesticidesinthebloodsamplesofsprayworkersatagricultureenviro:2008,excluded,insufficient_information,"eligibility override (DEV-22, PROVISIONAL pending author check)",,yes,,,backward
+title:socioecologicalimplicationsofpesticideuseinindia:2004,excluded,out_of_scope_outcome,adjudicator,,yes,,reader,backward
+pmid:18775594,excluded,out_of_scope_outcome,adjudicator,,yes,,reader,backward_topup

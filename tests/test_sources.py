@@ -66,7 +66,10 @@ def test_no_third_party_document_is_tracked():
     tracked = subprocess.run(["git", "-C", str(ROOT), "ls-files"], check=True, capture_output=True,
                              text=True).stdout.splitlines()
     assert tracked, "not a git checkout with tracked files"
-    assert not [f for f in tracked if f.startswith("data_raw/") or f.lower().endswith((".pdf", ".xlsx"))]
+    # The two workbooks of the author check (the sheet issued to the author and the sheet they returned) are the author's own files, committed by Phase 2's author-check tasks and frozen
+    # (not third-party documents); noted 20 Dec 2026 (Task 32), when this test was found failing on them. Any other spreadsheet or PDF still fails it.
+    author_own = {"outputs/author_check_workbook.xlsx", "outputs/RETURNED.xlsx"}
+    assert not [f for f in tracked if f.startswith("data_raw/") or (f.lower().endswith((".pdf", ".xlsx")) and f not in author_own)]
 
 
 # D-9 (final review I-10): a stranger holding the repo and the DOIs must be able to tell which archive feeds which file

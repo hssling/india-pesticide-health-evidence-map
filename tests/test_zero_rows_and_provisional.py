@@ -246,9 +246,10 @@ def test_the_committed_zero_row_table_names_the_two_papers_and_each_evidence_lin
 
 def test_the_committed_provisional_table_names_the_two_author_judgement_calls_and_leaves_the_six_alone():
     table = eo.read_table(PROVISIONAL_FILE, rec.EXCLUSION_CODES, provisional=True)
-    assert sorted(table["paper"]) == ["pmid:20565773", "pmid:25647813"] and set(table["reason"]) == {"out_of_scope_outcome"}
+    # DEV-29 (20 Dec 2026): the author answered D001 (keep pmid:20565773 excluded), so that row moved to the final table; pmid:25647813 (retracted) is the one provisional row left
+    assert sorted(table["paper"]) == ["pmid:25647813"] and set(table["reason"]) == {"out_of_scope_outcome"}
     final = eo.read_table(FINAL_FILE, rec.EXCLUSION_CODES)
-    assert len(final) == 6 and not set(final["paper"]) & set(table["paper"]) and list(final.columns) == eo.TABLE_COLUMNS
+    assert len(final) == 7 and "pmid:20565773" in set(final["paper"]) and not set(final["paper"]) & set(table["paper"]) and list(final.columns) == eo.TABLE_COLUMNS
     assert sorted(eo.provisional_rows(rec.EXCLUSION_CODES, ROOT)["paper"]) == sorted(table["paper"])
 
 
@@ -273,11 +274,11 @@ def test_the_real_rows_are_decided_with_no_problem_127_included_two_of_them_with
     kwargs, notes = rec.load_inputs(ROOT, with_corrections=False, need_map=False)
     tables = rec.build_tables(**kwargs)
     assert tables.counts["included_papers"] == 127 and int((notes["routes"]["eligibility"] == "include").sum()) == 127
-    assert tables.counts["zero_row_included_papers"] == 2 and tables.counts["eligibility_overrides_applied"] == 6
+    assert tables.counts["zero_row_included_papers"] == 2 and tables.counts["eligibility_overrides_applied"] == 7
     status = tables.status.set_index("paper")
-    assert status.at["pmid:20565773", "decided_by"] == eo.DECIDED_BY_PROVISIONAL and status.at["pmid:20565773", "status"] == "excluded"
+    assert status.at["pmid:20565773", "decided_by"] == eo.DECIDED_BY and status.at["pmid:20565773", "status"] == "excluded"       # provisional until DEV-29 (author's D001)
     # pmid:25647813 is flagged RETRACTED by the retraction check, which comes after the override: the paper leaves the study as `retracted` whatever the author says
     assert status.at["pmid:25647813", "status"] == "retracted" and status.at["pmid:25647813", "decided_by"] == "retraction check"
-    assert tables.counts["provisional_overrides_applied"] == 1
+    assert tables.counts["provisional_overrides_applied"] == 0
     assert set(status.loc[["pmid:33090952", "pmid:35050157"], "status"]) == {"included"}
     assert not set(tables.assoc_rows["paper"]) & {"pmid:33090952", "pmid:35050157"}

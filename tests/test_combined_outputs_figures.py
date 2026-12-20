@@ -37,13 +37,13 @@ def has(*figures):
 def test_the_combined_counts_of_dev_27_are_the_committed_counts(built):
     prisma, h = built["prisma"], built["headline"]
     counts = pd.read_csv(ROOT / "data/extraction/reconcile_counts_combined.csv", dtype=str).set_index("measure")["value"].astype(int)
-    assert (counts["included_papers"], counts["studies"], counts["records"], counts["records_main_layer"], counts["records_biomarker_layer"]) == (154, 139, 298, 184, 114)
-    assert (n_of(prisma, "combined_included_papers"), n_of(prisma, "combined_included_studies"), n_of(prisma, "combined_included_records")) == (154, 139, 298)
+    assert (counts["included_papers"], counts["studies"], counts["records"], counts["records_main_layer"], counts["records_biomarker_layer"]) == (157, 144, 301, 187, 114)      # DEV-29 (20 Dec 2026): 154, 139, 298, 184, 114 as DEV-27 wrote them
+    assert (n_of(prisma, "combined_included_papers"), n_of(prisma, "combined_included_studies"), n_of(prisma, "combined_included_records")) == (157, 144, 301)
     assert (n_of(prisma, "sent_to_readers"), n_of(prisma, "arm_assessed"), n_of(prisma, "combined_sent_to_readers")) == (199, 92, 291)
-    assert (n_of(prisma, "included_papers"), n_of(prisma, "arm_included_papers")) == (127, 27)
-    assert (n_of(prisma, "excluded_full_text"), sum(int(r.n) for r in prisma.itertuples() if r.line.startswith("arm_excluded:")), n_of(prisma, "combined_excluded_full_text")) == (71, 65, 136)
+    assert (n_of(prisma, "included_papers"), n_of(prisma, "arm_included_papers")) == (127, 30)
+    assert (n_of(prisma, "excluded_full_text"), sum(int(r.n) for r in prisma.itertuples() if r.line.startswith("arm_excluded:")), n_of(prisma, "combined_excluded_full_text")) == (71, 62, 133)
     assert (n_of(prisma, "retracted"), n_of(prisma, "arm_retracted"), n_of(prisma, "combined_retracted")) == (1, 0, 1)
-    assert n_of(prisma, "included_studies_no_record") == 2 and n_of(prisma, "arm_excluded:insufficient_information") == 16
+    assert n_of(prisma, "included_studies_no_record") == 2 and "arm_excluded:insufficient_information" not in set(prisma["line"])          # DEV-29: the 16 holds are answered
     has("154 papers", "139 studies", "298 association records", "199 + 92 = 291", "127 + 27 = 154", "71 + 65 = 136", "(1 + 0 = 1)", "16 of them provisional holds")
 
 
@@ -59,12 +59,12 @@ def test_the_arm_lines_of_dev_27_are_the_files_numbers(built):
 
 def test_the_headline_figures_of_dev_27_are_the_ones_the_run_gives(built):
     h = built["headline"]
-    assert (h["n_records"], h["n_records_main_layer"], h["n_records_biomarker_layer"], h["n_records_unresolved"]) == (298, 184, 114, 0)     # 3 before DEV-28 (M-3)
-    assert h["included_papers_by_source"] == {"registered": 127, "backward": 27} and h["records_by_source"] == {"registered": 269, "backward": 29}
-    assert h["studies_by_source"] == {"registered_only": 112, "backward_only": 25, "both_rounds": 2, "all": 139} and h["n_studies_with_papers_from_both_rounds"] == 2
-    assert (h["n_studies_all"], h["n_studies_no_record"], h["n_studies"]) == (139, 3, 136) and h["abstract_only_share"] == [92, 136]     # 133 and [90, 133] before DEV-28 (M-3)
-    assert h["abstract_only_union"]["n_abstract_only"] == 93 and h["abstract_only_union"]["n_included_papers_abstract_only"] == 105
-    assert h["n_included_papers_abstract_only_by_source"] == {"registered": 83, "backward": 22}
+    assert (h["n_records"], h["n_records_main_layer"], h["n_records_biomarker_layer"], h["n_records_unresolved"]) == (301, 187, 114, 0)     # DEV-29; (298, 184, 114, 0) as DEV-27 wrote them
+    assert h["included_papers_by_source"] == {"registered": 127, "backward": 30} and h["records_by_source"] == {"registered": 269, "backward": 32}
+    assert h["studies_by_source"] == {"registered_only": 114, "backward_only": 28, "both_rounds": 2, "all": 144} and h["n_studies_with_papers_from_both_rounds"] == 2
+    assert (h["n_studies_all"], h["n_studies_no_record"], h["n_studies"]) == (144, 4, 140) and h["abstract_only_share"] == [96, 140]     # [92, 136] as DEV-27 wrote it
+    assert h["abstract_only_union"]["n_abstract_only"] == 98 and h["abstract_only_union"]["n_included_papers_abstract_only"] == 108
+    assert h["n_included_papers_abstract_only_by_source"] == {"registered": 83, "backward": 25}
     has("`included_papers_by_source` 127 registered + 27 arm", "`records_by_source` 269 + 29", "112 registered only, 25 arm only, 2 from both rounds, 139 in all", "`n_records_unresolved` 3",
         "`n_studies_all` 139", "`n_studies_no_record` 3", "abstract-only over ALL 139 studies: 93", "105 of 154, 83 + 22", "`n_studies` 133", "90 of 133", "over all 298 records")
 
@@ -88,10 +88,11 @@ def test_the_ten_dev_7_collapsed_records_are_committed_and_trace_275_plus_33_to_
     assert list(rows.columns) == ["dropped_record", "kept_record", "study"]
     assert len(rows) == 10
     counts = pd.read_csv(ROOT / "data/extraction/reconcile_counts_combined.csv", dtype=str).set_index("measure")["value"].astype(int)
-    assert 275 + 33 - len(rows) == counts["records"] == 298
-    registered = rows["dropped_record"].str.startswith("pmid:") & ~rows["dropped_record"].str.contains(r"\(arm")
+    # DEV-29: the file is rewritten (dated) after the author's answers: the splits of G005 and G009 take two collapses away, the preprint merge adds two, and the arm has 3 more records (36)
+    assert 275 + 36 - len(rows) == counts["records"] == 301
+    registered = ~rows["dropped_record"].str.startswith("doi:10.1200/")
     assert int(registered.sum()) == 6 and int((~registered).sum()) == 4
-    assert set(rows["study"]) == {"S027", "S050", "S061", "S062", "S079", "S093"}
+    assert set(rows["study"]) == {"S027", "S050", "S082", "S096", "S118"}
 
 
 def test_table_4_holds_every_biomarker_record_including_the_unresolved_ones(built):
@@ -102,12 +103,14 @@ def test_table_4_holds_every_biomarker_record_including_the_unresolved_ones(buil
 
 def test_the_decisions_and_the_pools_of_dev_27_are_the_committed_ones():
     # DEV-27 states the sheet as it was first built (38 decisions); DEV-28 (final review) changed it to 41: the retracted row dropped, the three names placed, six informational rows added
-    d = dec.build_decisions(ROOT)
+    # DEV-29: the answers are applied to the live tables, so the sheet is read from the scored file, and the pools from the inputs as the draw saw them (tests/fixtures/draw_inputs)
+    d = pd.read_csv(ROOT / "outputs/author_decisions.csv", dtype=str, keep_default_na=False)
     assert len(d) == 41 and d["kind"].value_counts().to_dict() == {"hold_backward": 16, "population_group": 11, "direction": 6, "kept_apart": 5, "eligibility_registered": 1, "design_groups": 1,
                                                                     "comparison_flag": 1}
-    records, exclusions, not_auditable, left = ac._pools(ROOT, False)
-    assert left == {"unresolved_left_out": 0, "held_records_left_out": 21, "held_papers_left_out": 17} and not_auditable == 7
-    assert len(records) == 298 - 0 - 21 and len(exclusions) == 136 - 17 - 7
+    drawn = Path(__file__).resolve().parent / "fixtures" / "draw_inputs"
+    assert len(dec.build_decisions(drawn)) == 41
+    key = pd.read_csv(ROOT / "outputs/author_check_key.csv", dtype=str, keep_default_na=False)
+    assert (key["check_set"] == "association_record").sum() == 60 and (key["check_set"] != "association_record").sum() == 20
     has("16 provisional holds", "11 multi-paper population groups", "3 unresolved pesticide names", "6 direction judgements", "38 decisions", "the 3 unresolved records",
         "the 7 records of the papers and studies of the direction decisions", "the 17 papers whose exclusion is provisional", "7 full-text exclusions are not auditable", "60 + 20 items")
 
@@ -122,7 +125,7 @@ def test_table3_summarys_affiliation_only_row_is_the_final_reviews_sensitivity(b
     """Final review I-2: DEV-17(e) said the sensitivity analysis was computable, not computed; DEV-28 computes it."""
     s = built["table3_summary"].set_index("measure").loc["sensitivity_without_affiliation_only"]
     assert (int(s["n"]), int(s["of"]), int(s["applies_to"])) == (33, 35, 38)
-    assert "38 of 154 included papers" in s["note"] and "70 of 298 records" in s["note"]
+    assert "38 of 157 included papers" in s["note"] and "70 of 301 records" in s["note"]          # DEV-28 wrote 154 and 298; DEV-29 adds 3 papers and 3 records, none affiliation-only
     records, ps = t11.load_inputs(ROOT)["records"], t11.load_inputs(ROOT)["paper_status"]
     import importlib as _il
     tb = _il.import_module("pem.tables")
@@ -135,6 +138,6 @@ def test_headline_notes_which_abstract_only_denominator_the_paper_must_use(built
     105 of 154 reports (83 registered + 22 arm); abstract_only_share (90ish of 133ish) is the narrower pem key and needs its own label."""
     h = built["headline"]
     note = h["abstract_only_note_for_the_paper"]
-    assert "93 of 139" in note and "66.9%" in note and "105 of 154" in note and "83 registered" in note and "22 backward" in note
+    assert "98 of 144" in note and "68.1%" in note and "108 of 157" in note and "83 registered" in note and "25 backward" in note          # DEV-27 wrote 93 of 139 (66.9%), 105 of 154, 22 backward
     assert "abstract_only_share" in note and str(h["abstract_only_share"]) in note and "only beside a label" in note
-    assert h["abstract_only_share"] == [92, 136]                             # the narrower, resolved-record-only count (90/133 before DEV-28's M-3 fix)
+    assert h["abstract_only_share"] == [96, 140]                             # the narrower, resolved-record-only count (90/133 before DEV-28's M-3 fix)

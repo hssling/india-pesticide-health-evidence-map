@@ -465,6 +465,10 @@ def test_the_reconcile_of_the_real_inputs_reproduces_the_committed_arm_tables_by
     shutil.copytree(RAW, work / "data_raw")
     (work / "data" / "extraction" / "paper_status_backward.csv").unlink()
     arm.write_basis(work, "2026-12-20")                                     # the saved PubMed response is reused: no network
+    # DEV-29 (20 Dec 2026): the author's answers are an overlay on the generated basis/hold tables, applied by step 14 (idempotent), exactly as in the committed flow
+    import importlib
+    changed = importlib.import_module("14_apply_decisions").build(work)
+    assert changed, "the overlay found nothing to apply to a freshly generated hold table"
     for name in ("india_basis_backward.csv", "provisional_backward.csv", "india_basis_backward_sources.csv"):
         assert (work / "data" / "extraction" / name).read_bytes() == (ROOT / "data" / "extraction" / name).read_bytes().replace(b"\r\n", b"\n"), name
     arm.build(work)

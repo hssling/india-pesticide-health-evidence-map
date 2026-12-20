@@ -327,9 +327,19 @@ def committed_table():
     return eo.read_table(TABLE_FILE, rec.EXCLUSION_CODES)
 
 
-def test_the_committed_table_holds_exactly_the_six_papers_and_reads_strictly():
+AUTHOR_ROW = "pmid:20565773"     # DEV-29 (20 Dec 2026): the author kept this paper excluded (D001); it moved from the provisional table into this one
+
+
+def six_table():
+    """The committed table without the author's DEV-29 row: the six rows DEV-19 wrote on 19 December."""
     table = committed_table()
-    assert sorted(table["paper"]) == SIX and set(table["decision"]) == {"exclude"} and set(table["checked_on"]) == {"2026-12-19"}
+    return table[table["paper"] != AUTHOR_ROW].reset_index(drop=True)
+
+
+def test_the_committed_table_holds_the_six_papers_of_dev_19_and_the_author_row_of_dev_29_and_reads_strictly():
+    table = committed_table()
+    assert sorted(table["paper"]) == sorted(SIX + [AUTHOR_ROW]) and set(table["decision"]) == {"exclude"}
+    assert set(six_table()["checked_on"]) == {"2026-12-19"} and table.set_index("paper").at[AUTHOR_ROW, "checked_on"] == "2026-12-20"
 
 
 def cited_lines(basis):
@@ -352,7 +362,7 @@ def test_every_line_the_table_cites_says_what_the_row_relies_on():
 
 def test_each_paper_of_the_table_is_a_reader_exclusion_in_the_included_set_and_the_code_is_the_readers_or_the_carried_one():
     included = pd.read_csv(INCLUDED_FILE, dtype=str, keep_default_na=False).set_index("paper")
-    for row in committed_table().to_dict("records"):
+    for row in six_table().to_dict("records"):
         coded = included.loc[row["paper"]]
         assert coded["eligibility"] == "exclude", f"{row['paper']}: the readers did not exclude it, so the table has no business with it"
         assert coded["reason"] == row["reason"] or coded["reason"] not in rec.EXCLUSION_CODES, row["paper"]
@@ -373,7 +383,7 @@ def dev19():
 
 def test_deviation_19_names_each_paper_with_the_words_the_rule_matched_and_the_one_it_left_open():
     row = dev19()
-    for entry_ in committed_table().to_dict("records"):
+    for entry_ in six_table().to_dict("records"):
         assert entry_["paper"] in row and f"`{entry_['rule_matched_phrase']}`" in row, entry_["paper"]
         assert all(part.replace("docs/ANALYSIS_PLAN.md ", "") in row for part in entry_["protocol_basis"].split("; ")), entry_["paper"]
     assert "pmid:38449835" in row and "NOT resolved" in row and "out of the table" in row
@@ -414,7 +424,7 @@ def real_rows():
 def test_on_the_real_rows_paper_decisions_reports_the_four_the_six_row_table_cannot_decide_and_the_two_new_tables_settle_them():
     paths, adjudicated, rows = real_rows()
     india = indiabasis.as_lookup(indiabasis.read_table(paths["india_basis"]))
-    table = eo.as_lookup(committed_table())
+    table = eo.as_lookup(six_table())
     problems = []
     decisions = rec.paper_decisions(rows, set(adjudicated["paper"]), problems, india, table)
     assert {p.split(": ")[0] for p in problems} == UNRESOLVED_ON_REAL_DATA and len(problems) == 4
@@ -426,7 +436,7 @@ def test_on_the_real_rows_paper_decisions_reports_the_four_the_six_row_table_can
     assert len(before) == 10                                                              # the six are what the table settles; the four are the two provisional and the two zero-row papers (DEV-22)
     from pem import zerorowinclude
     both, rest = rec.paper_decisions, []
-    merged = eo.merge_lookups(table, eo.as_lookup(eo.read_table(ROOT / eo.PROVISIONAL_PATH, rec.EXCLUSION_CODES, provisional=True), provisional=True))
+    merged = eo.merge_lookups(eo.as_lookup(committed_table()), eo.as_lookup(eo.read_table(ROOT / eo.PROVISIONAL_PATH, rec.EXCLUSION_CODES, provisional=True), provisional=True))
     zero = zerorowinclude.as_lookup(zerorowinclude.read_table(ROOT / zerorowinclude.TABLE_PATH))
     done = both(rows, set(adjudicated["paper"]), rest, india, merged, zero)
     assert rest == [] and (done["status"] == "included").sum() == 127

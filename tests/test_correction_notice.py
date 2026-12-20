@@ -128,19 +128,20 @@ def committed(name, folder=EXTRACTION):
 
 
 def test_the_committed_check_covers_every_included_paper_of_both_rounds_and_finds_one_notice():
+    # DEV-29 (20 Dec 2026): the author included three held papers, so the check grew from 155 to 158 papers (no 153->155, pubmed 136->137, crossref 18->19, unchecked 1->2); no new notice
     check_table = committed("correction_notice_check.csv", ROOT / "outputs")
     assert list(check_table.columns) == cn.CHECK_COLUMNS and check_table["paper"].is_unique
     reg = committed("paper_status.csv")
     arm = committed("paper_status_backward.csv")
     notices = cn.read_table(EXTRACTION / "correction_notices_backward.csv")
     expected = (set(reg.loc[reg["status"] == "included", "paper"]) | set(arm.loc[arm["status"] == "included", "paper"]) | set(notices["paper"]))
-    assert set(check_table["paper"]) == expected and len(check_table) == 155
+    assert set(check_table["paper"]) == expected and len(check_table) == 158
     assert dict(zip(check_table["paper"], check_table["source"])) == {**{p: "registered" for p in reg.loc[reg["status"] == "included", "paper"]},
                                                                       **{p: "backward" for p in arm.loc[arm["status"] == "included", "paper"]},
                                                                       **{p: "backward" for p in notices["paper"]}}
-    assert check_table["notice"].value_counts().to_dict() == {"no": 153, "yes": 1, "unchecked": 1}
-    assert check_table["basis"].value_counts().to_dict() == {"pubmed": 136, "crossref": 18, "unchecked": 1}
-    assert check_table["id_kind"].value_counts().to_dict() == {"pmid": 136, "doi": 18, "title": 1} and set(check_table["checked_on"]) == {"2026-12-20"}
+    assert check_table["notice"].value_counts().to_dict() == {"no": 155, "yes": 1, "unchecked": 2}
+    assert check_table["basis"].value_counts().to_dict() == {"pubmed": 137, "crossref": 19, "unchecked": 2}
+    assert check_table["id_kind"].value_counts().to_dict() == {"pmid": 137, "doi": 19, "title": 2} and set(check_table["checked_on"]) == {"2026-12-20"}
     assert list(check_table.loc[check_table["notice"] == "yes", "paper"]) == [NOTICE] == list(notices["paper"])
     assert not (check_table.loc[check_table["source"] == "registered", "notice"] == "yes").any()          # the registered round holds no notice
     assert check_table.loc[check_table["notice"] == "unchecked", "paper"].str.startswith("title:").all()

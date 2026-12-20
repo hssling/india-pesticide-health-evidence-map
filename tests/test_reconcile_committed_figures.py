@@ -86,5 +86,6 @@ def test_deviation_22_e_names_the_two_reports_of_the_study_whose_designs_differ(
 
 def test_the_provisional_exclusion_is_visible_in_the_committed_paper_status():
     status = table("paper_status.csv").set_index("paper")
-    assert "PROVISIONAL" in status.at["pmid:20565773", "decided_by"] and status.at["pmid:20565773", "status"] == "excluded"
+    # DEV-29 (20 Dec 2026): the author kept pmid:20565773 excluded (D001), so it is no longer provisional: a final override row (DEV-19's table)
+    assert status.at["pmid:20565773", "decided_by"] == "eligibility override (DEV-19)" and status.at["pmid:20565773", "status"] == "excluded"
     assert counts()["provisional_overrides_applied"] == str(int(status["decided_by"].str.contains("PROVISIONAL").sum()))

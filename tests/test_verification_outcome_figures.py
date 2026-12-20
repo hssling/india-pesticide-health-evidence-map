@@ -15,7 +15,11 @@ def read(path):
 
 def test_the_outcome_figures_of_the_addendum_are_the_committed_tables():
     rows, arm = read(V / "rows.csv"), read(V / "rows_backward.csv")
-    corr, corr_arm, recheck = read(V / "corrections.csv"), read(V / "corrections_backward.csv"), read(V / "direction_recheck.csv")
+    corr_all, corr_arm, recheck = read(V / "corrections.csv"), read(V / "corrections_backward.csv"), read(V / "direction_recheck.csv")
+    # DEV-29 (20 Dec 2026): the author's five direction answers (D037-D041) sit in the same table, marked in their reason; the verification round's own three rows are the others
+    author_rows = corr_all["reason"].str.contains(r"author decision D0\d\d \(DEV-29\)")
+    corr, author = corr_all[~author_rows], corr_all[author_rows]
+    assert len(author) == 5 and set(author["record_id"].str.split(" | ", regex=False).str[0]) == {"pmid:30575301"} and set(author["decision"]) == {"inverse"}
     assert (len(rows), rows["paper"].nunique(), len(corr), corr["record_id"].nunique()) == (282, 125, 3, 3)
     assert (len(arm), arm["paper"].nunique(), len(corr_arm)) == (33, 26, 3)
     assert set(corr["field"]) == {"direction"} and sorted(corr_arm["field"]) == ["direction", "direction", "effect_measure"]

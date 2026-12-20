@@ -13,7 +13,9 @@ from pem.eligibilityoverride import provisional_rows
 
 ac = importlib.import_module("13_author_check")
 rec09 = importlib.import_module("09_reconcile")
-REAL = Path(__file__).resolve().parents[1]
+# DEV-29 (Task 32): the author's answers are applied to the live tables, so the decisions sheet can no longer be rebuilt from them. These tests read the committed inputs AS THE DRAW SAW THEM
+# (commit 50e27d6, the scored workbook's parent), kept under tests/fixtures/draw_inputs/: the sheet that was issued, and the sample drawn beside it, are frozen with them.
+REAL = Path(__file__).resolve().parent / "fixtures" / "draw_inputs"
 INPUTS = ["data/extraction/records_combined.csv", "data/extraction/exclusions_combined.csv", "data/extraction/paper_status_combined.csv",
           "data/extraction/eligibility_overrides.csv", "data/extraction/eligibility_overrides_backward.csv", "data/extraction/eligibility_overrides_provisional.csv",
           "data/extraction/provisional_backward.csv", "outputs/population_union_author_check.csv", "data/verification/direction_recheck.csv", "data/extraction/author_hold_informational.csv"]
