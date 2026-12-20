@@ -1,0 +1,11 @@
+decision_id,action,paper,population_id
+D022,split,pmid:21545194,G005a
+D022,split,pmid:23621236,G005b
+D022,split,pmid:24289558,G005c
+D026,split,pmid:21787695,G009a
+D026,split,pmid:23424210,G009b
+D029,merge,doi:10.21203/rs.3.rs-1341633/v1,S126
+D029,merge,pmid:37322018,S126
+D004,add,doi:10.4172/2157-7609.1000156,A001
+D016,add,pmid:33103993,A002
+D014,add,title:epidemiologicalstudiesofpesticideexposedindividualsandtheirc:2007,A003

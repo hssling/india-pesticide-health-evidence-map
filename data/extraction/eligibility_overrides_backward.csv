@@ -1,4 +1,17 @@
 paper,decision,reason,protocol_basis,rule_group,rule_matched_phrase,checked_on
+doi:10.1080/135475000230352,exclude,not_india,docs/ANALYSIS_PLAN.md L219; docs/ANALYSIS_PLAN.md L228-229,biomarker,DNA damage,2026-12-20
+doi:10.1080/13590849961726,exclude,not_india,docs/ANALYSIS_PLAN.md L219; docs/ANALYSIS_PLAN.md L228-229,dementia_cognitive,cognit,2026-12-20
 pmid:10492653,exclude,no_pesticide_exposure,docs/ANALYSIS_PLAN.md L220-223,other_solid_cancer,cancer,2026-12-20
+pmid:10740433,exclude,not_india,docs/ANALYSIS_PLAN.md L219; docs/ANALYSIS_PLAN.md L228-229,breast_cancer,cancer,2026-12-20
+pmid:1115534,exclude,not_india,docs/ANALYSIS_PLAN.md L219; docs/ANALYSIS_PLAN.md L228-229,dementia_cognitive,Memory,2026-12-20
 pmid:20938028,exclude,no_pesticide_exposure,docs/ANALYSIS_PLAN.md L220-223,parkinson,Parkinson,2026-12-20
+pmid:2208156,exclude,not_india,docs/ANALYSIS_PLAN.md L219; docs/ANALYSIS_PLAN.md L228-229,haem_cancer,myelodysplas; myelodysplas,2026-12-20
+pmid:2478149,exclude,not_india,docs/ANALYSIS_PLAN.md L219; docs/ANALYSIS_PLAN.md L228-229,other_solid_cancer,cancer,2026-12-20
 pmid:27046999,exclude,out_of_scope_outcome,docs/ANALYSIS_PLAN.md L226-227,other_solid_cancer,carcinoma,2026-12-20
+pmid:2797033,exclude,not_india,docs/ANALYSIS_PLAN.md L219; docs/ANALYSIS_PLAN.md L228-229,biomarker,chromosom,2026-12-20
+pmid:280800,exclude,not_india,docs/ANALYSIS_PLAN.md L219; docs/ANALYSIS_PLAN.md L228-229,biomarker,sister chromatid,2026-12-20
+pmid:3415921,exclude,not_india,docs/ANALYSIS_PLAN.md L219; docs/ANALYSIS_PLAN.md L228-229,adult_function,numbness,2026-12-20
+pmid:3821766,exclude,not_india,docs/ANALYSIS_PLAN.md L219; docs/ANALYSIS_PLAN.md L228-229,biomarker,chromosom,2026-12-20
+pmid:40271925,exclude,no_comparison,docs/ANALYSIS_PLAN.md L224-225; docs/ANALYSIS_PLAN.md L233-234,biomarker,cholinesterase,2026-12-20
+pmid:8553003,exclude,not_india,docs/ANALYSIS_PLAN.md L219; docs/ANALYSIS_PLAN.md L228-229,biomarker,sister chromatid,2026-12-20
+title:pesticidesinthebloodsamplesofsprayworkersatagricultureenviro:2008,exclude,not_india,docs/ANALYSIS_PLAN.md L219; docs/ANALYSIS_PLAN.md L228-229,biomarker,cholinesterase,2026-12-20
