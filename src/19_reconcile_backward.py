@@ -428,9 +428,10 @@ def build(root=None) -> dict:
                             "not_obtained": pd.read_csv(root / OUT / f"not_obtained{sfx[source]}.csv", dtype=str, keep_default_na=False),
                             "manifest": pd.read_csv(root / OUT / f"manifest{sfx[source]}.csv", dtype=str, keep_default_na=False),
                             "paper_status": status, "records": records,
+                            "retractions": pd.read_csv(root / OUTPUTS / f"retractions{sfx[source]}.csv", dtype=str, keep_default_na=False),      # final review M-5
                             "files": {"log": LOG_FILES[source], "kept": n.records, "status": n.status, "not_obtained": f"data/extraction/not_obtained{sfx[source]}.csv",
                                       "manifest": f"data/extraction/manifest{sfx[source]}.csv", "paper_status": FILES["paper_status"].as_posix(),
-                                      "records": FILES["records"].as_posix()}})
+                                      "records": FILES["records"].as_posix(), "retractions": f"outputs/retractions{sfx[source]}.csv"}})
     prisma = armflow.flow(flow_rounds)
     names = sorted({m for c in counts.values() for m in c})
     long = [{"source": s, "measure": m, "value": str(counts[s][m])} for s in counts for m in names if m in counts[s]]

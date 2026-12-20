@@ -63,6 +63,9 @@ def fig1_combined_boxes(flow: pd.DataFrame) -> dict:
     screened = [f"References screened: {a('arm_screened')}"]
     screened_out = [f"Duplicate references removed (key duplicates): {a('arm_duplicates_removed')}", f"Excluded at title and abstract: {a('arm_excluded_at_title_abstract')}"]
     sought = [f"Sought at full text: {a('arm_kept')}"]
+    unreachable = flow.loc[flow["line"] == "arm_retraction_check_unreachable"]
+    if not unreachable.empty and int(unreachable["n"].iloc[0]):
+        sought.append(f"  of which the retraction check could not reach a service (no identifier): {int(unreachable['n'].iloc[0])} (not treated as retracted)")
     not_got = [f"Full text not obtained (no text, no abstract): {a('arm_fulltext_not_obtained')}"]
     sent = [f"Assessed by two readers: {a('arm_assessed')}", f"  open full text: {a('arm_fulltext_full')}", f"  abstract only (kept): {a('arm_fulltext_abstract_only')}"]
     out = [f"Retracted: {a('arm_retracted')}", f"Excluded at full text: {sum(int(r.n) for r in flow.itertuples() if str(r.line).startswith('arm_excluded:'))}", *_arm_excluded(flow)]

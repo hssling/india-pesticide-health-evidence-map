@@ -57,6 +57,7 @@ screening,arm_kept,183,,,"from data/search/records_backward.csv: rows | data/sea
 retrieval,arm_fulltext_not_obtained,91,,,"from data/extraction/not_obtained_backward.csv: rows | data/extraction/not_obtained_backward_topup.csv: rows; rounds: backward 87, backward_topup 4; settled absence (not_obtained_text)"
 retrieval,arm_fulltext_abstract_only,77,,,"from data/fulltext/status_backward.csv: fulltext_status | data/fulltext/status_backward_topup.csv: fulltext_status; rounds: backward 76, backward_topup 1"
 retrieval,arm_fulltext_full,15,,,"from data/fulltext/status_backward.csv: fulltext_status | data/fulltext/status_backward_topup.csv: fulltext_status; rounds: backward 15, backward_topup 0"
+retrieval,arm_retraction_check_unreachable,18,,,"from outputs/retractions_backward.csv: verdict | outputs/retractions_backward_topup.csv: verdict; rounds: backward 16, backward_topup 2; the check could not reach a required service, almost always because the record carries no PMID and no DOI; not treated as retracted"
 assessment,arm_assessed,92,,,"from data/extraction/manifest_backward.csv: rows | data/extraction/manifest_backward_topup.csv: rows; rounds: backward 91, backward_topup 1; sent to both readers"
 assessment,arm_excluded:duplicate_text,1,,,"from data/extraction/paper_status_backward.csv: status, reason; rounds: backward 1"
 assessment,arm_excluded:insufficient_information,16,,,"from data/extraction/paper_status_backward.csv: status, reason; rounds: backward 16; 16 of them provisional, held for the author"

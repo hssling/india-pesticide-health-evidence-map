@@ -33,7 +33,7 @@ def prisma_backward() -> pd.DataFrame:
     first = [("identification", "references_identified", 100), ("identification", "removed:country_filter", 78), ("identification", "removed_before_screening", 78),
              ("identification", "candidates", 22), ("identification", "duplicates_removed", 2), ("screening", "screened", 20),
              ("screening", "excluded_at_title_abstract", 14), ("screening", "kept", 6), ("retrieval", "fulltext_not_obtained", 1),
-             ("retrieval", "fulltext_abstract_only", 3), ("retrieval", "fulltext_full", 2), ("assessment", "assessed", 5),
+             ("retrieval", "fulltext_abstract_only", 3), ("retrieval", "fulltext_full", 2), ("retrieval", "retraction_check_unreachable", 1), ("assessment", "assessed", 5),
              ("assessment", "excluded:insufficient_information", 1), ("assessment", "excluded:not_india", 1), ("assessment", "retracted", 0),
              ("included", "included_papers", 3), ("included", "included_papers_main_layer", 1), ("included", "included_papers_biomarker_layer", 1),
              ("included", "included_papers_no_records", 1), ("included", "included_records_main_layer", 1), ("included", "included_records_biomarker_layer", 1)]

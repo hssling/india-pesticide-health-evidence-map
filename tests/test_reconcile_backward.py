@@ -197,6 +197,16 @@ def test_the_top_up_is_shown_as_rows_of_its_own():
     assert both["backward"] == 1 and both["backward_topup"] == 0
 
 
+def test_a_round_with_a_retractions_frame_shows_what_the_retraction_check_could_not_reach_and_a_round_without_one_shows_nothing():
+    """Final review M-5: stream B never showed that the retraction check could not reach some records, while stream A always has its own such line."""
+    retractions = pd.DataFrame({"key": list("abcd"), "verdict": ["unreachable", "not_retracted", "unreachable", "not_retracted"]})
+    with_retractions = armflow.flow([flow_round(retractions=retractions, files={**flow_round()["files"], "retractions": "retractions.csv"})])
+    n = dict(zip(with_retractions["line"], with_retractions["n"]))
+    assert n["retraction_check_unreachable"] == 2
+    without = armflow.flow([flow_round()])
+    assert "retraction_check_unreachable" not in set(without["line"])
+
+
 # ---- the seams in 09_reconcile.py ---------------------------------------------------------------------------------------
 
 def test_a_blank_eligibility_the_adjudicator_left_on_purpose_is_read_and_a_blank_that_contradicts_the_row_is_not():

@@ -71,5 +71,6 @@
   "n_included_papers_abstract_only_by_source": {
     "registered": 83,
     "backward": 22
-  }
+  },
+  "abstract_only_note_for_the_paper": "The paper's share of abstract-only INCLUDED STUDIES is 93 of 139 (66.9%); of REPORTS, 105 of 154 (83 registered, 22 backward). `abstract_only_share` ([92, 136]) is the narrower pem key, over the 136 studies that have a resolved record (n_studies_all minus n_studies_no_record minus the studies whose only record is unresolved): use it only beside a label that says so."
 }

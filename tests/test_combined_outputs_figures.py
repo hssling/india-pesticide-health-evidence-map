@@ -69,6 +69,18 @@ def test_the_headline_figures_of_dev_27_are_the_ones_the_run_gives(built):
         "`n_studies_all` 139", "`n_studies_no_record` 3", "abstract-only over ALL 139 studies: 93", "105 of 154, 83 + 22", "`n_studies` 133", "90 of 133", "over all 298 records")
 
 
+def test_the_retraction_check_could_not_reach_some_arm_records_either_final_review_m_5(built):
+    """Final review M-5: stream B never showed that the retraction check could not reach 18 records (16 of the first round, 2 of the top-up), while stream A always
+    showed its own 2 (a different cause: a service failure, not a missing identifier)."""
+    prisma = built["prisma"]
+    arm = pd.read_csv(ROOT / "outputs/prisma_backward.csv", dtype=str)
+    assert arm.loc[arm["line"] == "retraction_check_unreachable", "n"].astype(int).tolist() == [16, 2]
+    assert n_of(prisma, "retraction_check_unreachable") == 2 and n_of(prisma, "arm_retraction_check_unreachable") == 18
+    from pem.figures_combined import fig1_combined_boxes
+    b = "\n".join(l for row in fig1_combined_boxes(prisma)["b"] for side in row for l in side)
+    assert "of which the retraction check could not reach a service (no identifier): 18 (not treated as retracted)" in b
+
+
 def test_table_4_holds_every_biomarker_record_including_the_unresolved_ones(built):
     t4 = built["table4"]
     assert len(t4) == 114 and int((t4["level"] == "unresolved").sum()) == 0          # the 3 names are placed (DEV-28, M-3); Table 4 still carries any unresolved record as a row of its own
@@ -103,3 +115,13 @@ def test_table3_summarys_affiliation_only_row_is_the_final_reviews_sensitivity(b
     tb = _il.import_module("pem.tables")
     direct = tb.affiliation_only_sensitivity(records, ps, t11.targets_of(t11.load_inputs(ROOT)))
     assert direct["n_no_study_without"] == 33 and direct["n_no_study_without"] >= 33          # removing affiliation-only records cannot lower the count below the primary 33
+
+
+def test_headline_notes_which_abstract_only_denominator_the_paper_must_use(built):
+    """Final review M-1 (Task 31 concern b): the plan asks for the share of included STUDIES; the paper should say 93 of 139 (66.9%),
+    105 of 154 reports (83 registered + 22 arm); abstract_only_share (90ish of 133ish) is the narrower pem key and needs its own label."""
+    h = built["headline"]
+    note = h["abstract_only_note_for_the_paper"]
+    assert "93 of 139" in note and "66.9%" in note and "105 of 154" in note and "83 registered" in note and "22 backward" in note
+    assert "abstract_only_share" in note and str(h["abstract_only_share"]) in note and "only beside a label" in note
+    assert h["abstract_only_share"] == [92, 136]                             # the narrower, resolved-record-only count (90/133 before DEV-28's M-3 fix)

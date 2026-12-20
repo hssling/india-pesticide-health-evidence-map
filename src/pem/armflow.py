@@ -106,7 +106,11 @@ def flow(rounds) -> pd.DataFrame:
     """The PRISMA column (FLOW_COLUMNS) of the arm and its top-up. `rounds` is a list of dicts with `source` (`backward` or `backward_topup`), `log` (`log_figures`), `kept` (the
     round's kept-records table), `status` (retrieval status), `not_obtained`, `manifest`, `paper_status` and `records` (the reconcile step's, for this round), and `files`, a dict
     naming the file of each (`log`, `kept`, `status`, `not_obtained`, `manifest`, `paper_status`, `records`). ValueError, naming every problem, if the lines do not add up or the log
-    disagrees with the recount."""
+    disagrees with the recount.
+
+    `retractions` (optional; `outputs/retractions<suffix>.csv`, final review M-5) adds one line, `retraction_check_unreachable`, the records whose retraction
+    verdict is `unreachable` (stream A shows its own 2; stream B showed none, which a reader could misread as "every record was checked"). A round without it
+    draws no such line, as before."""
     out, problems = [], []
     for rnd in rounds:
         source, log, files = rnd["source"], rnd["log"], rnd["files"]
@@ -179,6 +183,11 @@ def flow(rounds) -> pd.DataFrame:
         add("retrieval", "fulltext_not_obtained", not_obtained, f"{files['not_obtained']}: rows", "settled absence (not_obtained_text)")
         add("retrieval", "fulltext_abstract_only", abstract_only, f"{files['status']}: fulltext_status")
         add("retrieval", "fulltext_full", full, f"{files['status']}: fulltext_status")
+        if "retractions" in rnd:
+            retractions, rfile = rnd["retractions"], files.get("retractions", "retractions.csv")
+            unreachable = int(retractions["verdict"].eq("unreachable").sum())
+            add("retrieval", "retraction_check_unreachable", unreachable, f"{rfile}: verdict",
+                "the check could not reach a required service, almost always because the record carries no PMID and no DOI; not treated as retracted")
         add("assessment", "assessed", assessed, f"{files['manifest']}: rows", "sent to both readers")
         for reason, n in ps[ps["status"] == "excluded"].groupby("reason").size().items():
             held = int(ps[(ps["status"] == "excluded") & (ps["reason"] == reason) & ps["decided_by"].str.contains("PROVISIONAL")].shape[0])

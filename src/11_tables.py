@@ -155,6 +155,18 @@ def headline_of(inputs: dict, targets: pd.DataFrame) -> dict:
         headline["studies_by_source"] = counts["studies"]
         headline["n_studies_with_papers_from_both_rounds"] = counts["studies"]["both_rounds"]
         headline["n_included_papers_abstract_only_by_source"] = {r: int(only["source"].eq(r).sum()) for r in counts["included_papers"]}
+    # final review M-1: the plan (L202) asks for the share of INCLUDED STUDIES that are abstract-only, which is `abstract_only_union` (over every
+    # included study), never `abstract_only_share` (the pem key, over only the studies with a resolved record: `n_studies` below that). Use
+    # `abstract_only_share` only beside a label that says so ("of the studies with a resolved record", as beside "molecule counts are lower bounds").
+    u = headline["abstract_only_union"]
+    by_source_text = (f" ({', '.join(f'{v} {k}' for k, v in headline['n_included_papers_abstract_only_by_source'].items())})"
+                      if "n_included_papers_abstract_only_by_source" in headline else "")
+    headline["abstract_only_note_for_the_paper"] = (
+        f"The paper's share of abstract-only INCLUDED STUDIES is {u['n_abstract_only']} of {u['n_studies']} "
+        f"({100 * u['n_abstract_only'] / u['n_studies']:.1f}%); of REPORTS, {u['n_included_papers_abstract_only']} of {u['n_included_papers']}{by_source_text}. "
+        f"`abstract_only_share` ({headline['abstract_only_share']}) is the narrower pem key, over the {headline['abstract_only_share'][1]} "
+        "studies that have a resolved record (n_studies_all minus n_studies_no_record minus the studies whose only record is unresolved): use it "
+        "only beside a label that says so.")
     return headline
 
 

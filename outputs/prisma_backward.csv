@@ -12,6 +12,7 @@ screening,kept,backward,178,data/search/records_backward.csv: rows,full text sou
 retrieval,fulltext_not_obtained,backward,87,data/extraction/not_obtained_backward.csv: rows,settled absence (not_obtained_text)
 retrieval,fulltext_abstract_only,backward,76,data/fulltext/status_backward.csv: fulltext_status,
 retrieval,fulltext_full,backward,15,data/fulltext/status_backward.csv: fulltext_status,
+retrieval,retraction_check_unreachable,backward,16,outputs/retractions_backward.csv: verdict,"the check could not reach a required service, almost always because the record carries no PMID and no DOI; not treated as retracted"
 assessment,assessed,backward,91,data/extraction/manifest_backward.csv: rows,sent to both readers
 assessment,excluded:duplicate_text,backward,1,"data/extraction/paper_status_backward.csv: status, reason",
 assessment,excluded:insufficient_information,backward,16,"data/extraction/paper_status_backward.csv: status, reason","16 of them provisional, held for the author"
@@ -40,6 +41,7 @@ screening,kept,backward_topup,5,data/search/records_backward_topup_kept.csv: row
 retrieval,fulltext_not_obtained,backward_topup,4,data/extraction/not_obtained_backward_topup.csv: rows,settled absence (not_obtained_text)
 retrieval,fulltext_abstract_only,backward_topup,1,data/fulltext/status_backward_topup.csv: fulltext_status,
 retrieval,fulltext_full,backward_topup,0,data/fulltext/status_backward_topup.csv: fulltext_status,
+retrieval,retraction_check_unreachable,backward_topup,2,outputs/retractions_backward_topup.csv: verdict,"the check could not reach a required service, almost always because the record carries no PMID and no DOI; not treated as retracted"
 assessment,assessed,backward_topup,1,data/extraction/manifest_backward_topup.csv: rows,sent to both readers
 assessment,excluded:out_of_scope_outcome,backward_topup,1,"data/extraction/paper_status_backward.csv: status, reason",
 assessment,retracted,backward_topup,0,data/extraction/paper_status_backward.csv: status,
