@@ -3,7 +3,8 @@
 Run (NOT with -I: isolated mode ignores PYTHONPATH and drops the script folder from sys.path, so `import pem` fails):
   PYTHONPATH=src python src/20_combine.py
 
-READS the union population map (data/extraction/population_map_union.csv, `08_population_map.py collect --union`), the registered round's rows and the arm's rows through the reading
+READS the union population map (data/extraction/population_map_union.csv, `08_population_map.py collect --union`), with the author's answers laid over it at read time (data/extraction/population_overrides.csv,
+`pem.popoverride`, Task 32, DEV-29: the splits, the merge and the papers the grouper never saw; the map file itself is never edited), the registered round's rows and the arm's rows through the reading
 code both rounds already use (`09_reconcile.load_inputs` / `build_tables`, `19_reconcile_backward.round_tables`: the arm without the provisional holds and without the correction notice),
 and the two rounds' committed paper-status and exclusion tables (checked against the code: the included papers must be the same set). It writes, and never overwrites either round's own file:
   data/extraction/records_combined.csv            every registered and arm record: `09_reconcile.RECORD_FILE_COLUMNS` + `source` (registered / backward); study_id and population_id from the UNION map
@@ -27,7 +28,7 @@ from pathlib import Path
 import pandas as pd
 
 from import_guard import assert_pem_is_local
-from pem import linkage
+from pem import linkage, popoverride
 from pem.evidence import link_reports
 
 rec = importlib.import_module("09_reconcile")
@@ -108,7 +109,7 @@ def build(root=None) -> dict:
     assoc = pd.concat([registered.assoc_rows] + [t.assoc_rows for t in arms], ignore_index=True)
     if not papers["paper"].is_unique:
         raise ValueError(f"a paper is included in both rounds: {sorted(papers.loc[papers['paper'].duplicated(), 'paper'])}")
-    union_map = read_committed(root, "population_map_union.csv")
+    union_map = popoverride.apply(read_committed(root, "population_map_union.csv"), papers[["paper", "population"]], popoverride.read_table(root))      # the author's answers (DEV-29), over the grouper's own map
     linked = link_union(papers, union_map)
     records, shared = combined_records(assoc, linked)
     status = pd.concat([read_committed(root, "paper_status.csv").assign(source="registered"),

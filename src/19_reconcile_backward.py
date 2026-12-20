@@ -34,7 +34,7 @@ from pathlib import Path
 import pandas as pd
 
 from import_guard import assert_pem_is_local
-from pem import armbasis, armflow, armhold, arms, armzero, correctionnotice, eligibilityoverride, fulltext, indiabasis, rereadmerge
+from pem import armbasis, armflow, armhold, arms, armzero, authorapply, correctionnotice, eligibilityoverride, fulltext, indiabasis, rereadmerge
 from pem.adjudicationlog import public_log
 from pem.fetch import EUTILS, http_get
 
@@ -245,27 +245,56 @@ def reconcile_round(root, arm, source):
 
 def round_tables(root, arm, notices=True, corrections=True):
     """(tables, kwargs, notes, held) of one round, before any record is built: `09_reconcile.build_tables` over the round's rows without its provisional holds. The
-    `tables.included_papers` are the arm's included papers (Task 29 lists them for the union grouping); `_reconcile_round` builds the arm's tables from the same call. `notices`: apply `data/extraction/correction_notices_backward.csv` (DEV-25: an included paper that is a correction notice is excluded); False for the check that finds them.
+    `tables.included_papers` are the arm's included papers (Task 29 lists them for the union grouping); `_reconcile_round` builds the arm's tables from the same call. `notices`: apply `data/extraction/correction_notices_backward.csv` (DEV-25: an included paper that is a correction notice is excluded); False for the che
     `corrections` (Task 30, DEV-26): apply `data/verification/corrections<suffix>.csv` when it exists, through `09_reconcile._apply_corrections` exactly as the registered round does (a stale or undecided correction stops the run); with the file absent the tables are what they were
-    before Task 30. False gives the rows BEFORE any correction, which is what `10_verify.py --arm` sends to the verifier and what a correction is checked against (`assoc_rows`)."""
+    before Task 30. False gives the rows BEFORE any correction, which is what `10_verify.py --arm` sends to the verifier and what a correction is checked against (`assoc_rows`).
+
+    THE AUTHOR'S ANSWERS TO THE HOLDS (Task 32, DEV-29, `pem.authorapply`). A hold the author answered `exclude_<code>` is a row of `eligibility_overrides<suffix>.csv` for a paper that is NOT in the
+    conflict state that table settles (its readers left eligibility blank or coded it include and the rule could not run): it is recognised by the scored decision and read as a FINAL exclusion
+    under the author's code, `notes["author_exclusions"]`. A hold answered `include` is an `author` row of the india-basis table and the paper is read again by the rule; where the readers left
+    eligibility blank and the rule still routes the paper to an adjudicator who did not decide (`author_includes<suffix>.csv`), the author's include stands in for that decision, the paper is included
+    and, having no association row, is admitted by the author's decision (`notes["author_includes"]`). With no decisions file and no includes table nothing here changes anything."""
     root = Path(root)
     paths = round_paths(root, arm)
     held_table, held = read_held(paths)
-    kwargs, notes = rec.load_inputs(root, with_corrections=corrections, need_map=False, paths=paths, held=set(held or ()),
+    sfx = arms.names(arm).suffix
+    over_table = eligibilityoverride.read_table(paths["overrides"], rec.EXCLUSION_CODES) if paths["overrides"].exists() else None
+    resolved = authorapply.resolved_exclusions(root, over_table)
+    author_inc = authorapply.includes_lookup(root, suffix=sfx) if (root / authorapply.INCLUDES_PATH.parent / f"author_includes{sfx}.csv").exists() else {}
+    out_of_rows = set(held or ()) | set(resolved)
+    kwargs, notes = rec.load_inputs(root, with_corrections=corrections, need_map=False, paths=paths, held=out_of_rows,
                                     zero_evidence=armzero.evidence_problems, sole_row=True)
     rows = kwargs["rows"]
     papers = rows[rows["row_type"] == "paper"].drop_duplicates("paper")
-    problems = armhold.coverage_problems(papers, kwargs["india_basis"], held, rec.EXCLUSION_CODES)
+    problems = armhold.coverage_problems(papers[~papers["paper"].isin(set(resolved))], kwargs["india_basis"], held, rec.EXCLUSION_CODES)
+    coded = dict(zip(papers["paper"], papers["eligibility"].str.strip().str.lower()))
+    for p in sorted(resolved):
+        if p not in coded:
+            problems.append(f"{p}: the author's exclusion names a paper that is not in the study (a stale row)")
+        elif coded[p] == "exclude":
+            problems.append(f"{p}: an author-resolved exclusion for a paper the readers coded exclude: that is a conflict row, not a hold")
+    problems += [f"{p}: the author's include names a paper that is not in the study, or one the readers did not leave blank" for p in sorted(author_inc) if coded.get(p) != ""]
     if problems:
         raise ValueError("; ".join(problems))
-    keep = ~rows["paper"].isin(set(held or ()))
-    kwargs = {**kwargs, "rows": rows[keep].reset_index(drop=True), "adjudicated": set(kwargs["adjudicated"]) - set(held or ())}
+    keep = ~rows["paper"].isin(out_of_rows)
+    rows = rows[keep].reset_index(drop=True)
+    zero_rows = dict(kwargs["zero_rows"] or {})
+    if author_inc:
+        has_rows = set(rows.loc[rows["row_type"] == "association", "paper"])
+        rows.loc[(rows["row_type"] == "paper") & rows["paper"].isin(set(author_inc)), ["eligibility", "reason"]] = ["include", "include"]
+        zero_rows.update({p: f"author decision {e['decision_id']}" for p, e in author_inc.items() if p not in has_rows})
+    kwargs = {**kwargs, "rows": rows, "adjudicated": set(kwargs["adjudicated"]) - out_of_rows,
+              "overrides": {p: e for p, e in (kwargs["overrides"] or {}).items() if p not in resolved} or None, "zero_rows": zero_rows or None}
     kwargs.pop("population_map")
     lookup = correctionnotice.read_optional(root) if notices else None
     if lookup is not None:                       # the table covers the arm and its top-up: each round is given the rows of its own papers (build() refuses a row in neither)
         here = set(kwargs["rows"]["paper"])
         lookup = {p: e for p, e in lookup.items() if p in here}
     tables = rec.build_tables(population_map=None, notices=lookup, **kwargs)
+    if author_inc:
+        mine = tables.status["paper"].isin(set(author_inc)) & tables.status["status"].eq("included")
+        tables.status.loc[mine, "decided_by"] = authorapply.DECIDED_BY
+    notes = {**notes, "author_exclusions": resolved, "author_includes": author_inc}
     return tables, kwargs, notes, held
 
 
@@ -287,6 +316,8 @@ def _reconcile_round(root, arm, source):
     tables, kwargs, notes, held = round_tables(root, arm)
     status = tables.status
     extra = [armhold.decision_row(p, e) | {"retraction_signal": "", "india_basis": ""} for p, e in (held or {}).items()]
+    extra += [{"paper": p, "status": "excluded", "reason": e["reason"], "decided_by": authorapply.DECIDED_BY, "matched_phrase": "", "retraction_signal": "", "india_basis": ""}
+              for p, e in notes["author_exclusions"].items()]
     for row in extra:
         if row["paper"] in kwargs["retracted"]:
             row.update(status="retracted", reason="retracted", decided_by="retraction check", retraction_signal=kwargs["retracted"][row["paper"]])
@@ -308,15 +339,18 @@ def _reconcile_round(root, arm, source):
     routes = notes["routes"]
     blank = set(routes.loc[routes["eligibility"] == "", "paper"])
     held_set = set(held or ())
+    by_author = set(notes["author_exclusions"]) | set(notes["author_includes"])          # papers the author's answer decided (DEV-29): not the rule's
     state = status.set_index("paper")["status"]
     counts = {**tables.counts, "records": len(records), "records_main_layer": int((records["layer"] == "main").sum()),
               "records_biomarker_layer": int((records["layer"] == "biomarker").sum()), "unresolved_rows": len(unresolved),
               "provisional_holds": len(held or ()), "provisional_overrides_applied": int(status["decided_by"].map(eligibilityoverride.is_provisional).sum()),
               "coded_include_papers": int((notes["routes"]["eligibility"] == "include").sum()),
               "coded_exclude_papers": int((notes["routes"]["eligibility"] == "exclude").sum()),
-              "coded_blank_papers": len(blank), "coded_blank_included_by_rule": sum(state[p] == "included" and p not in held_set for p in blank),
-              "coded_blank_excluded_by_rule": sum(state[p] == "excluded" and p not in held_set for p in blank), "coded_blank_held": len(blank & held_set),
-              "adjudicated_papers": len(kwargs["adjudicated"]) + len(held or ()), "log_rows": len(notes["log"]),
+              "coded_blank_papers": len(blank), "coded_blank_included_by_rule": sum(state[p] == "included" and p not in held_set and p not in by_author for p in blank),
+              "coded_blank_excluded_by_rule": sum(state[p] == "excluded" and p not in held_set and p not in by_author for p in blank), "coded_blank_held": len(blank & held_set),
+              "coded_blank_included_by_author": len(blank & set(notes["author_includes"])), "coded_blank_excluded_by_author": len(blank & set(notes["author_exclusions"])),
+              "author_exclusions": len(notes["author_exclusions"]), "author_includes": len(notes["author_includes"]),
+              "adjudicated_papers": len(kwargs["adjudicated"]) + len(held or ()) + len(notes["author_exclusions"]), "log_rows": len(notes["log"]),
               "papers": len(status), "included_papers": int((status["status"] == "included").sum()),
               "excluded": int((status["status"] == "excluded").sum()), "retracted": int((status["status"] == "retracted").sum()),
               "zero_row_included_papers": int((status["status"].eq("included") & ~status["paper"].isin(set(records["paper"]))).sum())}
@@ -349,7 +383,7 @@ def source_counts(root, sfx, table) -> dict:
     keys = [f"{kind}_{where}" for kind in ("pmid", "no_pmid") for where in ("pubmed_only", "openalex_only", "both")]
     out = {"india_needs_basis_papers": 0, "india_needs_basis_pmid_papers": 0, "india_needs_basis_no_pmid_papers": 0, "india_no_basis_papers": 0, "india_no_basis_pmid_papers": 0,
            "india_no_basis_no_pmid_papers": 0, **{f"india_affiliation_only_{k}": 0 for k in keys},
-           **{f"india_basis_{kind}_{b}": 0 for kind in ("pmid", "no_pmid") for b in indiabasis.BASES}}
+           **{f"india_basis_{kind}_{b}": 0 for kind in ("pmid", "no_pmid") for b in indiabasis.TABLE_BASES}}
     if not path.exists():
         return out
     sources = pd.read_csv(path, dtype=str, keep_default_na=False)
@@ -363,7 +397,7 @@ def source_counts(root, sfx, table) -> dict:
         part = sources[sources["id_kind"] == kind]
         out[f"india_needs_basis_{kind}_papers"] = len(part)
         out[f"india_no_basis_{kind}_papers"] = int((part["basis"] == "none").sum())
-        for b in indiabasis.BASES:
+        for b in indiabasis.TABLE_BASES:
             out[f"india_basis_{kind}_{b}"] = int((part["basis"] == b).sum())
         only = part[part["basis"] == "affiliation_only"]
         pubmed, alex = only["pubmed_address"] == "yes", only["openalex_address"] == "yes"
@@ -391,7 +425,7 @@ def basis_counts(root, arm) -> dict:
     out = {"india_empty_papers": len(empty), "india_empty_coded_include": int((empty["eligibility"].str.strip() == "include").sum()),
            "india_empty_coded_blank": int((empty["eligibility"].str.strip() == "").sum()),
            "india_empty_coded_exclude": int((empty["eligibility"].str.strip() == "exclude").sum()), "india_basis_rows": len(table)}
-    for basis in indiabasis.BASES:
+    for basis in indiabasis.TABLE_BASES:
         out[f"india_basis_{basis}"] = int((table["basis"] == basis).sum())
     out["held_included_without_india_basis"] = int((held["state"] == "included_without_india_basis").sum())
     out["held_eligibility_blank_without_india_basis"] = int((held["state"] == "eligibility_blank_without_india_basis").sum())

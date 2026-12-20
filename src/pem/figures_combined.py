@@ -26,8 +26,8 @@ from pem.figures import FIG1_FOOTNOTE, FIG1_SECTIONS, INK, MUTED, _n, _save, fig
 STREAMS = ("A. Identification of studies via databases, registers and hand search (the registered round)",
            "B. Identification of studies via other methods: citation searching of the included papers")
 ARM_FOOTNOTE = ("Stream B ran in two rounds, the first and a top-up of later-found citations; its numbers are the two rounds added (prisma.csv gives each round). Its records carry no language "
-                "counts (the citation log does not store language). Papers held for the author are excluded provisionally and are counted as excluded; they can move to the included box "
-                "when the author answers.")
+                "counts (the citation log does not store language). The papers once held for the author were answered by the author (DEV-29): none is held, and each is counted where the "
+                "answer put it.")
 
 
 def _arm(flow: pd.DataFrame, line: str) -> int:

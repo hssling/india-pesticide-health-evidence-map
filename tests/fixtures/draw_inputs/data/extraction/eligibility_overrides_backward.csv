@@ -1,0 +1,4 @@
+paper,decision,reason,protocol_basis,rule_group,rule_matched_phrase,checked_on
+pmid:10492653,exclude,no_pesticide_exposure,docs/ANALYSIS_PLAN.md L220-223,other_solid_cancer,cancer,2026-12-20
+pmid:20938028,exclude,no_pesticide_exposure,docs/ANALYSIS_PLAN.md L220-223,parkinson,Parkinson,2026-12-20
+pmid:27046999,exclude,out_of_scope_outcome,docs/ANALYSIS_PLAN.md L226-227,other_solid_cancer,carcinoma,2026-12-20

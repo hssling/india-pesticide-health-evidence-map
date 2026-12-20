@@ -40,6 +40,8 @@ TERMS_PATH = Path("data") / "search" / "evidence_map.yaml"
 TABLE_COLUMNS = ["paper", "basis", "india", "evidence", "checked_on"]
 BASES = ("paper_text", "nlm_mesh", "fulltext", "affiliation_only")
 EVIDENCE_BASES = ("paper_text", "nlm_mesh", "fulltext")
+AUTHOR = "author"                      # DEV-29: the author's own answer to a hold (the India term the author's own note names); the registered and arm readers never write it, and BASES stays theirs
+TABLE_BASES = BASES + (AUTHOR,)
 UNRESOLVED = "unresolved"
 READER = "reader"                      # the `india_basis` of a paper whose own India answer stands
 MESH_DESCRIPTOR, MESH_UI = "India", "D007194"
@@ -106,17 +108,17 @@ def table_problems(table, terms=None) -> list:
         paper, basis, india, evidence = row["paper"], row["basis"], row["india"], row["evidence"]
         if not paper.strip():
             problems.append("a row has no paper key")
-        if basis not in BASES:
-            problems.append(f"{paper}: basis {basis!r} is not one of {BASES}")
+        if basis not in TABLE_BASES:
+            problems.append(f"{paper}: basis {basis!r} is not one of {TABLE_BASES}")
             continue
-        expected = "yes" if basis in EVIDENCE_BASES else UNRESOLVED
+        expected = "yes" if basis in EVIDENCE_BASES + (AUTHOR,) else UNRESOLVED
         if india != expected:
             problems.append(f"{paper}: basis {basis} gives india {expected!r}, the table says {india!r}")
         if basis == "nlm_mesh" and evidence != MESH_DESCRIPTOR:
             problems.append(f"{paper}: nlm_mesh evidence must be the descriptor {MESH_DESCRIPTOR!r}, not {evidence!r}")
         elif basis == "affiliation_only" and evidence != "":
             problems.append(f"{paper}: affiliation_only has no evidence, the table says {evidence!r}")
-        elif basis in ("paper_text", "fulltext"):
+        elif basis in ("paper_text", "fulltext", AUTHOR):
             parts = evidence.split(SEPARATOR)
             if not evidence or (known is not None and not set(parts) <= known):
                 problems.append(f"{paper}: {basis} evidence {evidence!r} is not India terms of the registered list")

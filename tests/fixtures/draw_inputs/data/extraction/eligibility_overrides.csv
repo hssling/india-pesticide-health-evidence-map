@@ -1,0 +1,7 @@
+paper,decision,reason,protocol_basis,rule_group,rule_matched_phrase,checked_on
+pmid:22016051,exclude,out_of_scope_outcome,docs/ANALYSIS_PLAN.md L220-223,parkinson,Parkinson,2026-12-19
+pmid:34155869,exclude,out_of_scope_outcome,docs/ANALYSIS_PLAN.md L73-74; docs/ANALYSIS_PLAN.md L226-227; docs/ANALYSIS_PLAN.md L232,biomarker,cholinesterase,2026-12-19
+pmid:34748567,exclude,acute_poisoning,docs/ANALYSIS_PLAN.md L230; docs/ANALYSIS_PLAN.md L243-244,adult_function,neurological symptom,2026-12-19
+pmid:39367924,exclude,out_of_scope_outcome,docs/ANALYSIS_PLAN.md L68-72; docs/ANALYSIS_PLAN.md L73-74; docs/ANALYSIS_PLAN.md L226-227,other_solid_cancer,cancer,2026-12-19
+pmid:39882387,exclude,review,docs/ANALYSIS_PLAN.md L226-227,neurodevelopment,child; cognit,2026-12-19
+pmid:41252497,exclude,out_of_scope_outcome,docs/ANALYSIS_PLAN.md L73-74; docs/ANALYSIS_PLAN.md L226-227,biomarker,DNA damage,2026-12-19

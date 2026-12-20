@@ -1,0 +1,20 @@
+record_id,extracted,adjudicator,applied,changed,ground
+pmid:1349226 | methomyl | cholinesterase,not_reported,positive,not_reported,no,"direction of the change is not stated; positive would be inferred, so not applied"
+pmid:15820732 | gamma-hch | breast_cancer,positive,mixed,mixed,yes,abstract states higher in cases in blood and higher in controls in tumour tissue: opposite directions
+pmid:15820732 | total ddt | breast_cancer,mixed,null,mixed,no,"abstract does not state total DDT as null at any site; change would be inferred, not applied"
+pmid:15820732 | total hch | breast_cancer,mixed,null,mixed,no,"abstract does not state total HCH as null at any site; change would be inferred, not applied"
+pmid:21584215 | pesticides | other_solid_cancer,inverse,positive,inverse,no,"printed OR is below 1 and no interval is printed, so the estimate's direction decides (inverse); authors' wording conflicts, flagged"
+pmid:25101650 | beta-hch | parkinson,not_reported,positive,not_reported,no,"direction not printed; positive would be judged, not applied"
+pmid:25101650 | dieldrin | parkinson,not_reported,positive,not_reported,no,"direction not printed; positive would be judged, not applied"
+pmid:25101650 | pp'-dde | parkinson,not_reported,positive,not_reported,no,"direction not printed; positive would be judged, not applied"
+pmid:30575301 | atrazine | breast_cancer,not_reported,inverse,not_reported,no,"antibody titre as an exposure marker is a modelling choice not in the extraction rules; kept not_reported, flagged for the author check"
+pmid:30575301 | atrazine | other_solid_cancer,not_reported,inverse,not_reported,no,"antibody titre as an exposure marker is a modelling choice not in the extraction rules; kept not_reported, flagged for the author check"
+pmid:30575301 | carbendazim | other_solid_cancer,not_reported,inverse,not_reported,no,"antibody titre as an exposure marker is a modelling choice not in the extraction rules; kept not_reported, flagged for the author check"
+pmid:30575301 | diuron | breast_cancer,not_reported,inverse,not_reported,no,"antibody titre as an exposure marker is a modelling choice not in the extraction rules; kept not_reported, flagged for the author check"
+pmid:30575301 | diuron | other_solid_cancer,not_reported,inverse,not_reported,no,"antibody titre as an exposure marker is a modelling choice not in the extraction rules; kept not_reported, flagged for the author check"
+pmid:3190448 | fenthion | cholinesterase,not_reported,positive,not_reported,no,"direction unstated, reduction inferred; not applied"
+pmid:3190448 | fenthion | neuropathy,not_reported,positive,not_reported,no,measures reported as affected without a stated direction; not applied
+pmid:36584091 | pesticides | cholinesterase,not_reported,positive,not_reported,no,lower mean printed but no significance or association stated; rule needs the authors' statement; not applied
+pmid:39436919 | dimethoate | genotoxicity,not_reported,null,not_reported,no,paired tests flagged without direction while correlation is null; the two readers' coding kept
+pmid:39436919 | pirimiphos | genotoxicity,not_reported,null,not_reported,no,paired tests flagged without direction while correlation is null; the two readers' coding kept
+pmid:39436919 | quinalphos | genotoxicity,mixed,null,mixed,no,"tests disagree (paired flagged, correlation null): mixed is the correct pooled code; kept"
