@@ -23,6 +23,13 @@ ROOT = Path(__file__).resolve().parents[1]
 COMMITTED = ["data/fulltext/status.csv", "outputs/retractions.csv"] + [f"data/extraction/{n}.csv" for n in (
     "agreed", "disagreements", "manifest", "not_obtained", "pass1", "pass2", "rule_unrunnable",
     "records", "paper_status", "exclusions", "population_map")]
+# the backward arm and its top-up (Task 28): the collected reader passes, and the tables the arm's reconcile writes and reads (`src/19_reconcile_backward.py`); the one file that holds the adjudicators'
+# sentences, `adjudication_log_backward.csv`, is not committed and is not here (a test below asserts it)
+ARM_COMMITTED = ([f"data/extraction/{n}{sfx}.csv" for sfx in ("_backward", "_backward_topup") for n in ("agreed", "disagreements", "manifest", "not_obtained", "pass1", "pass2", "rule_unrunnable")]
+                 + [f"data/extraction/{n}_backward.csv" for n in ("paper_status", "records", "exclusions", "unresolved", "reconcile_counts", "india_basis", "provisional", "zero_row_includes",
+                                                                   "eligibility_overrides")]
+                 + ["outputs/prisma_backward.csv", "outputs/log_normalisation_backward.csv"])
+COMMITTED = COMMITTED + ARM_COMMITTED
 LIMIT = 1000     # characters in any one cell
 VERBATIM = 15    # words in a run copied from a source
 
@@ -66,7 +73,10 @@ def _norm(text):
 
 
 _SOURCES = glob.glob(str(ROOT / "data_raw" / "fulltext" / "text" / "*")) + glob.glob(str(ROOT / "data_raw" / "fulltext" / "text_superseded" / "*")) + \
-    glob.glob(str(ROOT / "data_raw" / "backward" / "screening_pool" / "data_raw" / "screening" / "batches" / "*" / "*.txt"))
+    glob.glob(str(ROOT / "data_raw" / "backward" / "screening_pool" / "data_raw" / "screening" / "batches" / "*" / "*.txt")) + \
+    glob.glob(str(ROOT / "data_raw" / "fulltext" / "backward" / "text" / "*")) + glob.glob(str(ROOT / "data_raw" / "fulltext" / "backward_topup" / "text" / "*")) + \
+    glob.glob(str(ROOT / "data_raw" / "extraction" / "batches_backward" / "pass1" / "*.txt")) + glob.glob(str(ROOT / "data_raw" / "extraction" / "batches_backward_topup" / "pass1" / "*.txt"))
+# ^ the arm's stored texts and its reader packs (a pack holds the abstract of an abstract-only record: Task 28)
 
 
 @pytest.mark.skipif(not _SOURCES, reason="data_raw/ is git-ignored: the stored full texts are absent from a clean checkout, so this guard does not run in CI")
@@ -84,6 +94,18 @@ def test_no_committed_value_shares_a_verbatim_run_of_fifteen_words_with_a_stored
                     if len(words) >= VERBATIM and any(" ".join(words[i:i + VERBATIM]) in corpus for i in range(len(words) - VERBATIM + 1)):
                         found.append((name, column, value[:60]))
     assert found == [], f"{len(found)} value(s) share a {VERBATIM}-word run with a source text, e.g. {found[:2]}"
+
+
+def test_the_arms_adjudication_log_is_not_tracked_and_is_ignored_either():
+    """The arm's reconcile writes `data/extraction/adjudication_log_backward.csv` (the adjudicators' sentences again); like its registered twin it is git-ignored and not tracked."""
+    import shutil
+    import subprocess
+    if shutil.which("git") is None or not (ROOT / ".git").exists():
+        pytest.skip("git or the repository metadata is not available")
+    name = "data/extraction/adjudication_log_backward.csv"
+    tracked = subprocess.run(["git", "ls-files", "--", name], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+    assert tracked == [] and name in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert name not in COMMITTED
 
 
 def test_the_adjudication_log_is_not_tracked_and_is_ignored():
