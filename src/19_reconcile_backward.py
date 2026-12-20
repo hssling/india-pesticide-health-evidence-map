@@ -239,9 +239,9 @@ def reconcile_round(root, arm, source):
         return _reconcile_round(root, arm, source)
 
 
-def _reconcile_round(root, arm, source):
-    """(status, exclusions, unresolved, records, normalisation, log, counts) of one round, each a frame with a `source` column except `counts` (a dict). ValueError, naming
-    every problem, rather than a guess."""
+def round_tables(root, arm):
+    """(tables, kwargs, notes, held) of one round, before any record is built: `09_reconcile.build_tables` over the round's rows without its provisional holds. The
+    `tables.included_papers` are the arm's included papers (Task 29 lists them for the union grouping); `_reconcile_round` builds the arm's tables from the same call."""
     root = Path(root)
     paths = round_paths(root, arm)
     held_table, held = read_held(paths)
@@ -256,6 +256,25 @@ def _reconcile_round(root, arm, source):
     kwargs = {**kwargs, "rows": rows[keep].reset_index(drop=True), "adjudicated": set(kwargs["adjudicated"]) - set(held or ())}
     kwargs.pop("population_map")
     tables = rec.build_tables(population_map=None, **kwargs)
+    return tables, kwargs, notes, held
+
+
+def included_papers(root=None) -> pd.DataFrame:
+    """The arm's included papers (the arm and its top-up), the `09_reconcile` paper rows with a `source` column, in round order: what is a study at this point, with
+    the provisional holds left out. Never read from the committed tables."""
+    root = Path(ROOT if root is None else root)
+    frames = []
+    for source, arm in ROUNDS:
+        with arm_vocabulary():
+            tables = round_tables(root, arm)[0]
+        frames.append(tables.included_papers.assign(source=source))
+    return pd.concat(frames, ignore_index=True)
+
+
+def _reconcile_round(root, arm, source):
+    """(status, exclusions, unresolved, records, normalisation, log, counts) of one round, each a frame with a `source` column except `counts` (a dict). ValueError, naming
+    every problem, rather than a guess."""
+    tables, kwargs, notes, held = round_tables(root, arm)
     status = tables.status
     extra = [armhold.decision_row(p, e) | {"retraction_signal": "", "india_basis": ""} for p, e in (held or {}).items()]
     for row in extra:

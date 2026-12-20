@@ -3,6 +3,10 @@
 Run (NOT with -I: isolated mode ignores PYTHONPATH and drops the script folder from sys.path, so `import pem` fails):
   PYTHONPATH=src python src/08_population_map.py            list the labels of the included papers and write the grouping prompt
   PYTHONPATH=src python src/08_population_map.py collect    read the returned grouping, write data/extraction/population_map.csv
+  PYTHONPATH=src python src/08_population_map.py --union           the same listing over BOTH rounds (Task 29, DEV-25): the registered round's studies and the backward arm's
+                                                                   included papers, written to data_raw/extraction/population_union/prompt.txt
+  PYTHONPATH=src python src/08_population_map.py collect --union   read the union grouping, write data/extraction/population_map_union.csv and
+                                                                   outputs/population_union_vs_registered.csv
 
 WHAT IS LISTED. One row per paper that is a study at this point (the agreed and adjudicated rows, the eligibility rule, the retraction
 check: 09_reconcile.py's own decisions), with the label pass 1 (or the adjudicator) wrote, the first author (the label's first word, which
@@ -16,6 +20,14 @@ shares a group; and no label split between groups, because `pem.evidence.link_re
 and a grouper that separates two papers the extraction labelled alike has said something the label-keyed map cannot carry (it is a
 decision for the author, not a guess here). The map (label, population_id, reason) is what 09_reconcile.py links on; a label it does not
 hold is refused there, so a change in which papers are studies sends the run back here.
+
+THE UNION (Task 29). The evidence map reports ONE set of studies, and an arm paper can be another report of a population the registered round holds, so the two rounds are
+grouped together, in one session of the same frozen prompt over every included paper of both. The registered round's rows are exactly `list_labels`; the arm's are
+`19_reconcile_backward.included_papers` (code, not its committed tables; the provisional holds are not included and are not sent). A `source` column (registered / backward)
+is kept on this side and is NOT in the prompt: the prompt's columns are frozen. Labels are keyed by `_n`; the same label on a registered paper and an arm paper would force them
+into one study without anybody having decided it, so that is a ValueError naming the labels, never a silent merge. The registered-only map (population_map.csv) is unchanged: it is
+the registered round's own record. Where the union groups two REGISTERED papers differently from it, the pair is written to outputs/population_union_vs_registered.csv, not
+corrected by hand.
 """
 import importlib
 import re
@@ -33,11 +45,14 @@ LIST_COLUMNS = ["paper", "label", "first_author", "state", "period", "n", "repor
 PROMPT_COLUMNS = ["paper", "population", "first_author", "state", "period", "n_total", "report_type"]
 RETURN_COLUMNS = ["paper", "population", "group", "reason"]
 MAP_COLUMNS = ["label", "population_id", "reason"]
-USAGE = "usage: PYTHONPATH=src python src/08_population_map.py  |  PYTHONPATH=src python src/08_population_map.py collect"
+USAGE = "usage: PYTHONPATH=src python src/08_population_map.py [collect] [--union]"
+UNION_COLUMNS = LIST_COLUMNS + ["source"]
+COMPARISON_COLUMNS = ["paper_a", "paper_b", "together_registered", "together_union"]
+SOURCES = ("registered", "backward")
 
 
-def _folder(root):
-    return Path(root) / "data_raw" / "extraction" / "population"
+def _folder(root, union=False):
+    return Path(root) / "data_raw" / "extraction" / ("population_union" if union else "population")
 
 
 def population_rows(papers) -> pd.DataFrame:
@@ -108,14 +123,81 @@ def list_labels(root=ROOT) -> pd.DataFrame:
     return population_rows(tables.included_papers)
 
 
-def collect(root=ROOT) -> pd.DataFrame:
-    """Read the returned grouping, write data/extraction/population_map.csv, return the map."""
-    folder = _folder(root) / "returned"
+def label_clashes(listed) -> dict:
+    """{label as `_n` normalises it: the papers of each round that carry it} for every label held by papers of BOTH rounds. `listed` has a `source` column."""
+    keyed = listed.assign(_key=listed["label"].map(_n))
+    out = {}
+    for key, group in keyed.groupby("_key"):
+        if group["source"].nunique() > 1:
+            out[key] = {s: sorted(g["paper"]) for s, g in group.groupby("source")}
+    return out
+
+
+def union_listing(registered, arm) -> pd.DataFrame:
+    """The registered round's rows (`population_rows`) and the arm's, as one table in UNION_COLUMNS, sorted by paper. ValueError, naming each, when a paper is in both
+    rounds or a label is carried by papers of both (the label-keyed map would join them without anyone deciding it)."""
+    union = pd.concat([registered.assign(source="registered"), arm.assign(source="backward")], ignore_index=True)
+    problems = []
+    twice = sorted(set(registered["paper"]) & set(arm["paper"]))
+    if twice:
+        problems.append(f"{len(twice)} papers are listed in both rounds: {twice[:5]}")
+    for label, by_round in label_clashes(union).items():
+        problems.append(f"the label {label!r} is on papers of both rounds ({by_round}); the map is keyed by label and would join them, decide it with the author")
+    if problems:
+        raise ValueError("; ".join(problems))
+    return union.sort_values("paper").reset_index(drop=True)[UNION_COLUMNS]
+
+
+def list_union(root=ROOT) -> pd.DataFrame:
+    """The union listing: `list_labels` for the registered round and `19_reconcile_backward.included_papers` for the arm."""
+    arm = importlib.import_module("19_reconcile_backward")
+    return union_listing(list_labels(root), population_rows(arm.included_papers(root)))
+
+
+def togetherness_changes(registered_map, union_map, registered_listed) -> pd.DataFrame:
+    """One row (COMPARISON_COLUMNS) for every pair of REGISTERED papers (`registered_listed`: paper, label) that are in one population in one map and not in the other.
+    A pair is together when their labels carry the same population_id; population ids are the grouper's own names for a session, so only the equality is compared."""
+    label_of = dict(zip(registered_listed["paper"], registered_listed["label"].map(_n)))
+    reg = {_n(a): b for a, b in zip(registered_map["label"], registered_map["population_id"])}
+    uni = {_n(a): b for a, b in zip(union_map["label"], union_map["population_id"])}
+    missing = sorted({label for label in label_of.values() if label not in reg or label not in uni})
+    if missing:
+        raise ValueError(f"labels absent from one of the two maps: {missing[:5]}")
+    papers = sorted(label_of)
+    rows = []
+    for i, a in enumerate(papers):
+        for b in papers[i + 1:]:
+            together = (reg[label_of[a]] == reg[label_of[b]], uni[label_of[a]] == uni[label_of[b]])
+            if together[0] != together[1]:
+                rows.append({"paper_a": a, "paper_b": b, "together_registered": "yes" if together[0] else "no", "together_union": "yes" if together[1] else "no"})
+    return pd.DataFrame(rows, columns=COMPARISON_COLUMNS)
+
+
+def _returned(root, union=False) -> pd.DataFrame:
+    folder = _folder(root, union) / "returned"
     files = sorted(folder.glob("*.csv")) if folder.is_dir() else []
     if not files:
         raise ValueError(f"no CSV in {folder}")
-    returned = pd.concat([pd.read_csv(f, dtype=str, keep_default_na=False, encoding="utf-8-sig") for f in files], ignore_index=True)
-    table = read_grouping(returned, list_labels(root))
+    return pd.concat([pd.read_csv(f, dtype=str, keep_default_na=False, encoding="utf-8-sig") for f in files], ignore_index=True)
+
+
+def collect_union(root=ROOT, listed=None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Read the union grouping (as strictly as `read_grouping`), write data/extraction/population_map_union.csv and outputs/population_union_vs_registered.csv, and return
+    (the union map, the changed pairs). `listed` is `list_union(root)` unless given (tests give it). The registered-only map is read, never written."""
+    listed = list_union(root) if listed is None else listed
+    table = read_grouping(_returned(root, union=True), listed)
+    registered_map = pd.read_csv(Path(root) / "data" / "extraction" / "population_map.csv", dtype=str, keep_default_na=False, encoding="utf-8")
+    changes = togetherness_changes(registered_map, table, listed[listed["source"] == "registered"])
+    for frame, path in ((table, Path(root) / "data" / "extraction" / "population_map_union.csv"),
+                        (changes, Path(root) / "outputs" / "population_union_vs_registered.csv")):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        frame.to_csv(path, index=False, encoding="utf-8", lineterminator="\n")
+    return table, changes
+
+
+def collect(root=ROOT) -> pd.DataFrame:
+    """Read the returned grouping, write data/extraction/population_map.csv, return the map."""
+    table = read_grouping(_returned(root), list_labels(root))
     path = Path(root) / "data" / "extraction" / "population_map.csv"
     path.parent.mkdir(parents=True, exist_ok=True)
     table.to_csv(path, index=False, encoding="utf-8", lineterminator="\n")
@@ -124,18 +206,24 @@ def collect(root=ROOT) -> pd.DataFrame:
 
 def main(argv):
     assert_pem_is_local()
-    if argv not in ([], ["collect"]):
+    if argv not in ([], ["collect"], ["--union"], ["collect", "--union"]):
         sys.exit(USAGE)
     try:
-        if argv:
+        if argv == ["collect", "--union"]:
+            table, changes = collect_union(ROOT)
+            print(f"{len(table)} labels in {table['population_id'].nunique()} populations: data/extraction/population_map_union.csv; "
+                  f"{len(changes)} registered pairs grouped differently from the registered-only map: outputs/population_union_vs_registered.csv")
+        elif argv == ["collect"]:
             table = collect(ROOT)
             print(f"{len(table)} labels in {table['population_id'].nunique()} populations: data/extraction/population_map.csv")
         else:
-            listed = list_labels(ROOT)
-            folder = _folder(ROOT)
+            union = argv == ["--union"]
+            listed = list_union(ROOT) if union else list_labels(ROOT)
+            folder = _folder(ROOT, union)
             folder.mkdir(parents=True, exist_ok=True)
             (folder / "prompt.txt").write_text(grouping_prompt(listed), encoding="utf-8", newline="\n")
-            print(f"{len(listed)} papers, {listed['label'].map(_n).nunique()} distinct labels: {folder / 'prompt.txt'}")
+            by_round = f" ({', '.join(f'{n} {s}' for s, n in listed['source'].value_counts().items())})" if union else ""
+            print(f"{len(listed)} papers{by_round}, {listed['label'].map(_n).nunique()} distinct labels: {folder / 'prompt.txt'}")
     except (ValueError, RuntimeError) as err:
         sys.exit(f"stopped, nothing was written: {err}")
 
