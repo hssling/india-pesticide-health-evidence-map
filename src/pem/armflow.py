@@ -6,7 +6,9 @@ own and never folded into the arm's. EVERY FIGURE COMES FROM A FILE, none is typ
 step's paper status and records. Each row says which file its number is from (`from`). The lines must add up, and the log's own figures must equal the recount, or `flow` raises
 ValueError and nothing is written (`check`): a flow that does not add up is an error, never a diagram.
 
-THE LINES, in order: `references_identified` (the unique references of the included papers and reviews), `candidates` (what was to be screened), `screened`, `excluded_at_title_abstract`
+THE LINES, in order: `references_identified` (the unique references of the included papers and reviews), `removed_before_screening` (identified minus candidates, with a line `removed:<reason>`
+for each of the three filters: `country_filter`, `already_held` and `not_topical`, each from the round's own log stages: PRISMA 2020's "records removed before screening", final review I-1),
+`candidates` (what was to be screened), `duplicates_removed` (candidates minus screened: the key duplicates), `screened`, `excluded_at_title_abstract`
 (screened minus kept: computed), `kept` (full text sought), `fulltext_not_obtained` (the settled absences, `not_obtained_text`), `fulltext_abstract_only`, `fulltext_full`,
 `assessed` (sent to the two readers: the manifest), `excluded:<reason>` (one line per exclusion code, the provisional `insufficient_information` holds on a line of its own),
 `retracted`, `included_papers`, `included_papers_provisional_hold` is NOT a line (a hold is an exclusion), `included_records_main_layer`, `included_records_biomarker_layer`,
@@ -25,6 +27,26 @@ CATEGORIES = ("include", "exclude", "")
 # the stage of each round's log that is the screening figures (the two logs name them differently: the arm de-duplicates by key after `to_screen`, the top-up has nothing to remove)
 LOG_STAGES = {"backward": {"identified": "unique_references", "candidates": "to_screen", "screened": "after_key_dedup", "kept": "kept"},
               "backward_topup": {"identified": "unique_references", "candidates": "to_screen", "screened": "screened", "kept": "kept_either"}}
+# the removals before screening, from each round's log: reason -> the stages whose difference or sum it is (a stage name alone is a count; ("a", "b") is a minus b). The reasons must add up to
+# identified minus candidates, or `flow` raises: identification closes (final review I-1). The arm's first round: references not kept by the country filter, then those already held, then the topical
+# filter; the top-up's log counts the same three groups directly.
+REMOVAL_REASONS = ("country_filter", "already_held", "not_topical")
+LOG_REMOVALS = {"backward": {"country_filter": [("unique_references", "after_country_filter")], "already_held": [("after_country_filter", "new_not_in_pool")],
+                             "not_topical": [("new_not_in_pool", "to_screen")]},
+                "backward_topup": {"country_filter": ["country_foreign"], "already_held": ["already_held_by_arm", "already_in_pool_or_arm"], "not_topical": ["drop_not_topical"]}}
+
+
+def _removed_by_reason(log, source) -> dict:
+    """{reason: n} of `REMOVAL_REASONS` for one round's log, from `LOG_REMOVALS[source]`: a plain stage name is read directly, a (a, b) pair is log[a] - log[b]."""
+    out = {}
+    for reason, terms in LOG_REMOVALS[source].items():
+        out[reason] = sum(log[a] - log[b] if isinstance(term, tuple) else log[term] for term in terms for a, b in ([term] if isinstance(term, tuple) else [(None, None)]))
+    return out
+
+
+def _removed_from(terms) -> str:
+    """One readable stage name, or `a - b`, per term, joined by ' + ': the `from` cell of a `removed:<reason>` line."""
+    return " + ".join(f"{a} - {b}" if isinstance(t, tuple) else t for t in terms for a, b in ([t] if isinstance(t, tuple) else [(None, None)]))
 LOG_RECOUNT = {"backward": {"fulltext_records": "fulltext_records", "fulltext_status_abstract_only": "abstract_only", "fulltext_status_full": "full",
                             "fulltext_status_not_obtained_text": "not_obtained_text"},
                "backward_topup": {"fulltext_records": "fulltext_records", "fulltext_status_abstract_only": "abstract_only",
@@ -94,8 +116,14 @@ def flow(rounds) -> pd.DataFrame:
         for name in stages.values():
             if name not in log:
                 problems.append(f"{source}: the log has no stage {name!r}")
+        for terms in LOG_REMOVALS[source].values():
+            for term in terms:
+                for name in (term if isinstance(term, tuple) else (term,)):
+                    if name not in log:
+                        problems.append(f"{source}: the log has no stage {name!r}")
         if problems:
             continue
+        removed = _removed_by_reason(log, source)
         status, notobt, manifest, ps, records = rnd["status"], rnd["not_obtained"], rnd["manifest"], rnd["paper_status"], rnd["records"]
         sought = len(rnd["kept"])
         abstract_only, full = _count(status, fulltext_status="abstract_only"), _count(status, fulltext_status="full")
@@ -117,6 +145,13 @@ def flow(rounds) -> pd.DataFrame:
         screened, excluded_screen = log[stages["screened"]], log[stages["screened"]] - sought
         if excluded_screen < 0:
             problems.append(f"{source}: more kept ({sought}) than screened ({screened})")
+        candidates, identified = log[stages["candidates"]], log[stages["identified"]]
+        removed_total = sum(removed.values())
+        if removed_total != identified - candidates:                     # identification closes (final review I-1): identified - removed = candidates
+            problems.append(f"{source}: identified {identified} minus candidates {candidates} is {identified - candidates}, but the removals add to {removed_total}")
+        duplicates = candidates - screened                                # candidates - duplicates = screened (the key duplicates of the arm's de-duplication step)
+        if duplicates < 0:
+            problems.append(f"{source}: more screened ({screened}) than candidates ({candidates})")
         decided = {s: _count(ps, status=s) for s in ("included", "excluded", "retracted")}
         if sum(decided.values()) != assessed:
             problems.append(f"{source}: {sum(decided.values())} papers decided but {assessed} assessed")
@@ -132,8 +167,12 @@ def flow(rounds) -> pd.DataFrame:
         def add(section, line, n, file, note=""):
             out.append({"section": section, "line": line, "source": source, "n": int(n), "from": file, "note": note})
 
-        add("identification", "references_identified", log[stages["identified"]], f"{files['log']}: {stages['identified']}")
-        add("identification", "candidates", log[stages["candidates"]], f"{files['log']}: {stages['candidates']}")
+        add("identification", "references_identified", identified, f"{files['log']}: {stages['identified']}")
+        for reason, n in removed.items():
+            add("identification", f"removed:{reason}", n, f"{files['log']}: {_removed_from(LOG_REMOVALS[source][reason])}", "removed before screening (PRISMA 2020)")
+        add("identification", "removed_before_screening", removed_total, f"{files['log']}: {stages['identified']} minus {stages['candidates']}", "computed; final review I-1")
+        add("identification", "candidates", candidates, f"{files['log']}: {stages['candidates']}")
+        add("identification", "duplicates_removed", duplicates, f"{files['log']}: {stages['candidates']} minus {stages['screened']}", "the key duplicates; computed")
         add("screening", "screened", screened, f"{files['log']}: {stages['screened']}")
         add("screening", "excluded_at_title_abstract", excluded_screen, f"{files['log']}: {stages['screened']} minus {files['kept']} rows", "computed")
         add("screening", "kept", sought, f"{files['kept']}: rows", "full text sought")

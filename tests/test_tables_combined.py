@@ -207,6 +207,7 @@ def test_fig1_combined_boxes_are_read_from_the_flow_and_the_final_box_is_the_com
     b = "\n".join(l for row in boxes["b"] for side in row for l in side)
     assert "Total: 110" in b and "References screened: 22" in b and "Excluded at title and abstract: 16" in b and "Assessed by two readers: 5" in b
     assert "insufficient_information: 1 (held for the author, provisional)" in b and "not_india: 1" in b
+    assert "Removed before screening (PRISMA 2020): 86" in b and "country_filter: 86" in b and "Duplicate references removed (key duplicates): 2" in b     # final review I-1
     # the numbers of the drawing are the flow's: change a flow line and the box follows
     changed = flow.assign(n=[9876 if l == "arm_screened" else 8765 if l == "combined_included_studies" else n for l, n in zip(flow["line"], flow["n"])])
     moved = fig1_combined_boxes(changed)
@@ -221,7 +222,7 @@ def test_the_drawn_fig1_has_both_streams_and_one_final_box_fed_from_each(tmp_pat
     ax = fig.axes[0]
     by = lambda gid: [a for a in ax.get_children() if a.get_gid() == gid]  # noqa: E731
     assert len(by("fig1-stream")) == 2 and len(by("fig1-box-final")) == 1
-    assert len(by("fig1-box-left")) == 8 and len(by("fig1-box-right")) == 4 + 3        # stream B's identification row has no removal box
+    assert len(by("fig1-box-left")) == 8 and len(by("fig1-box-right")) == 4 + 4        # stream B's identification row now carries the removed-before-screening box (final review I-1)
     assert len(by("fig1-arrow-final")) >= 4                                                # the arrow from B, and the elbow from A
     final = by("fig1-box-final")[0]
     left_bottoms = sorted(b.get_y() for b in by("fig1-box-left"))

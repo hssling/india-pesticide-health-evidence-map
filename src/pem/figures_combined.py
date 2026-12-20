@@ -44,6 +44,11 @@ def _arm_excluded(flow: pd.DataFrame) -> list:
     return out
 
 
+def _arm_removed(flow: pd.DataFrame) -> list:
+    """The arm's `arm_removed:<reason>` lines as "  reason: n" (final review I-1: PRISMA 2020's "records removed before screening")."""
+    return [f"  {r.line.split(':', 1)[1]}: {int(r.n)}" for r in flow.itertuples() if str(r.line).startswith("arm_removed:")]
+
+
 def fig1_combined_boxes(flow: pd.DataFrame) -> dict:
     """{"a": the registered stream's four rows, "b": the arm's four rows, "final": the included box's lines}; a row is (left box lines, right box lines), top to bottom.
     ValueError if a line the diagram needs is missing. The stream-A rows are `pem.figures.fig1_boxes`' first four rows, so stream A reads as the registered figure does."""
@@ -54,12 +59,14 @@ def fig1_combined_boxes(flow: pd.DataFrame) -> dict:
     a = lambda line: _arm(flow, line)  # noqa: E731
     ident = ["References identified by citation searching (unique within each round)", f"Total: {a('arm_references_identified')}",
              f"Candidates after the search filter: {a('arm_candidates')}"]
+    removed = [f"Removed before screening (PRISMA 2020): {a('arm_removed_before_screening')}", *_arm_removed(flow)]
     screened = [f"References screened: {a('arm_screened')}"]
+    screened_out = [f"Duplicate references removed (key duplicates): {a('arm_duplicates_removed')}", f"Excluded at title and abstract: {a('arm_excluded_at_title_abstract')}"]
     sought = [f"Sought at full text: {a('arm_kept')}"]
     not_got = [f"Full text not obtained (no text, no abstract): {a('arm_fulltext_not_obtained')}"]
     sent = [f"Assessed by two readers: {a('arm_assessed')}", f"  open full text: {a('arm_fulltext_full')}", f"  abstract only (kept): {a('arm_fulltext_abstract_only')}"]
     out = [f"Retracted: {a('arm_retracted')}", f"Excluded at full text: {sum(int(r.n) for r in flow.itertuples() if str(r.line).startswith('arm_excluded:'))}", *_arm_excluded(flow)]
-    arm = [(ident, []), (screened, [f"Excluded at title and abstract: {a('arm_excluded_at_title_abstract')}"]), (sought, not_got), (sent, out)]
+    arm = [(ident, removed), (screened, screened_out), (sought, not_got), (sent, out)]
     final = ["Included in the evidence map (both streams)", f"Included reports: {_arm(flow, 'combined_included_papers')} "
              f"({_arm(flow, 'included_papers')} from stream A, {a('arm_included_papers')} from stream B)",
              f"Included studies: {_arm(flow, 'combined_included_studies')} ({_arm(flow, 'combined_studies_with_papers_from_both_rounds')} with reports from both streams)",

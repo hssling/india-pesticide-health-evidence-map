@@ -148,8 +148,9 @@ def test_agreement_counts_a_blank_eligibility_as_a_category_and_reuses_the_regis
 
 
 def flow_round(**over):
-    log = pd.DataFrame({"stage": ["unique_references", "to_screen", "after_key_dedup", "kept", "fulltext_records", "fulltext_status_abstract_only",
-                                  "fulltext_status_full", "fulltext_status_not_obtained_text"], "count": ["100", "20", "18", "4", "4", "1", "1", "2"]})
+    log = pd.DataFrame({"stage": ["unique_references", "after_country_filter", "new_not_in_pool", "to_screen", "after_key_dedup", "kept", "fulltext_records",
+                                  "fulltext_status_abstract_only", "fulltext_status_full", "fulltext_status_not_obtained_text"],
+                        "count": ["100", "90", "80", "20", "18", "4", "4", "1", "1", "2"]})           # removed: country_filter 10, already_held 10, not_topical 60
     rnd = {"source": "backward", "log": armflow.log_figures(log), "kept": pd.DataFrame({"key": list("abcd")}),
            "status": pd.DataFrame({"key": list("abcd"), "fulltext_status": ["abstract_only", "full", "not_obtained_text", "not_obtained_text"]}),
            "not_obtained": pd.DataFrame({"key": ["c", "d"]}), "manifest": pd.DataFrame({"key": ["a", "b"]}),
@@ -169,8 +170,9 @@ def test_the_flow_is_computed_from_the_files_and_adds_up():
 
 
 def test_a_flow_that_does_not_add_up_is_an_error_not_a_diagram():
-    bad_log = armflow.log_figures(pd.DataFrame({"stage": ["unique_references", "to_screen", "after_key_dedup", "kept", "fulltext_records", "fulltext_status_abstract_only",
-                                                           "fulltext_status_full", "fulltext_status_not_obtained_text"], "count": ["100", "20", "18", "5", "4", "1", "1", "2"]}))
+    bad_log = armflow.log_figures(pd.DataFrame({"stage": ["unique_references", "after_country_filter", "new_not_in_pool", "to_screen", "after_key_dedup", "kept",
+                                                           "fulltext_records", "fulltext_status_abstract_only", "fulltext_status_full", "fulltext_status_not_obtained_text"],
+                                                "count": ["100", "90", "80", "20", "18", "5", "4", "1", "1", "2"]}))
     with pytest.raises(ValueError, match="log says kept 5"):
         armflow.flow([flow_round(log=bad_log)])
     with pytest.raises(ValueError, match="papers decided"):
@@ -182,8 +184,9 @@ def test_a_flow_that_does_not_add_up_is_an_error_not_a_diagram():
 
 
 def test_the_top_up_is_shown_as_rows_of_its_own():
-    log = armflow.log_figures(pd.DataFrame({"stage": ["unique_references", "to_screen", "screened", "kept_either", "fulltext_records", "fulltext_status_abstract_only",
-                                                       "fulltext_status_not_obtained_text"], "count": ["225", "21", "21", "2", "2", "1", "1"]}))
+    log = armflow.log_figures(pd.DataFrame({"stage": ["unique_references", "country_foreign", "already_held_by_arm", "already_in_pool_or_arm", "drop_not_topical", "to_screen",
+                                                       "screened", "kept_either", "fulltext_records", "fulltext_status_abstract_only", "fulltext_status_not_obtained_text"],
+                                            "count": ["225", "106", "95", "3", "0", "21", "21", "2", "2", "1", "1"]}))
     top = flow_round(source="backward_topup", log=log, kept=pd.DataFrame({"key": ["x", "y"]}),
                      status=pd.DataFrame({"key": ["x", "y"], "fulltext_status": ["abstract_only", "not_obtained_text"]}), not_obtained=pd.DataFrame({"key": ["y"]}),
                      manifest=pd.DataFrame({"key": ["x"]}), paper_status=pd.DataFrame({"paper": ["x"], "status": ["excluded"], "reason": ["out_of_scope_outcome"], "decided_by": ["adjudicator"]}),
@@ -278,8 +281,9 @@ def make_arm_root(tmp_path, with_tables=True):
     header = ["key", "pmid", "doi", "verdict", "checked_on", "source", "signal", "retry_round"]
     write_csv(tmp_path / "outputs" / "retractions_backward.csv", retraction, header)
     write_csv(tmp_path / "outputs" / "backward_log.csv",
-              [{"stage": s, "count": str(c)} for s, c in (("unique_references", 100), ("to_screen", 20), ("after_key_dedup", 20), ("kept", 8), ("fulltext_records", 8),
-                                                          ("fulltext_status_abstract_only", 5), ("fulltext_status_full", 1), ("fulltext_status_not_obtained_text", 2))],
+              [{"stage": s, "count": str(c)} for s, c in (("unique_references", 100), ("after_country_filter", 40), ("new_not_in_pool", 30), ("to_screen", 20), ("after_key_dedup", 20),
+                                                          ("kept", 8), ("fulltext_records", 8), ("fulltext_status_abstract_only", 5), ("fulltext_status_full", 1),
+                                                          ("fulltext_status_not_obtained_text", 2))],
               ["stage", "count"])
     # the top-up: one paper, excluded
     top = [arm_paper("pmid:7", eligibility="exclude", reason="out_of_scope_outcome", outcome="serum lipid levels")]
@@ -300,7 +304,8 @@ def make_arm_root(tmp_path, with_tables=True):
     write_csv(ex / "not_obtained_backward_topup.csv", [{"key": "pmid:92", "reason": "not_obtained_text", "owed_top_up": "no"}], ["key", "reason", "owed_top_up"])
     write_csv(tmp_path / "outputs" / "retractions_backward_topup.csv", [{**retraction[0], "key": "pmid:7"}], header)
     write_csv(tmp_path / "outputs" / "backward_topup_log.csv",
-              [{"stage": s, "count": str(c)} for s, c in (("unique_references", 9), ("to_screen", 3), ("screened", 3), ("kept_either", 2), ("fulltext_records", 2),
+              [{"stage": s, "count": str(c)} for s, c in (("unique_references", 9), ("country_foreign", 4), ("already_held_by_arm", 1), ("already_in_pool_or_arm", 1),
+                                                          ("drop_not_topical", 0), ("to_screen", 3), ("screened", 3), ("kept_either", 2), ("fulltext_records", 2),
                                                           ("fulltext_status_abstract_only", 1), ("fulltext_status_not_obtained_text", 1))], ["stage", "count"])
     if with_tables:
         write_csv(ex / "india_basis_backward.csv", [{"paper": "pmid:2", "basis": "paper_text", "india": "yes", "evidence": "Kerala", "checked_on": "2026-12-20"}],

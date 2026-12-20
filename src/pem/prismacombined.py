@@ -88,17 +88,22 @@ def arm_flow(prisma_backward: pd.DataFrame) -> pd.DataFrame:
 
 
 def check_arm(table: pd.DataFrame) -> None:
-    """ValueError unless the arm's lines add up: screened = excluded at title and abstract + kept; kept = not obtained + abstract only + full text; assessed = abstract only + full
-    text; assessed = excluded + retracted + included."""
+    """ValueError unless the arm's lines add up: identified - removed before screening = candidates; candidates - duplicates removed = screened (identification closes, final review
+    I-1); screened = excluded at title and abstract + kept; kept = not obtained + abstract only + full text; assessed = abstract only + full text; assessed = excluded + retracted +
+    included."""
     n = table.set_index("line")["n"]
-    need = [f"arm_{x}" for x in ("screened", "excluded_at_title_abstract", "kept", "fulltext_not_obtained", "fulltext_abstract_only", "fulltext_full", "assessed", "retracted",
-                                 "included_papers")]
+    need = [f"arm_{x}" for x in ("references_identified", "removed_before_screening", "candidates", "duplicates_removed", "screened", "excluded_at_title_abstract", "kept",
+                                 "fulltext_not_obtained", "fulltext_abstract_only", "fulltext_full", "assessed", "retracted", "included_papers")]
     absent = [x for x in need if x not in n.index]
     if absent:
         raise ValueError(f"the arm's flow has no line {absent}")
+    removed = sum(v for k, v in n.items() if k.startswith("arm_removed:"))
     excluded = sum(v for k, v in n.items() if k.startswith("arm_excluded:"))
     problems = []
-    for left, right, what in ((n["arm_screened"], n["arm_excluded_at_title_abstract"] + n["arm_kept"], "screened = excluded at title and abstract + kept"),
+    for left, right, what in ((n["arm_references_identified"] - n["arm_removed_before_screening"], n["arm_candidates"], "identified - removed before screening = candidates"),
+                              (removed, n["arm_removed_before_screening"], "the removal reasons add to removed before screening"),
+                              (n["arm_candidates"] - n["arm_duplicates_removed"], n["arm_screened"], "candidates - duplicates removed = screened"),
+                              (n["arm_screened"], n["arm_excluded_at_title_abstract"] + n["arm_kept"], "screened = excluded at title and abstract + kept"),
                               (n["arm_kept"], n["arm_fulltext_not_obtained"] + n["arm_fulltext_abstract_only"] + n["arm_fulltext_full"], "kept = not obtained + abstract only + full text"),
                               (n["arm_assessed"], n["arm_fulltext_abstract_only"] + n["arm_fulltext_full"], "assessed = abstract only + full text"),
                               (n["arm_assessed"], excluded + n["arm_retracted"] + n["arm_included_papers"], "assessed = excluded + retracted + included")):
