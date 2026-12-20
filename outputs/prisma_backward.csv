@@ -1,0 +1,40 @@
+section,line,source,n,from,note
+identification,references_identified,backward,13107,outputs/backward_log.csv: unique_references,
+identification,candidates,backward,1684,outputs/backward_log.csv: to_screen,
+screening,screened,backward,1652,outputs/backward_log.csv: after_key_dedup,
+screening,excluded_at_title_abstract,backward,1474,outputs/backward_log.csv: after_key_dedup minus data/search/records_backward.csv rows,computed
+screening,kept,backward,178,data/search/records_backward.csv: rows,full text sought
+retrieval,fulltext_not_obtained,backward,87,data/extraction/not_obtained_backward.csv: rows,settled absence (not_obtained_text)
+retrieval,fulltext_abstract_only,backward,76,data/fulltext/status_backward.csv: fulltext_status,
+retrieval,fulltext_full,backward,15,data/fulltext/status_backward.csv: fulltext_status,
+assessment,assessed,backward,91,data/extraction/manifest_backward.csv: rows,sent to both readers
+assessment,excluded:insufficient_information,backward,16,"data/extraction/paper_status_backward.csv: status, reason","16 of them provisional, held for the author"
+assessment,excluded:no_comparison,backward,2,"data/extraction/paper_status_backward.csv: status, reason",
+assessment,excluded:no_pesticide_exposure,backward,4,"data/extraction/paper_status_backward.csv: status, reason",
+assessment,excluded:not_india,backward,2,"data/extraction/paper_status_backward.csv: status, reason",
+assessment,excluded:out_of_scope_outcome,backward,33,"data/extraction/paper_status_backward.csv: status, reason",
+assessment,excluded:review,backward,6,"data/extraction/paper_status_backward.csv: status, reason",
+assessment,retracted,backward,0,data/extraction/paper_status_backward.csv: status,
+included,included_papers,backward,28,data/extraction/paper_status_backward.csv: status,
+included,included_papers_main_layer,backward,8,data/extraction/records_backward.csv: layer,papers with at least one main-layer record
+included,included_papers_biomarker_layer,backward,22,data/extraction/records_backward.csv: layer,papers with at least one biomarker-layer record
+included,included_papers_no_records,backward,1,"data/extraction/paper_status_backward.csv, data/extraction/records_backward.csv",zero-row includes
+included,included_records_main_layer,backward,12,data/extraction/records_backward.csv: layer,
+included,included_records_biomarker_layer,backward,22,data/extraction/records_backward.csv: layer,
+identification,references_identified,backward_topup,225,outputs/backward_topup_log.csv: unique_references,
+identification,candidates,backward_topup,21,outputs/backward_topup_log.csv: to_screen,
+screening,screened,backward_topup,21,outputs/backward_topup_log.csv: screened,
+screening,excluded_at_title_abstract,backward_topup,16,outputs/backward_topup_log.csv: screened minus data/search/records_backward_topup_kept.csv rows,computed
+screening,kept,backward_topup,5,data/search/records_backward_topup_kept.csv: rows,full text sought
+retrieval,fulltext_not_obtained,backward_topup,4,data/extraction/not_obtained_backward_topup.csv: rows,settled absence (not_obtained_text)
+retrieval,fulltext_abstract_only,backward_topup,1,data/fulltext/status_backward_topup.csv: fulltext_status,
+retrieval,fulltext_full,backward_topup,0,data/fulltext/status_backward_topup.csv: fulltext_status,
+assessment,assessed,backward_topup,1,data/extraction/manifest_backward_topup.csv: rows,sent to both readers
+assessment,excluded:out_of_scope_outcome,backward_topup,1,"data/extraction/paper_status_backward.csv: status, reason",
+assessment,retracted,backward_topup,0,data/extraction/paper_status_backward.csv: status,
+included,included_papers,backward_topup,0,data/extraction/paper_status_backward.csv: status,
+included,included_papers_main_layer,backward_topup,0,data/extraction/records_backward.csv: layer,papers with at least one main-layer record
+included,included_papers_biomarker_layer,backward_topup,0,data/extraction/records_backward.csv: layer,papers with at least one biomarker-layer record
+included,included_papers_no_records,backward_topup,0,"data/extraction/paper_status_backward.csv, data/extraction/records_backward.csv",zero-row includes
+included,included_records_main_layer,backward_topup,0,data/extraction/records_backward.csv: layer,
+included,included_records_biomarker_layer,backward_topup,0,data/extraction/records_backward.csv: layer,

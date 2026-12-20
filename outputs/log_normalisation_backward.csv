@@ -1,0 +1,27 @@
+rule,key,field,decision_as_written,treated_as,source
+N1,pmid:8719171,agreed:india,(blank),none,backward
+N10,doi:10.22438/jeb/38/2/ms-188,effect_measure,none,resolved to the one row of the paper that has a disagreement on it,backward
+N3,doi:10.4103/jncd.jncd_33_19,agreed:eligibility,exclude,exclude review (code_from_row),backward
+N3,pmid:10492653,eligibility,exclude,exclude no_pesticide_exposure (code_from_row),backward
+N3,pmid:16967829,eligibility,exclude,exclude out_of_scope_outcome (code_from_row),backward
+N3,pmid:18439095,eligibility,exclude,exclude no_pesticide_exposure (code_from_row),backward
+N3,pmid:20938028,eligibility,exclude,exclude no_pesticide_exposure (code_from_row),backward
+N3,pmid:22890893,eligibility,exclude,exclude no_pesticide_exposure (code_from_row),backward
+N3,pmid:3521651,agreed:eligibility,exclude,exclude review (code_from_row),backward
+N3,pmid:8973020,eligibility,exclude,exclude out_of_scope_outcome (code_from_row),backward
+N4,doi:10.1080/135475000230352 | pesticides | genotoxicity,row,present,note: compared with nothing,backward
+N4,doi:10.31901/24566330.2011/11.02.06 | pesticides | genotoxicity,row,present,note: compared with nothing,backward
+N4,doi:10.3923/ajb.2012.37.45 | organophosphorus | adult_function,row,absent,note: compared with nothing,backward
+N4,pmid:25857489,design_group,cross_sectional,extra: compared with the row,backward
+N4,pmid:28115022,bm_smoking_age,unclear,extra: compared with the row,backward
+N4,pmid:28115022,n_total,802,extra: compared with the row,backward
+N4,pmid:6501005,outcome_group,dementia_cognitive,resolved to the one association row of the paper; extra: compared with the row,backward
+N9,doi:10.4103/ijnpnd.ijnpnd_48_18 | pesticides | dementia_cognitive,row_kept,present,note: compared with nothing,backward
+N9,doi:10.4103/ijnpnd.ijnpnd_48_18 | pesticides | neuropathy,row_renamed,adult_function,note: compared with nothing,backward
+N9,doi:10.4103/jncd.jncd_33_19 | pesticides | other_solid_cancer,row_dropped,none,note: compared with nothing,backward
+N9,doi:10.4103/jncd.jncd_33_19 | pesticides/fumigants | other_solid_cancer,row_dropped,none,note: compared with nothing,backward
+N9,doi:10.4172/2157-7609.1000156 | organochlorine pesticides | breast_cancer,row_kept,present,note: compared with nothing,backward
+N9,doi:10.4172/2476-2067.1000106 | pesticides | adult_function,row_dropped,none,note: compared with nothing,backward
+N9,pmid:28115022,association_row,total OP residues | cholinesterase,note: compared with nothing,backward
+N1,pmid:18775594,exposure_route,(blank),none,backward_topup
+N1,pmid:18775594,state,(blank),none,backward_topup
