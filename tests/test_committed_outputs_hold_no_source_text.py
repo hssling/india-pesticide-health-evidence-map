@@ -38,6 +38,10 @@ UNION_COMMITTED = (["data/extraction/population_map_union.csv", "data/extraction
 # Task 11 (DEV-26 addendum): the verification rows sent, the corrections and the direction re-check (values, codes and the controller's own grounds; the verifiers' sentences stay in git-ignored files)
 VERIFY_COMMITTED = [f"data/verification/{n}.csv" for n in ("rows", "rows_backward", "corrections", "corrections_backward", "direction_recheck")]
 COMMITTED = COMMITTED + ARM_COMMITTED + NOTICE_COMMITTED + UNION_COMMITTED + VERIFY_COMMITTED
+# Task 31 (DEV-27): what 11_tables.py and 13_author_check.py write (the figures are PNGs). They are written by the controller's real run and committed after it, so each is guarded WHERE IT EXISTS
+# (the next test, and the verbatim guard below); tests/test_tables_combined.py and tests/test_decisions.py run the same steps on fixtures and on a scratch copy of the real tables and apply the same size guard to what they write
+STEP_OUTPUTS = [f"outputs/{n}.csv" for n in ("prisma", "table1", "table2", "table3", "table3_summary", "table3_tier2", "table4", "author_check_key", "author_check_result",
+                                              "author_check_disagreements", "author_check_wrong_exclusions", "author_decisions")] + ["outputs/headline.json"]
 LIMIT = 1000     # characters in any one cell
 VERBATIM = 15    # words in a run copied from a source
 
@@ -76,6 +80,57 @@ def test_a_committed_output_holds_no_free_text_value_longer_than_a_thousand_char
     assert too_long(path) == [], f"{name} holds a value over {LIMIT} characters: copied source text must not be committed"
 
 
+def _pool_titles():
+    """The titles of the screening pools, committed (data/search/records.csv, records_backward.csv, records_backward_topup_kept.csv): Table 1's `title` column is exactly these."""
+    titles = set()
+    for n in ("records", "records_backward", "records_backward_topup_kept"):
+        with open(ROOT / "data" / "search" / f"{n}.csv", encoding="utf-8", newline="") as handle:
+            titles |= {row["title"] for row in csv.DictReader(handle)}
+    return titles
+
+
+@pytest.mark.skipif(not (ROOT / "outputs/table1.csv").exists(), reason="Table 1 is not written yet")
+def test_table_1_titles_are_titles_of_the_committed_pools_and_nothing_else_is_exempt_from_the_verbatim_guard():
+    with open(ROOT / "outputs/table1.csv", encoding="utf-8", newline="") as handle:
+        titles = [row["title"] for row in csv.DictReader(handle)]
+    assert titles and set(titles) <= _pool_titles()
+
+
+def _present_step_outputs():
+    return [n for n in STEP_OUTPUTS if (ROOT / n).exists()]
+
+
+@pytest.mark.parametrize("name", STEP_OUTPUTS)
+def test_a_step_output_holds_no_free_text_value_longer_than_a_thousand_characters_where_it_exists(name):
+    path = ROOT / name
+    if not path.exists():
+        pytest.skip(f"{name} is not written yet: the controller's real run writes it")
+    if name.endswith(".json"):
+        import json
+        values = []
+
+        def walk(node):
+            if isinstance(node, dict):
+                for v in node.values():
+                    walk(v)
+            elif isinstance(node, list):
+                for v in node:
+                    walk(v)
+            elif isinstance(node, str):
+                values.append(node)
+        walk(json.loads(path.read_text(encoding="utf-8")))
+        assert [v[:40] for v in values if len(v) > LIMIT] == []
+    else:
+        assert too_long(path) == [], f"{name} holds a value over {LIMIT} characters: copied source text must not be committed"
+
+
+def test_every_step_output_is_listed_for_the_guard():
+    """The outputs the steps write are the ones listed: a step that gained an output would otherwise escape the guard."""
+    import importlib
+    ac = importlib.import_module("13_author_check")
+    assert {Path(p).name for k, p in ac._paths(ROOT).items()} <= {Path(n).name for n in STEP_OUTPUTS} | {"author_check_workbook.xlsx"}
+
+
 def _norm(text):
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", " ", text.lower())).strip()
 
@@ -94,10 +149,12 @@ def test_no_committed_value_shares_a_verbatim_run_of_fifteen_words_with_a_stored
         corpus += " " + _norm(Path(source).read_text(encoding="utf-8", errors="ignore"))
     assert len(corpus) > 1_000_000, "the corpus is the stored full texts and abstracts: a near-empty one would let anything pass"
     found = []
-    for name in COMMITTED:
+    for name in COMMITTED + [n for n in _present_step_outputs() if n.endswith(".csv")]:
         with open(ROOT / name, encoding="utf-8", newline="") as handle:
             for row in csv.DictReader(handle):
                 for column, value in row.items():
+                    if name == "outputs/table1.csv" and column == "title" and value in _pool_titles():
+                        continue            # a paper's title is bibliographic data, already committed in data/search/records*.csv; every stored text begins with it, so it cannot pass a verbatim test
                     words = _norm(value or "").split()
                     if len(words) >= VERBATIM and any(" ".join(words[i:i + VERBATIM]) in corpus for i in range(len(words) - VERBATIM + 1)):
                         found.append((name, column, value[:60]))

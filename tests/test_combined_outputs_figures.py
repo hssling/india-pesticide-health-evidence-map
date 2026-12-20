@@ -1,0 +1,91 @@
+"""Task 31 (DEV-27): every figure of DEV-27 is recomputed from the committed tables (the steps run on the committed inputs, writing nothing), so the text cannot drift from the data.
+
+Pattern: tests/test_verification_outcome_figures.py. The hazard flags need git-ignored source files and none of the quoted figures depends on them, so a stub stands in for them."""
+import importlib
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from pem import decisions as dec
+
+t11 = importlib.import_module("11_tables")
+ac = importlib.import_module("13_author_check")
+ROOT = Path(__file__).resolve().parents[1]
+TEXT = (ROOT / "docs" / "DEVIATIONS.md").read_text(encoding="utf-8")
+DEV27 = next(line for line in TEXT.splitlines() if line.startswith("| DEV-27 |"))
+
+
+def _stub(active):
+    return {"tier": "3", "basis": "stub", "iarc_group": "", "epa_descriptor": "", "clp_carc": "", "clp_stot_re_ns": "", "who_class": "", "ache_inhibitor": False}
+
+
+@pytest.fixture(scope="module")
+def built():
+    return t11.build_all(t11.load_inputs(ROOT), hazard=_stub)
+
+
+def n_of(frame, line):
+    return int(frame.set_index("line").at[line, "n"])
+
+
+def has(*figures):
+    missing = [f for f in figures if f not in DEV27]
+    assert not missing, f"DEV-27 does not say {missing}"
+
+
+def test_the_combined_counts_of_dev_27_are_the_committed_counts(built):
+    prisma, h = built["prisma"], built["headline"]
+    counts = pd.read_csv(ROOT / "data/extraction/reconcile_counts_combined.csv", dtype=str).set_index("measure")["value"].astype(int)
+    assert (counts["included_papers"], counts["studies"], counts["records"], counts["records_main_layer"], counts["records_biomarker_layer"]) == (154, 139, 298, 184, 114)
+    assert (n_of(prisma, "combined_included_papers"), n_of(prisma, "combined_included_studies"), n_of(prisma, "combined_included_records")) == (154, 139, 298)
+    assert (n_of(prisma, "sent_to_readers"), n_of(prisma, "arm_assessed"), n_of(prisma, "combined_sent_to_readers")) == (199, 92, 291)
+    assert (n_of(prisma, "included_papers"), n_of(prisma, "arm_included_papers")) == (127, 27)
+    assert (n_of(prisma, "excluded_full_text"), sum(int(r.n) for r in prisma.itertuples() if r.line.startswith("arm_excluded:")), n_of(prisma, "combined_excluded_full_text")) == (71, 65, 136)
+    assert (n_of(prisma, "retracted"), n_of(prisma, "arm_retracted"), n_of(prisma, "combined_retracted")) == (1, 0, 1)
+    assert n_of(prisma, "included_studies_no_record") == 2 and n_of(prisma, "arm_excluded:insufficient_information") == 16
+    has("154 papers", "139 studies", "298 association records", "199 + 92 = 291", "127 + 27 = 154", "71 + 65 = 136", "(1 + 0 = 1)", "16 of them provisional holds")
+
+
+def test_the_arm_lines_of_dev_27_are_the_files_numbers(built):
+    prisma = built["prisma"]
+    for line, n in (("arm_references_identified", 13332), ("arm_candidates", 1705), ("arm_screened", 1673), ("arm_excluded_at_title_abstract", 1490), ("arm_kept", 183),
+                    ("arm_fulltext_not_obtained", 91), ("arm_assessed", 92)):
+        assert n_of(prisma, line) == n
+    has("13,332 references identified (13,107 + 225)", "1,705 candidates", "1,673 screened", "1,490 excluded", "183 sought", "91 not obtained", "92 assessed", "27 included")
+    arm = pd.read_csv(ROOT / "outputs/prisma_backward.csv", dtype=str)
+    assert arm.loc[(arm["line"] == "references_identified"), "n"].astype(int).tolist() == [13107, 225]
+
+
+def test_the_headline_figures_of_dev_27_are_the_ones_the_run_gives(built):
+    h = built["headline"]
+    assert (h["n_records"], h["n_records_main_layer"], h["n_records_biomarker_layer"], h["n_records_unresolved"]) == (298, 184, 114, 3)
+    assert h["included_papers_by_source"] == {"registered": 127, "backward": 27} and h["records_by_source"] == {"registered": 269, "backward": 29}
+    assert h["studies_by_source"] == {"registered_only": 112, "backward_only": 25, "both_rounds": 2, "all": 139} and h["n_studies_with_papers_from_both_rounds"] == 2
+    assert (h["n_studies_all"], h["n_studies_no_record"], h["n_studies"]) == (139, 3, 133) and h["abstract_only_share"] == [90, 133]
+    assert h["abstract_only_union"]["n_abstract_only"] == 93 and h["abstract_only_union"]["n_included_papers_abstract_only"] == 105
+    assert h["n_included_papers_abstract_only_by_source"] == {"registered": 83, "backward": 22}
+    has("`included_papers_by_source` 127 registered + 27 arm", "`records_by_source` 269 + 29", "112 registered only, 25 arm only, 2 from both rounds, 139 in all", "`n_records_unresolved` 3",
+        "`n_studies_all` 139", "`n_studies_no_record` 3", "abstract-only over ALL 139 studies: 93", "105 of 154, 83 + 22", "`n_studies` 133", "90 of 133", "over all 298 records")
+
+
+def test_table_4_holds_every_biomarker_record_including_the_unresolved_ones(built):
+    t4 = built["table4"]
+    assert len(t4) == 114 and int((t4["level"] == "unresolved").sum()) == 3
+    has("(114)")
+
+
+def test_the_decisions_and_the_pools_of_dev_27_are_the_committed_ones():
+    d = dec.build_decisions(ROOT)
+    assert len(d) == 38 and d["kind"].value_counts().to_dict() == {"hold_backward": 16, "population_group": 11, "direction": 6, "unresolved_name": 3, "eligibility_registered": 2}
+    records, exclusions, not_auditable, left = ac._pools(ROOT, False)
+    assert left == {"unresolved_left_out": 3, "held_records_left_out": 7, "held_papers_left_out": 17} and not_auditable == 7
+    assert len(records) == 298 - 3 - 7 and len(exclusions) == 136 - 17 - 7
+    has("16 provisional holds", "11 multi-paper population groups", "3 unresolved pesticide names", "6 direction judgements", "38 decisions", "the 3 unresolved records",
+        "the 7 records of the papers and studies of the direction decisions", "the 17 papers whose exclusion is provisional", "7 full-text exclusions are not auditable", "60 + 20 items")
+
+
+def test_pmid_25647813_is_retracted_and_the_question_says_so():
+    status = pd.read_csv(ROOT / "data/extraction/paper_status.csv", dtype=str, keep_default_na=False).set_index("paper")
+    assert status.at["pmid:25647813", "status"] == "retracted"
+    has("the second retracted")

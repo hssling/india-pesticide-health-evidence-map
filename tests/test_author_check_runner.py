@@ -26,7 +26,7 @@ def _records() -> pd.DataFrame:
         group = "haem_cancer" if layer == "main" else "genotoxicity"
         for i in range(n):
             level = "class" if i % 5 == 0 else "molecule"
-            rows.append({"record_id": f"P{layer[:2]}{i:03d} | pesticide {i} | {group}", "paper": f"P{layer[:2]}{i:03d}", "layer": layer,
+            rows.append({"record_id": f"P{layer[:2]}{i:03d} | pesticide {i} | {group}", "paper": f"P{layer[:2]}{i:03d}", "study_id": f"S{layer[:2]}{i:03d}", "layer": layer,
                          "pesticide_as_named": f"pesticide {i}", "level": level,
                          "active": "" if level == "class" else ACTIVES[i], "cls": CLASSES[i % len(CLASSES)],
                          "outcome_text": f"outcome {i}", "outcome_group": group,
@@ -42,12 +42,34 @@ def _exclusions() -> pd.DataFrame:
                          "matched_phrase": "Brazil"})
 
 
-def make_root(tmp_path, records=None, exclusions=None) -> Path:
+def decision_files() -> dict:
+    """The committed inputs of the `decisions` sheet, small: one provisional eligibility row, one arm hold, one multi-paper group, one direction judgement. None of their papers or records is
+    in the pools, so the pools (160 records, 48 exclusions) are what they were before the decisions existed."""
+    return {
+        "data/extraction/eligibility_overrides_provisional.csv": pd.DataFrame({"paper": ["E001"], "decision": "exclude", "reason": "out_of_scope_outcome", "protocol_basis": "x",
+                                                                               "rule_group": "x", "rule_matched_phrase": "x", "checked_on": "2026-12-20", "author_question": "Is E001 in scope?"}),
+        "data/extraction/provisional_backward.csv": pd.DataFrame({"paper": ["H001"], "state": "x", "decision": "exclude", "reason": "insufficient_information",
+                                                                  "author_question": "Does H001 belong?", "checked_on": "2026-12-20"}),
+        "outputs/population_union_author_check.csv": pd.DataFrame({"group": ["G001"], "papers": "G1; G2", "n_papers": "2", "rounds": "registered 2", "n_values": "G1=10; G2=12", "n_differ": "yes",
+                                                                    "registered_map_kept_apart": "no", "run1_kept_apart": "yes", "author_decision": ""}),
+        "data/verification/direction_recheck.csv": pd.DataFrame({"record_id": ["D001 | atrazine | breast_cancer", "D002 | x | breast_cancer"], "extracted": "not_reported",
+                                                                 "adjudicator": ["inverse", "positive"], "applied": "not_reported", "changed": "no",
+                                                                 "ground": ["a modelling choice; kept not_reported, flagged for the author check", "direction not printed; not applied"]}),
+        "data/extraction/paper_status_combined.csv": pd.DataFrame({"paper": ["E001", "H001", "D001"], "status": ["excluded", "excluded", "included"],
+                                                                   "reason": ["out_of_scope_outcome", "insufficient_information", "include"], "study_id": ["", "", "SD1"]})}
+
+
+def make_root(tmp_path, records=None, exclusions=None, **replace) -> Path:
     root = tmp_path / "repo"
     (root / "data" / "extraction").mkdir(parents=True)
-    (_records() if records is None else records).to_csv(root / "data/extraction/records.csv", index=False, lineterminator="\n")
-    (_exclusions() if exclusions is None else exclusions).to_csv(root / "data/extraction/exclusions.csv", index=False,
-                                                                 lineterminator="\n")
+    r, x = (_records() if records is None else records), (_exclusions() if exclusions is None else exclusions)
+    for suffix in ("", "_combined"):                       # the registered reading and the combined one see the same pools
+        r.to_csv(root / f"data/extraction/records{suffix}.csv", index=False, lineterminator="\n")
+        x.to_csv(root / f"data/extraction/exclusions{suffix}.csv", index=False, lineterminator="\n")
+    files = {**decision_files(), **replace}
+    for rel, frame in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        frame.to_csv(root / rel, index=False, lineterminator="\n")
     return root
 
 
@@ -67,7 +89,7 @@ def _auditable() -> pd.DataFrame:
     return ex[~ex["reason"].isin(ac.NOT_AUDITABLE)].assign(record_id=lambda f: f["paper"])
 
 
-def answered(root, tmp_path, edit=None, name="returned.xlsx") -> Path:
+def answered(root, tmp_path, edit=None, name="returned.xlsx", decisions_answered=True, edit_decisions=None, decisions_sheet=True) -> Path:
     """The workbook as the author would return it: every answer equal to the key, then `edit(sample, key)` applied (the key is
     indexed by item)."""
     sample, key = _sheet(root / WORKBOOK), _key(root).set_index("item")
@@ -79,9 +101,16 @@ def answered(root, tmp_path, edit=None, name="returned.xlsx") -> Path:
             sample.at[i, "exclusion_correct"] = "yes"
     if edit:
         edit(sample, key)
+    decisions = _sheet(root / WORKBOOK, "decisions")
+    for i, row in decisions.iterrows():
+        decisions.at[i, "author_answer"] = (ac.dec.CHOICES[row["kind"]] or ("unspecified",))[0] if decisions_answered else ""
+    if edit_decisions:
+        edit_decisions(decisions)
     path = tmp_path / name
     with pd.ExcelWriter(path) as w:
         sample.to_excel(w, sheet_name="sample", index=False)
+        if decisions_sheet:
+            decisions.to_excel(w, sheet_name="decisions", index=False)
     return path
 
 
@@ -105,7 +134,7 @@ def _rows_of(sample, check_set):
 def test_the_workbook_holds_60_records_and_20_exclusions_at_seed_27(tmp_path):
     root = make_root(tmp_path)
     counts = ac.draw(root)
-    assert counts == {"records": 60, "exclusions": 20, "not_auditable": 24}
+    assert counts == {"records": 60, "exclusions": 20, "not_auditable": 24, "unresolved_left_out": 0, "held_records_left_out": 0, "held_papers_left_out": 0}
     assert (ac.SEED, ac.N_RECORDS, ac.N_EXCLUDED, ac.MIN_APPLICABLE) == (27, 60, 20, 20)
     sample = _sheet(root / WORKBOOK)
     assert sample["check_set"].value_counts().to_dict() == {"association_record": 60, "full_text_exclusion": 20}
@@ -213,17 +242,17 @@ def test_an_exclusion_that_is_not_a_full_text_one_is_refused_not_quietly_audited
     assert not (root / WORKBOOK).exists()
 
 
-def _refused(tmp_path, match, **pools):
+def _refused(tmp_path, match, registered=False, **pools):
     root = make_root(tmp_path, **pools)
     with pytest.raises(ValueError, match=match):
-        ac.draw(root)
-    assert not (root / "outputs").exists(), "something was written although the draw was refused"
+        ac.draw(root, registered=registered)
+    assert not list((root / "outputs").glob("author_check*")), "something was written although the draw was refused"
 
 
 def test_pools_that_cannot_be_audited_stop_the_draw_and_write_nothing(tmp_path):
     rec = _records()
-    _refused(tmp_path / "a", "unresolved", records=rec.assign(level=["unresolved"] + ["molecule"] * (len(rec) - 1)))
-    _refused(tmp_path / "b", "unresolved", records=rec.assign(active=["unresolved"] + list(rec["active"][1:])))
+    _refused(tmp_path / "a", "unresolved", registered=True, records=rec.assign(level=["unresolved"] + ["molecule"] * (len(rec) - 1)))     # the registered reading refuses them
+    _refused(tmp_path / "b", "unresolved", registered=True, records=rec.assign(active=["unresolved"] + list(rec["active"][1:])))
     _refused(tmp_path / "c", "no association records", records=rec.iloc[:0])                  # a header only
     _refused(tmp_path / "d", "no full-text exclusions", exclusions=_exclusions().iloc[:0])
     _refused(tmp_path / "e", "no auditable exclusions", exclusions=_exclusions().assign(reason="duplicate_text"))
@@ -247,7 +276,8 @@ def test_the_pool_is_filtered_to_auditable_reasons_and_says_how_many_it_left_out
 
 def test_with_fewer_than_the_sample_size_the_author_checks_all_of_them(tmp_path):
     root = make_root(tmp_path, records=_records().iloc[:30], exclusions=_exclusions().iloc[:8])
-    assert ac.draw(root) == {"records": 30, "exclusions": 4, "not_auditable": 4}
+    assert ac.draw(root) == {"records": 30, "exclusions": 4, "not_auditable": 4, "unresolved_left_out": 0, "held_records_left_out": 0, "held_papers_left_out": 0}
+    assert ac.draw(make_root(tmp_path / "reg", records=_records().iloc[:30], exclusions=_exclusions().iloc[:8]), registered=True) == {"records": 30, "exclusions": 4, "not_auditable": 4}
 
 
 # ---- the workbook is checked after it is written ---------------------------------------------------------------------------
@@ -661,7 +691,7 @@ def test_a_returned_workbook_with_an_unknown_check_set_or_a_missing_column_is_re
     with pytest.raises(ValueError, match="no `sample` sheet"):
         other = tmp_path / "other.xlsx"
         pd.DataFrame({"a": [1]}).to_excel(other, sheet_name="elsewhere", index=False)
-        ac.score(root, other)
+        ac.score(root, other, registered=True)
 
 
 def test_a_returned_workbook_that_does_not_exist_is_refused_with_a_message(tmp_path):

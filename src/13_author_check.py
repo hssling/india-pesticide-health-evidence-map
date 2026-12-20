@@ -3,10 +3,17 @@
 Run (NOT with -I: isolated mode ignores PYTHONPATH and drops the script folder from sys.path, so `import pem` fails):
   PYTHONPATH=src python src/13_author_check.py                     draw the sample; write the workbook and the key
   PYTHONPATH=src python src/13_author_check.py score RETURNED.xlsx  read the author's returned workbook; write the result
+  (either with --registered: the registered round alone, without the `decisions` sheet: the reading of Task 13)
 
-INPUTS (09_reconcile.py's tables, after verification and adjudication):
-  data/extraction/records.csv       the association records: `record_id`, `layer` and the columns of `pem.check.AUTHOR_FIELD_COLUMNS`
-  data/extraction/exclusions.csv    the papers excluded at full text (`paper`, `stage`, `reason`, `matched_phrase`)
+INPUTS (the combined tables of 20_combine.py, after verification and adjudication; with --registered, 09_reconcile.py's own):
+  data/extraction/records_combined.csv     the association records: `record_id`, `layer` and the columns of `pem.check.AUTHOR_FIELD_COLUMNS`
+  data/extraction/exclusions_combined.csv  the papers excluded at full text (`paper`, `stage`, `reason`, `matched_phrase`); the arm's `no_pesticide_exposure` is carried as `out_of_scope_outcome`
+  and, for the `decisions` sheet (`pem.decisions`): data/extraction/eligibility_overrides_provisional.csv, provisional_backward.csv, paper_status_combined.csv,
+  outputs/population_union_author_check.csv, data/verification/direction_recheck.csv
+
+THE COMBINED POOLS (DEV-27). The draw is the one of Task 13 (seed 27, 60 records stratified by layer, 20 exclusions) over the combined pools, except that the pools do NOT hold what the author
+decides on the `decisions` sheet: the unresolved records (the author cannot answer a pesticide that was never placed: it is a decision), the records of the papers and studies of the direction
+decisions (a decision shows the extracted direction; a blind item must not), and the papers whose exclusion is provisional (their exclusion IS the decision). The draw says how many it left out.
 
 THE DRAW (plan, "Verification and the author check"): seed 27, 60 association records stratified by layer (`pem.check.draw_sample`) and 20
 papers excluded at full text (`pem.check.draw_excluded`); fewer than that in a pool gives all of them. Both draws are made HERE and the
@@ -56,6 +63,7 @@ from pathlib import Path
 import pandas as pd
 
 from import_guard import assert_pem_is_local
+from pem import decisions as dec
 from pem.check import (AUTHOR_CHECK_FIELDS, MIN_APPLICABLE, author_key, draw_excluded, draw_sample, error_rate,
                        error_rate_by_field, fields_to_redo, needs_redo, write_sample)
 from pem.evidence import BIOMARKER_GROUPS, DESIGNS, OUTCOME_GROUPS, POISONING_CODES
@@ -90,7 +98,22 @@ CLOSED_LISTS = {
 WARN_ONLY = ("molecule",)
 THRESHOLD = 0.05                                  # strictly above: pem.check.needs_redo
 COMPARED = [f for f in AUTHOR_CHECK_FIELDS if f != "outcome"]      # the eleven fields the overall rate is over
-USAGE = "usage: PYTHONPATH=src python src/13_author_check.py  |  PYTHONPATH=src python src/13_author_check.py score RETURNED.xlsx"
+USAGE = "usage: PYTHONPATH=src python src/13_author_check.py [--registered]  |  PYTHONPATH=src python src/13_author_check.py score RETURNED.xlsx [--registered]"
+# the closed lists of the `decisions` sheet (appended to the `lists` sheet after the sample's own lists); the name list only warns, the answer may be free text
+DECISION_LISTS = {"decision_eligibility": dec.ELIGIBILITY, "decision_group": dec.GROUP, "decision_direction": dec.DIRECTION,
+                  "decision_name": ("unspecified", *sorted(known_actives()), *sorted(known_classes()))}
+DECISION_LIST_OF = {"eligibility_registered": "decision_eligibility", "hold_backward": "decision_eligibility", "population_group": "decision_group",
+                    "direction": "decision_direction", "unresolved_name": "decision_name"}
+DECISIONS_SHEET = "decisions"
+DECISION_INSTRUCTIONS = [
+    "DECISIONS (sheet `decisions`). These are questions the pipeline held for you, not a check of the extraction: nothing on this sheet is a sample item. Each row says what is asked "
+    "(`question`) and which answers are allowed (`choices`); answer in `author_answer` from the dropdown. `author_note` is free text for anything you want to add (for an include, where "
+    "the paper states its people live).",
+    "A blank answer is reported as missing and is never read as yes, no or any default. Nothing here is applied when the workbook is scored: the answers are written to "
+    "outputs/author_decisions.csv and applied later, as a recorded deviation. Do not change the decision_id, kind or record columns, and do not delete or add rows.",
+    "The eligibility, hold, name and direction questions concern papers and records that are NOT in the sample: none of them is also an item of the `sample` sheet. A population-group "
+    "question names its papers by key only (and the sample sizes they list), which is not one of the twelve fields of the check.",
+]
 INSTRUCTIONS = [
     "AUTHOR CHECK. One hold. Each row of the `sample` sheet is an item numbered 1 to 80. Do not change the item, paper or pesticide columns, "
     "and do not delete or add rows.",
@@ -138,26 +161,38 @@ def _paths(root, out=None) -> dict:
     out = Path(out) if out is not None else Path(root) / "outputs"
     return {"workbook": out / "author_check_workbook.xlsx", "key": out / "author_check_key.csv",
             "result": out / "author_check_result.csv", "disagreements": out / "author_check_disagreements.csv",
-            "wrong": out / "author_check_wrong_exclusions.csv"}
+            "wrong": out / "author_check_wrong_exclusions.csv", "decisions": out / "author_decisions.csv"}
 
 
 # ---- the draw ----------------------------------------------------------------------------------------------------------
 
-def load_pools(root) -> tuple[pd.DataFrame, pd.DataFrame, int]:
+def load_pools(root, registered=False) -> tuple[pd.DataFrame, pd.DataFrame, int]:
     """(association records, auditable full-text exclusions with `record_id` set from `paper`, how many full-text exclusions are not
-    auditable). ValueError, nothing drawn, for a pool that cannot be audited as it stands."""
-    records, exclusions = _read(Path(root) / "data/extraction/records.csv"), _read(Path(root) / "data/extraction/exclusions.csv")
+    auditable). ValueError, nothing drawn, for a pool that cannot be audited as it stands. `registered=False` reads the combined tables and leaves out what the `decisions` sheet
+    asks the author (`pools_left_out` says how much)."""
+    records, exclusions, n_not_auditable, _ = _pools(root, registered)
+    return records, exclusions, n_not_auditable
+
+
+def _pools(root, registered):
+    root = Path(root)
+    suffix = "" if registered else "_combined"
+    records, exclusions = _read(root / f"data/extraction/records{suffix}.csv"), _read(root / f"data/extraction/exclusions{suffix}.csv")
+    left_out = {"unresolved_left_out": 0, "held_records_left_out": 0, "held_papers_left_out": 0}
     if records.empty:
-        raise ValueError("data/extraction/records.csv has no association records: nothing to check")
+        raise ValueError(f"data/extraction/records{suffix}.csv has no association records: nothing to check")
     unresolved = pd.Series(False, index=records.index)
     for column in ("level", "active"):
         if column in records.columns:
             unresolved |= records[column].eq("unresolved")
     if unresolved.any():
-        raise ValueError(f"{int(unresolved.sum())} records are unresolved (09_reconcile.py lists them); the author cannot answer a "
-                         "pesticide that was never placed")
+        if registered:
+            raise ValueError(f"{int(unresolved.sum())} records are unresolved (09_reconcile.py lists them); the author cannot answer a "
+                             "pesticide that was never placed")
+        left_out["unresolved_left_out"] = int(unresolved.sum())              # the combined set: they are decisions (`pem.decisions`), not sample items
+        records = records[~unresolved]
     if exclusions.empty:
-        raise ValueError("data/extraction/exclusions.csv has no full-text exclusions: the wrong-exclusion check has nothing to draw from")
+        raise ValueError(f"data/extraction/exclusions{suffix}.csv has no full-text exclusions: the wrong-exclusion check has nothing to draw from")
     absent = [c for c in ("stage", "paper", "reason") if c not in exclusions.columns]
     if absent:
         raise ValueError(f"exclusions.csv lacks the columns {absent}")
@@ -167,10 +202,22 @@ def load_pools(root) -> tuple[pd.DataFrame, pd.DataFrame, int]:
                          "sample is not widened to the others")
     if exclusions["paper"].str.strip().eq("").any():
         raise ValueError("exclusions.csv has an exclusion with no paper key")
+    if not registered:
+        held = dec.held_back(root)
+        before = len(records)
+        records = records[~records["record_id"].isin(held["records"])]
+        left_out["held_records_left_out"] = before - len(records)
+        kept = exclusions[~exclusions["paper"].isin(held["papers"])]
+        left_out["held_papers_left_out"] = len(exclusions) - len(kept)
+        exclusions = kept
+        if records.empty:
+            raise ValueError("data/extraction/records_combined.csv has no association records left once the decisions' records are left out: nothing to check")
+        if exclusions.empty:
+            raise ValueError("data/extraction/exclusions_combined.csv has no full-text exclusions left once the decisions' papers are left out: the wrong-exclusion check has nothing to draw from")
     auditable = exclusions[~exclusions["reason"].isin(NOT_AUDITABLE)]
     if auditable.empty:
         raise ValueError(f"every full-text exclusion has a reason the author cannot audit ({', '.join(NOT_AUDITABLE)}): no auditable exclusions")
-    return records, auditable.assign(record_id=auditable["paper"]), len(exclusions) - len(auditable)
+    return records, auditable.assign(record_id=auditable["paper"]), len(exclusions) - len(auditable), left_out
 
 
 def sample_frames(records: pd.DataFrame, exclusions: pd.DataFrame):
@@ -201,8 +248,9 @@ def _vocabulary_problems(key: pd.DataFrame) -> list:
     return problems
 
 
-def _decorate(path) -> None:
-    """Instructions and lists sheets, text format on every answer cell, dropdowns on the closed fields; on the workbook `write_sample` wrote."""
+def _decorate(path, decisions=None) -> None:
+    """Instructions and lists sheets, text format on every answer cell, dropdowns on the closed fields; on the workbook `write_sample` wrote. `decisions` (`pem.decisions.build_decisions`) adds the
+    `decisions` sheet, its answer cells as text, its dropdowns and the lists they point at."""
     from openpyxl import load_workbook
     from openpyxl.utils import get_column_letter
     from openpyxl.worksheet.datavalidation import DataValidation
@@ -234,11 +282,42 @@ def _decorate(path) -> None:
     sheet.add_data_validation(verdict)
     for r in rows[EXCLUSION]:
         verdict.add(sheet.cell(r, header[VERDICT]))
+    if decisions is not None:
+        _decisions_sheet(book, listing, len(CLOSED_LISTS), decisions)
     notes = book.create_sheet("instructions", 0)
-    for line in INSTRUCTIONS:
+    for line in INSTRUCTIONS + (DECISION_INSTRUCTIONS if decisions is not None else []):
         notes.append([line])
     notes.column_dimensions["A"].width = 160
     book.save(path)
+
+
+def _decisions_sheet(book, listing, first_free, decisions) -> None:
+    """The `decisions` sheet after `sample`, and its closed lists after the sample's own on the `lists` sheet."""
+    from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.datavalidation import DataValidation
+    where = {}
+    for col, (name, allowed) in enumerate(DECISION_LISTS.items(), start=first_free + 1):
+        listing.cell(1, col, name)
+        for r, value in enumerate(allowed, start=2):
+            listing.cell(r, col, value).number_format = "@"
+        where[name] = f"=lists!${get_column_letter(col)}$2:${get_column_letter(col)}${len(allowed) + 1}"
+    sheet = book.create_sheet(DECISIONS_SHEET, book.sheetnames.index("sample") + 1)
+    sheet.append(list(dec.DECISION_COLUMNS))
+    for row in decisions.itertuples(index=False):
+        sheet.append(list(row))
+    header = {c.value: c.column for c in sheet[1]}
+    validations = {}
+    for name, ref in where.items():
+        free = name == "decision_name"
+        validations[name] = DataValidation(type="list", formula1=ref, allow_blank=True, showErrorMessage=True, errorStyle="warning" if free else "stop",
+                                           errorTitle="Not on the list", error="Choose a value from the list." if not free else "A registry name, a class or unspecified; other text is allowed.")
+        sheet.add_data_validation(validations[name])
+    for r in range(2, sheet.max_row + 1):
+        for name in ("author_answer", "author_note"):
+            sheet.cell(r, header[name]).number_format = "@"
+        validations[DECISION_LIST_OF[sheet.cell(r, header["kind"]).value]].add(sheet.cell(r, header["author_answer"]))
+    for name, width in (("decision_id", 9), ("kind", 22), ("record", 38), ("question", 110), ("choices", 36), ("from_file", 44), ("author_answer", 22), ("author_note", 40)):
+        sheet.column_dimensions[get_column_letter(header[name])].width = width
 
 
 def _read_back(path, included: pd.DataFrame, excluded: pd.DataFrame, seed) -> None:
@@ -259,8 +338,9 @@ def _read_back(path, included: pd.DataFrame, excluded: pd.DataFrame, seed) -> No
         raise RuntimeError(f"the workbook's audit sheet {said} disagrees with its rows")
 
 
-def draw(root=None, out=None) -> dict:
-    """Draw the sample, write the workbook and the key, return {"records": n, "exclusions": n, "not_auditable": n}. RuntimeError if either file
+def draw(root=None, out=None, registered=False) -> dict:
+    """Draw the sample, write the workbook and the key, return {"records": n, "exclusions": n, "not_auditable": n} (and, in the combined reading, how many records and papers the pools left
+    out for the `decisions` sheet: unresolved_left_out, held_records_left_out, held_papers_left_out). RuntimeError if either file
     exists (a draw is never repeated); ValueError for a pool that cannot be audited or a key the author could not answer. Nothing is left
     behind if the workbook cannot be written or is not what was drawn."""
     root = Path(ROOT if root is None else root)
@@ -268,8 +348,13 @@ def draw(root=None, out=None) -> dict:
     present = [str(p) for k, p in paths.items() if k in ("workbook", "key") and p.exists()]
     if present:
         raise RuntimeError(f"{' and '.join(present)} already exists: the draw is a deposited fact and is never repeated (the author may hold the workbook)")
-    records, exclusions, n_not_auditable = load_pools(root)
+    records, exclusions, n_not_auditable, left_out = _pools(root, registered)
+    decisions = None if registered else dec.build_decisions(root)        # built before anything is drawn: a missing input stops the run here
     included, excluded, drawn, dropped = sample_frames(records, exclusions)
+    if decisions is not None:                                          # the sample stays blind (DEV-11): nothing a decision shows is a sample item
+        held = dec.held_back(root)
+        if set(drawn["record_id"]) & held["records"] or set(dropped["paper"]) & held["papers"] or set(drawn["paper"]) & held["direction_papers"]:
+            raise RuntimeError("a sample item is also the subject of a decision: the decisions sheet would show the author an extracted value of a blind item")
     key = author_key(drawn).assign(check_set=RECORD, item=included["item"].to_numpy(), paper=drawn["paper"].to_numpy(),
                                    layer=drawn["layer"].to_numpy(), reason="")
     key[OUTCOME_SHOWN] = drawn["outcome_text"].to_numpy()
@@ -284,13 +369,13 @@ def draw(root=None, out=None) -> dict:
     paths["workbook"].parent.mkdir(parents=True, exist_ok=True)
     try:
         write_sample(included, excluded, paths["workbook"], n=N_RECORDS, n_excluded=N_EXCLUDED, seed=SEED)
-        _decorate(paths["workbook"])
+        _decorate(paths["workbook"], decisions)
         _read_back(paths["workbook"], included, excluded, SEED)
     except Exception:
         paths["workbook"].unlink(missing_ok=True)
         raise
     key.to_csv(paths["key"], index=False, encoding="utf-8", lineterminator="\n")
-    return {"records": len(included), "exclusions": len(excluded), "not_auditable": n_not_auditable}
+    return {"records": len(included), "exclusions": len(excluded), "not_auditable": n_not_auditable, **({} if registered else left_out)}
 
 
 # ---- the score ---------------------------------------------------------------------------------------------------------
@@ -354,12 +439,53 @@ def read_returned(path) -> pd.DataFrame:
     return pd.DataFrame(out, columns=needed)
 
 
-def score(root, returned, out=None) -> pd.DataFrame:
+def read_returned_decisions(path) -> pd.DataFrame:
+    """The `decisions` sheet of the returned workbook as strings (cells read as cells, so that a date or a number Excel made of an answer is refused, not read). ValueError for a missing
+    sheet or column, or an answer or note cell that is not text."""
+    from openpyxl import load_workbook
+    if not Path(path).exists():
+        raise ValueError(f"{path} is missing")
+    try:
+        book = load_workbook(Path(path), data_only=True)
+    except Exception as err:
+        raise ValueError(f"{path} cannot be read as a workbook: {err}") from err
+    if DECISIONS_SHEET not in book.sheetnames:
+        raise ValueError(f"the returned workbook has no `{DECISIONS_SHEET}` sheet: it is not the workbook that was issued")
+    rows = list(book[DECISIONS_SHEET].iter_rows())
+    header = [c.value for c in rows[0]] if rows else []
+    needed = ["decision_id", "kind", "record", "author_answer", "author_note"]
+    missing = [c for c in needed if c not in header]
+    if missing:
+        raise ValueError(f"the returned decisions sheet lacks columns {missing}")
+    at = {name: header.index(name) for name in needed}
+    out, problems = [], []
+    for row in rows[1:]:
+        if all(c.value is None or (isinstance(c.value, str) and not c.value.strip()) for c in row):
+            continue
+        rec = {}
+        for name in needed:
+            cell = row[at[name]]
+            if name in ("author_answer", "author_note") and cell.value is not None and not isinstance(cell.value, str):
+                problems.append(f"{cell.coordinate} ({name}) holds {type(cell.value).__name__} {cell.value!r}, not text")
+                rec[name] = ""
+            else:
+                rec[name] = "" if cell.value is None else str(cell.value)
+        out.append(rec)
+    if problems:
+        raise ValueError(f"{len(problems)} decision cells are not text and are not read: {'; '.join(problems[:8])}")
+    return pd.DataFrame(out, columns=needed)
+
+
+def score(root, returned, out=None, registered=False) -> pd.DataFrame:
     """The author's returned workbook against the key: the result table (RESULT_COLUMNS), also written, with the disagreements and the wrong
-    exclusions. ValueError, nothing written, if the workbook cannot be scored as it stands."""
+    exclusions. In the combined reading the `decisions` sheet is read too and written to outputs/author_decisions.csv (decision_id, record, kind, answer, note, status; a missing
+    answer is `missing` and blank, never defaulted; nothing is applied). ValueError, nothing written, if the workbook cannot be scored as it stands."""
     root = Path(ROOT if root is None else root)
     paths = _paths(root, out)
     key = _read(paths["key"])
+    decided = None
+    if not registered:                                              # refused before anything is scored or written: a workbook without its decisions is not the one issued
+        decided = dec.read_answers(dec.build_decisions(root), read_returned_decisions(returned))
     sample = read_returned(returned)
     unknown = sorted(set(sample["check_set"]) - {RECORD, EXCLUSION})
     if unknown:
@@ -423,24 +549,36 @@ def score(root, returned, out=None) -> pd.DataFrame:
     result.to_csv(paths["result"], index=False, encoding="utf-8", lineterminator="\n")
     bad[["item", "record_id", "paper", "field", "key", "answer"]].to_csv(paths["disagreements"], index=False, encoding="utf-8", lineterminator="\n")
     wrong[["item", "paper", "reason"]].to_csv(paths["wrong"], index=False, encoding="utf-8", lineterminator="\n")
+    if decided is not None:
+        decided.rename(columns={"record": "record", "author_answer": "answer", "author_note": "note"})[["decision_id", "record", "kind", "answer", "note", "status"]].to_csv(
+            paths["decisions"], index=False, encoding="utf-8", lineterminator="\n")
     return result
 
 
 def main(argv):
     assert_pem_is_local()
+    registered = "--registered" in argv
+    argv = [a for a in argv if a != "--registered"]
     try:
         if not argv:
-            counts = draw()
+            counts = draw(registered=registered)
+            left = "" if registered else (f"; left out of the pools for the decisions sheet: {counts['unresolved_left_out']} unresolved records, {counts['held_records_left_out']} records of "
+                                          f"the direction decisions, {counts['held_papers_left_out']} papers whose exclusion is provisional")
             print(f"drew {counts['records']} association records and {counts['exclusions']} full-text exclusions at seed {SEED} "
-                  f"({counts['not_auditable']} full-text exclusions are not auditable and were not in the pool); workbook and key are in outputs/")
+                  f"({counts['not_auditable']} full-text exclusions are not auditable and were not in the pool){left}; workbook and key are in outputs/")
         elif len(argv) == 2 and argv[0] == "score":
-            result = score(ROOT, argv[1])
+            result = score(ROOT, argv[1], registered=registered)
             overall = result[result["scope"] == "overall"].iloc[0]
             excl = result[result["scope"] == "exclusions"].iloc[0]
             print(f"overall error rate {overall['rate']:.3f} ({int(overall['n_disagree'])} cells); fields to redo: "
                   f"{result.loc[(result['scope'] == 'field') & result['redo'], 'name'].tolist() or 'none'}; "
                   f"{int(excl['n_disagree'])} of {int(excl['n_checked'])} excluded papers judged wrongly excluded "
                   "(outputs/author_check_wrong_exclusions.csv)")
+            if not registered:
+                decided = pd.read_csv(_paths(ROOT)["decisions"], dtype=str, keep_default_na=False)
+                missing = decided[decided["status"] == "missing"]
+                print(f"decisions: {len(decided) - len(missing)} answered, {len(missing)} MISSING (never defaulted; nothing applied): outputs/author_decisions.csv"
+                      + (f"; missing: {', '.join(missing['decision_id'])}" if len(missing) else ""))
         else:
             sys.exit(USAGE)
     except (ValueError, RuntimeError) as err:
