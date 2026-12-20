@@ -1,0 +1,200 @@
+paper,status,reason,decided_by,matched_phrase,study_id,rule_unrunnable,retraction_signal,india_basis
+pmid:21992855,included,include,rule,,S041,no,,reader
+doi:10.21203/rs.3.rs-131466/v1,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,reader
+pmid:33894333,included,include,rule,,S088,no,,reader
+pmid:24584466,included,include,rule,,S059,no,,reader
+pmid:11574106,included,include,rule,,S004,no,,reader
+pmid:29027484,included,include,rule,,S069,no,,reader
+pmid:33049096,included,include,rule,,S083,no,,reader
+pmid:22899726,included,include,rule,,S044,no,,reader
+doi:10.21203/rs.3.rs-11153114/v1,excluded,animal_or_in_vitro,rule,,,yes,,reader
+doi:10.21203/rs.3.rs-1341633/v1,included,include,rule,,S001,no,,reader
+doi:10.21203/rs.3.rs-6167933/v1,excluded,no_comparison,rule,,,yes,,reader
+pmid:10227636,excluded,acute_poisoning,reader_code (the rule cannot run),,,yes,,
+pmid:10685015,included,include,rule,,S002,yes,,affiliation_only
+pmid:11146591,excluded,review,reader_code (the rule cannot run),,,yes,,reader
+pmid:11330456,included,include,rule,,S003,no,,reader
+pmid:11807925,included,include,adjudicator,,S005,yes,,affiliation_only
+pmid:11871703,excluded,out_of_scope_outcome,adjudicator,,,no,,reader
+pmid:12437282,included,include,rule,,S006,yes,,reader
+pmid:12621077,included,include,rule,,S007,no,,reader
+pmid:12974465,included,include,rule,,S008,yes,,affiliation_only
+pmid:1349226,included,include,adjudicator,,S009,yes,,affiliation_only
+pmid:15069267,excluded,review,reader_code (the rule cannot run),,,yes,,
+pmid:15250479,included,include,rule,,S010,no,,reader
+pmid:15627680,excluded,review,reader_code (the rule cannot run),,,yes,,
+pmid:1577521,excluded,out_of_scope_outcome,reader_code (the rule cannot run),,,yes,,
+pmid:15820732,included,include,rule,,S011,no,,reader
+pmid:16130962,excluded,acute_poisoning,adjudicator,d their male relatives; acute pesticide poisoning signs and symptoms per spraying even,,yes,,reader
+pmid:1679651,included,include,rule,,S012,yes,,nlm_mesh
+pmid:16887377,included,include,rule,,S013,yes,,nlm_mesh
+pmid:16984738,included,include,rule,,S014,yes,,affiliation_only
+pmid:17017525,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:17067563,included,include,rule,,S015,yes,,reader
+pmid:17533811,included,include,rule,,S016,yes,,affiliation_only
+pmid:17984143,included,include,rule,,S017,yes,,nlm_mesh
+pmid:18472552,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:18497062,included,include,rule,,S018,no,,reader
+pmid:1879884,excluded,out_of_scope_outcome,adjudicator,,,no,,reader
+pmid:19151435,included,include,rule,,S019,no,,reader
+pmid:1918869,included,include,adjudicator,,S020,yes,,reader
+pmid:19797812,included,include,rule,,S021,yes,,reader
+pmid:19851039,included,include,rule,,S022,yes,,reader
+pmid:20040995,included,include,rule,,S023,no,,reader
+pmid:20195752,excluded,out_of_scope_outcome,adjudicator,,,yes,,reader
+pmid:20214020,included,include,rule,,S024,no,,reader
+pmid:20370484,included,include,rule,,S025,yes,,reader
+pmid:20386625,excluded,no_comparison,reader_code (the rule cannot run),,,yes,,
+pmid:20442829,included,include,adjudicator,,S026,no,,reader
+pmid:20442831,included,include,rule,,S027,no,,reader
+pmid:20565773,excluded,out_of_scope_outcome,"eligibility override (DEV-22, PROVISIONAL pending author check)",tumour,,yes,,reader
+pmid:20593958,included,include,adjudicator,,S028,no,,reader
+pmid:20817259,included,include,rule,,S029,yes,,affiliation_only
+pmid:21059511,included,include,rule,,S030,no,,reader
+pmid:21120082,included,include,rule,,S031,no,,reader
+pmid:21291901,included,include,rule,,S032,yes,,affiliation_only
+pmid:21346317,included,include,rule,,S033,no,,reader
+pmid:21461159,included,include,rule,,S034,no,,reader
+pmid:21545194,included,include,rule,,S035,no,,reader
+pmid:21558303,included,include,rule,,S036,no,,reader
+pmid:21584215,included,include,rule,,S037,no,,reader
+pmid:21685404,included,include,rule,,S038,no,,reader
+pmid:21736951,included,include,rule,,S032,yes,,affiliation_only
+pmid:21787695,included,include,rule,,S039,yes,,nlm_mesh
+pmid:21808502,excluded,review,reader_code (the rule cannot run),,,yes,,
+pmid:21907728,included,include,rule,,S040,yes,,affiliation_only
+pmid:22016051,excluded,out_of_scope_outcome,eligibility override (DEV-19),Parkinson,,no,,reader
+pmid:22108250,included,include,rule,,S042,yes,,affiliation_only
+pmid:22345990,included,include,rule,,S043,no,,reader
+pmid:22904031,included,include,rule,,S045,yes,,affiliation_only
+pmid:22912943,included,include,rule,,S046,no,,reader
+pmid:23424210,included,include,rule,,S047,yes,,reader
+pmid:23543683,excluded,out_of_scope_outcome,reader_code (the rule cannot run),,,no,,reader
+pmid:23621236,included,include,rule,,S048,no,,reader
+pmid:23636596,included,include,rule,,S049,yes,,reader
+pmid:23706883,included,include,rule,,S050,yes,,reader
+pmid:23776322,included,include,rule,,S051,no,,reader
+pmid:23936093,included,include,rule,,S052,no,,reader
+pmid:23936670,included,include,rule,,S053,no,,reader
+pmid:24082509,included,include,rule,,S054,yes,,reader
+pmid:24240585,included,include,rule,,S055,yes,,affiliation_only
+pmid:24289558,included,include,rule,,S056,no,,reader
+pmid:2430350,included,include,adjudicator,,S057,yes,,reader
+pmid:24568495,included,include,rule,,S058,no,,reader
+pmid:25040966,excluded,not_india,rule,,,yes,,reader
+pmid:25101650,included,include,rule,,S060,yes,,affiliation_only
+pmid:25384696,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:25520095,excluded,india_not_separable,rule,,,yes,,reader
+pmid:25552849,included,include,rule,,S061,yes,,reader
+pmid:25647813,retracted,retracted,retraction check,cholinesterase,,no,pubmed_type:Retracted Publication;pubmed_link:RetractionIn;crossref_updated-by:retraction,reader
+pmid:25759745,included,include,rule,,S062,yes,,paper_text
+pmid:25839025,included,include,rule,,S063,no,,reader
+pmid:26008642,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,no,,
+pmid:26500412,included,include,rule,,S064,no,,reader
+pmid:26625778,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:2721470,included,include,rule,,S065,yes,,affiliation_only
+pmid:27580819,included,include,rule,,S066,no,,reader
+pmid:27688820,included,include,rule,,S067,no,,reader
+pmid:27775440,included,include,adjudicator,,S068,no,,reader
+pmid:28129617,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:28260960,excluded,no_comparison,rule,,,no,,reader
+pmid:28412655,excluded,review,reader_code (the rule cannot run),,,yes,,
+pmid:2911275,included,include,rule,,S070,yes,,affiliation_only
+pmid:29450776,excluded,out_of_scope_outcome,reader_code (the rule cannot run),,,yes,,reader
+pmid:29512547,included,include,rule,,S071,yes,,affiliation_only
+pmid:29576811,included,include,rule,,S072,yes,,affiliation_only
+pmid:29681023,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,no,,
+pmid:29893964,excluded,out_of_scope_outcome,adjudicator,,,yes,,reader
+pmid:30512980,included,include,rule,,S073,yes,,reader
+pmid:30575301,included,include,rule,,S074,no,,reader
+pmid:30639811,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:30954898,excluded,out_of_scope_outcome,adjudicator,,,yes,,reader
+pmid:31040587,excluded,no_comparison,rule,,,no,,reader
+pmid:31138404,included,include,rule,,S075,yes,,affiliation_only
+pmid:31326030,included,include,rule,,S073,yes,,reader
+pmid:31332866,included,include,rule,,S076,yes,,affiliation_only
+pmid:31334182,included,include,rule,,S077,no,,reader
+pmid:31569996,included,include,rule,,S078,no,,reader
+pmid:31807478,included,include,rule,,S079,no,,reader
+pmid:3190448,included,include,adjudicator,,S080,no,,reader
+pmid:31929142,included,include,rule,,S081,yes,,affiliation_only
+pmid:32115844,excluded,out_of_scope_outcome,reader_code (the rule cannot run),,,yes,,
+pmid:32167062,included,include,rule,,S082,no,,reader
+pmid:32415153,excluded,animal_or_in_vitro,rule,,,no,,reader
+pmid:32562175,included,include,rule,,S108,no,,reader
+pmid:32643432,included,include,rule,,S108,no,,reader
+pmid:33090952,included,include,rule,,S084,yes,,reader
+pmid:33320798,included,include,adjudicator,,S085,no,,reader
+pmid:33348266,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:33350548,included,include,rule,,S086,yes,,affiliation_only
+pmid:33550469,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:33551103,included,include,rule,,S108,no,,reader
+pmid:33621901,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:33639072,included,include,rule,,S087,yes,,reader
+pmid:33746434,excluded,acute_poisoning,adjudicator,quipment; self-reported acute pesticide poisoning signs and symptoms within 24 h of sp,,no,,reader
+pmid:33947422,excluded,not_obtained_text,reader_code,,,yes,,
+pmid:33951636,included,include,rule,,S089,no,,reader
+pmid:34030020,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:3410481,included,include,rule,,S090,yes,,affiliation_only
+pmid:34155869,excluded,out_of_scope_outcome,eligibility override (DEV-19),cholinesterase,,no,,reader
+pmid:34329638,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:34520748,included,include,rule,,S091,yes,,reader
+pmid:3464342,included,include,rule,,S092,yes,,reader
+pmid:34748567,excluded,acute_poisoning,eligibility override (DEV-19),neurological symptom,,no,,reader
+pmid:34956839,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:35050157,included,include,rule,,S093,no,,reader
+pmid:35218780,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:35314937,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:35372380,excluded,no_comparison,rule,,,yes,,reader
+pmid:35774575,excluded,no_comparison,rule,,,yes,,reader
+pmid:35782814,excluded,no_comparison,rule,,,no,,reader
+pmid:35835248,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:35991194,included,include,rule,,S094,no,,reader
+pmid:36460110,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:36528879,excluded,out_of_scope_outcome,reader_code (the rule cannot run),,,yes,,
+pmid:3653064,included,include,adjudicator,,S095,no,,reader
+pmid:36584091,included,include,adjudicator,(the 3 ingestion patients are an acute poisoning group and are not extracted); Blood,S096,yes,,affiliation_only
+pmid:36637646,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:36730256,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:36796556,included,include,rule,,S097,no,,reader
+pmid:37026139,included,include,rule,,S098,no,,reader
+pmid:37245816,included,include,rule,,S099,yes,,affiliation_only
+pmid:37248931,excluded,out_of_scope_outcome,adjudicator,,,no,,reader
+pmid:37294794,excluded,not_india,rule,,,no,,reader
+pmid:37322018,included,include,rule,,S100,no,,reader
+pmid:37391457,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:37508933,included,include,rule,,S101,no,,reader
+pmid:37962435,included,include,rule,,S108,yes,,reader
+pmid:38019237,included,include,rule,,S104,no,,reader
+pmid:38449835,excluded,out_of_scope_outcome,adjudicator,,,no,,reader
+pmid:38642639,included,include,rule,,S102,no,,reader
+pmid:38691483,included,include,rule,,S103,no,,reader
+pmid:39040553,included,include,rule,,S102,no,,reader
+pmid:39174048,excluded,acute_poisoning,adjudicator,eaten for several days; organophosphate poisoning symptoms in one child,,no,,reader
+pmid:39367924,excluded,out_of_scope_outcome,eligibility override (DEV-19),cancer,,yes,,reader
+pmid:39436919,included,include,rule,,S104,no,,reader
+pmid:39508956,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:39666187,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:39882387,excluded,review,eligibility override (DEV-19),child; cognit,,no,,reader
+pmid:4007878,excluded,out_of_scope_outcome,reader_code (the rule cannot run),,,yes,,
+pmid:40119213,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:40174388,included,include,rule,,S105,no,,reader
+pmid:40741694,included,include,rule,,S106,no,,reader
+pmid:40828229,included,include,rule,,S107,yes,,affiliation_only
+pmid:40887174,included,include,rule,,S108,no,,reader
+pmid:41252497,excluded,out_of_scope_outcome,eligibility override (DEV-19),DNA damage,,no,,reader
+pmid:41296574,included,include,rule,,S109,no,,reader
+pmid:41341479,included,include,rule,,S110,no,,reader
+pmid:41455010,included,include,rule,,S111,no,,reader
+pmid:41459846,included,include,rule,,S112,no,,reader
+pmid:41467638,excluded,review,reader_code (the rule cannot run),,,yes,,
+pmid:41945954,included,include,rule,,S113,no,,reader
+pmid:42162489,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:42429530,included,include,rule,,S114,no,,reader
+pmid:42925476,excluded,animal_or_in_vitro,reader_code (the rule cannot run),,,yes,,
+pmid:7080077,included,include,adjudicator,,S115,yes,,reader
+pmid:7251184,included,include,rule,,S116,yes,,nlm_mesh
+pmid:7691758,included,include,rule,,S117,yes,,affiliation_only
+pmid:7729854,included,include,rule,,S118,yes,,affiliation_only
+pmid:9314086,excluded,no_comparison,rule,,,yes,,reader
+title:associationofpesticideusewithcognitioninagingcommunitydwellingruraladultsinsouthindia:2024,included,include,rule,,S119,no,,reader
