@@ -1,0 +1,4 @@
+record_id,field,primary,verifier,decision,reason
+pmid:23105387 | pesticides | cholinesterase,effect_measure,mean_difference,none (no mean difference or other estimate printed in the abstract),none,"abstract prints no mean difference or other numeric estimate, so the effect measure is none"
+pmid:2739682 | pesticides | genotoxicity,direction,positive,mixed,mixed,abstract: exchanges increased with exposure but mitotic index and cell kinetics moved in different directions across groups
+pmid:8082605 | fenthion | dementia_cognitive,direction,positive,mixed,mixed,"abstract: psychometry and P3 latency significant but P3 amplitude not, all pooled in one row"

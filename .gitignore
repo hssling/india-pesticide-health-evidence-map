@@ -25,3 +25,5 @@ __pycache__/
 data/extraction/adjudication_log.csv
 # the arm's counterpart (Task 28): the adjudicators' sentences again, again kept out
 data/extraction/adjudication_log_backward.csv
+data/verification/to_adjudicate.csv
+data/verification/to_adjudicate_backward.csv

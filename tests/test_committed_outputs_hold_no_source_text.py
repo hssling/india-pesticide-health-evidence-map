@@ -35,7 +35,9 @@ NOTICE_COMMITTED = ["outputs/correction_notice_check.csv", "data/extraction/corr
 UNION_COMMITTED = (["data/extraction/population_map_union.csv", "data/extraction/population_union_run1.csv"]
                    + [f"data/extraction/{n}_combined.csv" for n in ("records", "paper_status", "exclusions", "reconcile_counts")]
                    + [f"outputs/population_union_{n}.csv" for n in ("vs_registered", "vs_run1", "author_check")])
-COMMITTED = COMMITTED + ARM_COMMITTED + NOTICE_COMMITTED + UNION_COMMITTED
+# Task 11 (DEV-26 addendum): the verification rows sent, the corrections and the direction re-check (values, codes and the controller's own grounds; the verifiers' sentences stay in git-ignored files)
+VERIFY_COMMITTED = [f"data/verification/{n}.csv" for n in ("rows", "rows_backward", "corrections", "corrections_backward", "direction_recheck")]
+COMMITTED = COMMITTED + ARM_COMMITTED + NOTICE_COMMITTED + UNION_COMMITTED + VERIFY_COMMITTED
 LIMIT = 1000     # characters in any one cell
 VERBATIM = 15    # words in a run copied from a source
 

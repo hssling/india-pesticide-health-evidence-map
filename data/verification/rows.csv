@@ -1,0 +1,283 @@
+record_id,paper,pesticide_as_named,outcome_text,effect_measure,estimate,ci_low,ci_high,direction
+doi:10.21203/rs.3.rs-1341633/v1 | pesticides | breast_cancer,doi:10.21203/rs.3.rs-1341633/v1,pesticides,breast cancer risk by pesticide exposure mode (patients vs controls),none,,,,positive
+doi:10.21203/rs.3.rs-1341633/v1 | pesticides | genotoxicity,doi:10.21203/rs.3.rs-1341633/v1,pesticides,DNA damage (comet assay) and chromosomal aberrations (karyotype),none,,,,positive
+pmid:10685015 | chemicals used or formed in quinalphos manufacture | cholinesterase,pmid:10685015,chemicals used or formed in quinalphos manufacture,blood acetylcholinesterase (AChE),none,,,,null
+pmid:10685015 | chemicals used or formed in quinalphos manufacture | dementia_cognitive,pmid:10685015,chemicals used or formed in quinalphos manufacture,"memory, learning and vigilance",none,,,,positive
+pmid:10685015 | chemicals used or formed in quinalphos manufacture | neuropathy,pmid:10685015,chemicals used or formed in quinalphos manufacture,plantar and ankle reflexes,none,,,,positive
+pmid:11330456 | aldrin | other_solid_cancer,pmid:11330456,aldrin,carcinoma of the gallbladder vs cholelithiasis (biliary concentration),none,,,,null
+pmid:11330456 | bhc | other_solid_cancer,pmid:11330456,BHC,carcinoma of the gallbladder vs cholelithiasis (biliary concentration),none,,,,positive
+pmid:11330456 | ddt | other_solid_cancer,pmid:11330456,DDT,carcinoma of the gallbladder vs cholelithiasis (biliary concentration),none,,,,positive
+pmid:11330456 | endosulfan | other_solid_cancer,pmid:11330456,endosulfan,carcinoma of the gallbladder vs cholelithiasis (biliary concentration),none,,,,null
+pmid:11574106 | herbicides | parkinson,pmid:11574106,herbicides,occurrence of Parkinson's disease,none,,,,null
+pmid:11574106 | insecticides | parkinson,pmid:11574106,insecticides,occurrence of Parkinson's disease,none,,,,null
+pmid:11574106 | rodenticides | parkinson,pmid:11574106,rodenticides,occurrence of Parkinson's disease,none,,,,null
+pmid:11807925 | pesticides | genotoxicity,pmid:11807925,pesticides,DNA breaks (scintillation counts) by years of exposure,correlation,0.893,,,positive
+pmid:12437282 | organochlorine pesticides | breast_cancer,pmid:12437282,organochlorine pesticides,breast cancer (higher blood levels in patients),none,,,,positive
+pmid:12621077 | pesticides | genotoxicity,pmid:12621077,pesticides,"DNA damage, mean comet tail length",none,,,,positive
+pmid:12974465 | mipc 50 wp | cholinesterase,pmid:12974465,MIPC 50 WP,"blood cholinesterase during exposure and post-exposure periods, with and without protective clothing",none,,,,null
+pmid:1349226 | methomyl | cholinesterase,pmid:1349226,methomyl,plasma cholinesterase activity,none,,,,not_reported
+pmid:15250479 | malathion | cholinesterase,pmid:15250479,malathion,"serum cholinesterase level (spraymen and exposed villagers, 1 week and 1 month after spray)",none,,,,positive
+pmid:15820732 | alpha-hch | breast_cancer,pmid:15820732,alpha-HCH,malignant vs benign breast lesion (breast adipose),none,,,,positive
+pmid:15820732 | gamma-hch | breast_cancer,pmid:15820732,gamma-HCH,malignant vs benign breast lesion (blood; tumour),none,,,,positive
+pmid:15820732 | total ddt | breast_cancer,pmid:15820732,total DDT,"malignant vs benign breast lesion (blood, tumour, breast adipose tissue)",none,,,,mixed
+pmid:15820732 | total hch | breast_cancer,pmid:15820732,total HCH,"malignant vs benign breast lesion (blood, tumour, breast adipose tissue)",none,,,,mixed
+pmid:1679651 | pesticides | adult_function,pmid:1679651,pesticides,paraesthesia with hyporeflexia (8.8% of exposed),none,,,,not_reported
+pmid:1679651 | pesticides | cholinesterase,pmid:1679651,pesticides,cholinesterase activity inhibition,none,,,,positive
+pmid:16887377 | pesticides | genotoxicity,pmid:16887377,pesticides,chromosomal aberrations and micronucleated cells,none,,,,positive
+pmid:16984738 | pesticides | cholinesterase,pmid:16984738,pesticides,acetylcholinesterase level in sprayers compared with controls,none,,,,positive
+pmid:17067563 | pesticides | cholinesterase,pmid:17067563,pesticides,acetylcholinesterase and butyrylcholinesterase activity,none,,,,positive
+pmid:17533811 | organophosphorus compounds | cholinesterase,pmid:17533811,organophosphorus compounds,whole blood cholinesterase by duration of service,none,,,,null
+pmid:17984143 | pesticides | cholinesterase,pmid:17984143,pesticides,plasma and RBC acetylcholinesterase (true and pseudo),none,,,,positive
+pmid:17984143 | pesticides | genotoxicity,pmid:17984143,pesticides,DNA damage and chromosomal aberrations,none,,,,positive
+pmid:18497062 | organochlorine pesticide residues | other_solid_cancer,pmid:18497062,organochlorine pesticide residues,"reproductive tract cancers (cervical, uterine, vaginal, ovarian)",none,,,,positive
+pmid:19151435 | pesticides | other_solid_cancer,pmid:19151435,pesticides,"all cancers (breast, uterus/cervix, ovary, leukaemia/lymphoma, oesophagus, skin and others)",OR,7.4,2.6,22.3,positive
+pmid:1918869 | malathion | cholinesterase,pmid:1918869,malathion,blood cholinesterase level in spraymen,none,,,,not_reported
+pmid:19797812 | pesticides | genotoxicity,pmid:19797812,pesticides,chromosomal aberrations in MDS patients (GTG-banding and FISH),none,,,,positive
+pmid:19851039 | organophosphate and carbamate pesticides | cholinesterase,pmid:19851039,organophosphate and carbamate pesticides,erythrocyte acetylcholinesterase,none,,,,positive
+pmid:20040995 | organophosphorus insecticides | cholinesterase,pmid:20040995,organophosphorus insecticides,plasma butyrylcholinesterase activity,none,,,,positive
+pmid:20214020 | pesticides | cholinesterase,pmid:20214020,pesticides,serum acetyl cholinesterase activity,none,,,,positive
+pmid:20370484 | pesticides | genotoxicity,pmid:20370484,pesticides,"DNA damage (damage index, damage frequency, % DNA in tail)",none,,,,positive
+pmid:20442829 | pesticides | adult_function,pmid:20442829,pesticides,"Nervous system problems (headache, tingling/numbness, changes in smell/taste, fatigue, forgetfulness, tremors, fainting, shooting pain in limbs)",RR,2.88,1.16,7.18,positive
+pmid:20442829 | pesticides | neuropathy,pmid:20442829,pesticides,Nerve conduction velocity of median nerve (motor MNCV and sensory SNCV; tested in 9 shopkeepers and 4 controls with suspected peripheral neurological abnormalities),none,,,,mixed
+pmid:20442831 | organophosphorus insecticides | cholinesterase,pmid:20442831,organophosphorus insecticides,blood acetylcholinesterase (AChE) and butyrylcholinesterase (BChE) activity,none,,,,positive
+pmid:20593958 | pesticides | other_solid_cancer,pmid:20593958,pesticides,colorectal cancer,none,,,,not_reported
+pmid:20817259 | dieldrin | other_solid_cancer,pmid:20817259,dieldrin,prostate cancer,none,,,,not_reported
+"pmid:20817259 | p,p'-dde | other_solid_cancer",pmid:20817259,"p,p'-DDE",prostate cancer (cases vs age-matched controls),none,,,,positive
+pmid:20817259 | β-hch | other_solid_cancer,pmid:20817259,β-HCH,prostate cancer (cases vs age-matched controls),none,,,,positive
+pmid:20817259 | γ-hch | other_solid_cancer,pmid:20817259,γ-HCH,prostate cancer (cases vs age-matched controls),none,,,,positive
+pmid:21059511 | herbicides | parkinson,pmid:21059511,herbicides,Parkinson's disease,none,,,,null
+pmid:21059511 | pesticides | parkinson,pmid:21059511,pesticides,Parkinson's disease,OR,17.12,4.97,58.84,positive
+pmid:21059511 | rodenticides | parkinson,pmid:21059511,rodenticides,Parkinson's disease,none,,,,null
+pmid:21120082 | organophosphate pesticides | neuropathy,pmid:21120082,organophosphate pesticides,"neurologic symptoms (headache, burning sensation in eyes/face, watering eyes, dizziness, tremors, numbness in legs, insomnia and others)",none,,,,positive
+pmid:21291901 | organophosphate pesticides | genotoxicity,pmid:21291901,organophosphate pesticides,DNA damage in workers vs controls,none,,,,positive
+pmid:21346317 | insecticides and pesticides | parkinson,pmid:21346317,insecticides and pesticides,idiopathic Parkinson's disease,none,,,,positive
+pmid:21461159 | pesticides | cholinesterase,pmid:21461159,pesticides,Serum cholinesterase decreased vs normal/raised in exposed,RR,19.4,,,positive
+pmid:21461159 | pesticides | other_solid_cancer,pmid:21461159,pesticides,Primary malignant brain tumours,RR,10.66,,,positive
+pmid:21545194 | pesticides | other_solid_cancer,pmid:21545194,pesticides,lung cancer (408 cases vs 1383 normal controls),OR,2.5,,,positive
+pmid:21558303 | bhc | genotoxicity,pmid:21558303,BHC,chromosomal aberration frequency (correlation with BHC residue exposure),correlation,,,,positive
+pmid:21558303 | pesticides | genotoxicity,pmid:21558303,pesticides,chromosomal aberrations (2.8% exposed vs 0.72% unexposed); micronucleus test (0.13% vs 0.12%),none,,,,mixed
+pmid:21584215 | pesticides | cholinesterase,pmid:21584215,pesticides,"serum cholinesterase activity (decreased in 45.3%, increased in 31.9% of exposed cases)",OR,1.1,,,mixed
+pmid:21584215 | pesticides | other_solid_cancer,pmid:21584215,pesticides,"primary malignant brain tumours (glioblastoma, astrocytoma, oligodendroglioma, ependymoma, medulloblastoma and others)",OR,0.28,,,inverse
+pmid:21685404 | pesticides | adult_function,pmid:21685404,pesticides,neurological symptoms,OR,7,2,23,positive
+pmid:21685404 | pesticides | cholinesterase,pmid:21685404,pesticides,acetylcholinesterase and butyrylcholinesterase activity (knapsack and tractor-mounted sprayers vs controls),none,,,,positive
+pmid:21736951 | organophosphate pesticides | genotoxicity,pmid:21736951,organophosphate pesticides,"DNA damage (comet tail moment, tail % DNA), workers vs controls",none,,,,positive
+pmid:21787695 | pesticides | cholinesterase,pmid:21787695,pesticides,erythrocyte acetylcholinesterase activity,none,,,,positive
+pmid:21787695 | pesticides | genotoxicity,pmid:21787695,pesticides,"DNA damage by comet assay (tail DNA %, tail moment)",none,,,,positive
+pmid:21907728 | organophosphate pesticides | cholinesterase,pmid:21907728,organophosphate pesticides,acetylcholinesterase activity in workers vs controls,none,,,,positive
+pmid:21907728 | organophosphate pesticides | genotoxicity,pmid:21907728,organophosphate pesticides,"DNA damage (alkaline comet assay, tail % DNA)",none,,,,positive
+pmid:21992855 | endosulfan | childhood_cancer,pmid:21992855,endosulfan,acute haematological malignancy in children (mainly ALL),OR,7.5,,,positive
+pmid:22108250 | organophosphate pesticides | cholinesterase,pmid:22108250,organophosphate pesticides,acetylcholinesterase activity,none,,,,positive
+pmid:22108250 | organophosphate pesticides | genotoxicity,pmid:22108250,organophosphate pesticides,DNA damage by comet assay (tail moment),none,,,,positive
+pmid:22345990 | pesticides | genotoxicity,pmid:22345990,pesticides,DNA damage by comet assay (mean comet tail length; frequency of cells showing migration),none,,,,positive
+pmid:22899726 | beta-hch | dementia_cognitive,pmid:22899726,beta-HCH,Alzheimer's disease (blood levels in patients versus controls),none,,,,positive
+pmid:22899726 | dieldrin | dementia_cognitive,pmid:22899726,dieldrin,Alzheimer's disease (blood levels in patients versus controls),none,,,,positive
+pmid:22899726 | pp'-dde | dementia_cognitive,pmid:22899726,pp'-DDE,Alzheimer's disease (blood levels in patients versus controls),none,,,,positive
+pmid:22904031 | dieldrin | dementia_cognitive,pmid:22904031,dieldrin,Alzheimer's disease,OR,10.45,,,positive
+pmid:22904031 | β-hexachlorocyclohexane | dementia_cognitive,pmid:22904031,β-hexachlorocyclohexane,Alzheimer's disease,OR,11.38,,,positive
+pmid:22912943 | insecticides and pesticides | mnd,pmid:22912943,insecticides and pesticides,amyotrophic lateral sclerosis,OR,1.61,1.27,1.99,positive
+pmid:23424210 | pesticides | cholinesterase,pmid:23424210,pesticides,red blood cell acetylcholinesterase activity,none,,,,positive
+pmid:23621236 | pesticides | haem_cancer,pmid:23621236,pesticides,Non-Hodgkin lymphoma (lymphoma),OR,3.1,1.5,6.2,positive
+pmid:23636596 | mixture of pesticides | adult_function,pmid:23636596,mixture of pesticides,self-reported weakness in arms and legs (other self-reported symptoms not significant),none,,,,positive
+pmid:23636596 | mixture of pesticides | cholinesterase,pmid:23636596,mixture of pesticides,blood acetylcholinesterase activity post vs pre-season,none,,,,positive
+pmid:23636596 | mixture of pesticides | neuropathy,pmid:23636596,mixture of pesticides,motor and sensory nerve conduction velocity of the median nerve,none,,,,null
+pmid:23706883 | pesticides | cholinesterase,pmid:23706883,pesticides,blood acetylcholine esterase,none,,,,positive
+pmid:23706883 | pesticides | genotoxicity,pmid:23706883,pesticides,"buccal micronucleus, genotoxic and cell death parameters",correlation,0.597,,,positive
+pmid:23776322 | pesticides | cholinesterase,pmid:23776322,pesticides,plasma AChE and BChE activity (BChE mean 1.66 in exposed vs 3.87 in controls; AChE mean 2.51 in exposed),none,,,,positive
+pmid:23936093 | organophosphate pesticides | cholinesterase,pmid:23936093,organophosphate pesticides,Blood acetylcholinesterase (AChE) and butyrylcholinesterase (BChE) activity,none,,,,positive
+pmid:23936670 | dieldrin | parkinson,pmid:23936670,Dieldrin,Parkinson's disease,OR,2.09,1.41,3.11,positive
+pmid:23936670 | organochlorine pesticides | parkinson,pmid:23936670,organochlorine pesticides,"Parkinson's disease (number of OCPs present per person, PD vs controls)",none,,,,positive
+pmid:23936670 | pp′-dde | parkinson,pmid:23936670,pp′-DDE,Parkinson's disease,OR,1.22,0.95,1.57,null
+pmid:23936670 | β-hch | parkinson,pmid:23936670,β-HCH,Parkinson's disease,OR,2.56,1.68,3.91,positive
+pmid:24082509 | acetamiprid | cholinesterase,pmid:24082509,Acetamiprid,serum cholinesterase (SChE) of sprayers vs controls,none,,,,positive
+pmid:24082509 | chlorpyrifos | cholinesterase,pmid:24082509,Chlorpyrifos,serum cholinesterase (SChE) of sprayers vs controls,none,,,,positive
+pmid:24082509 | confidor | cholinesterase,pmid:24082509,Confidor,serum cholinesterase (SChE) of sprayers vs controls,none,,,,positive
+pmid:24082509 | ddvp | cholinesterase,pmid:24082509,DDVP,serum cholinesterase (SChE) of sprayers vs controls,none,,,,positive
+pmid:24082509 | leader | cholinesterase,pmid:24082509,Leader,serum cholinesterase (SChE) of sprayers vs controls,none,,,,null
+pmid:24082509 | matador | cholinesterase,pmid:24082509,Matador,serum cholinesterase (SChE) of sprayers vs controls,none,,,,null
+pmid:24082509 | monocrotophos | cholinesterase,pmid:24082509,Monocrotophos,serum cholinesterase (SChE) of sprayers vs controls,none,,,,positive
+pmid:24082509 | pesticides | cholinesterase,pmid:24082509,pesticides,"serum cholinesterase (SChE), all sprayer categories vs controls (ANOVA)",none,,,,positive
+pmid:24082509 | profenofos | cholinesterase,pmid:24082509,Profenofos,serum cholinesterase (SChE) of sprayers vs controls,none,,,,positive
+pmid:24082509 | rift | cholinesterase,pmid:24082509,Rift,serum cholinesterase (SChE) of sprayers vs controls,none,,,,positive
+pmid:24082509 | round up | cholinesterase,pmid:24082509,Round up,serum cholinesterase (SChE) of sprayers vs controls,none,,,,positive
+pmid:24082509 | topic | cholinesterase,pmid:24082509,Topic,serum cholinesterase (SChE) of sprayers vs controls,none,,,,null
+pmid:24240585 | alpha-hch | other_solid_cancer,pmid:24240585,alpha-HCH,urinary bladder cancer,none,,,,positive
+pmid:24240585 | beta-hch | other_solid_cancer,pmid:24240585,beta-HCH,urinary bladder cancer,none,,,,positive
+pmid:24240585 | gamma-hch | other_solid_cancer,pmid:24240585,gamma-HCH,urinary bladder cancer,none,,,,positive
+"pmid:24240585 | p,p'-ddt | other_solid_cancer",pmid:24240585,"p,p'-DDT",urinary bladder cancer,none,,,,positive
+pmid:24240585 | total hch | other_solid_cancer,pmid:24240585,total HCH,urinary bladder cancer,none,,,,positive
+pmid:24289558 | pesticides | haem_cancer,pmid:24289558,pesticides,leukemia,OR,0.5,0.2,1.3,null
+pmid:2430350 | combination of pesticides | cholinesterase,pmid:2430350,combination of pesticides,"whole blood, plasma and RBC cholinesterase activity",none,,,,positive
+pmid:2430350 | phorate | cholinesterase,pmid:2430350,phorate,whole blood and plasma cholinesterase activity,none,,,,positive
+pmid:24568495 | pesticides | childhood_cancer,pmid:24568495,pesticides,"exposure to pesticides during pregnancy; childhood leukaemia (ALL, AML)",none,,,,positive
+pmid:24584466 | beta-hch | dementia_cognitive,pmid:24584466,beta-HCH,Alzheimer disease,OR,2.064,1.373,3.102,positive
+pmid:24584466 | dieldrin | dementia_cognitive,pmid:24584466,dieldrin,Alzheimer disease,OR,2.086,1.224,3.555,positive
+pmid:25101650 | beta-hch | parkinson,pmid:25101650,beta-HCH,Parkinson's disease (levels in patients versus controls),none,,,,not_reported
+pmid:25101650 | dieldrin | parkinson,pmid:25101650,dieldrin,Parkinson's disease (levels in patients versus controls),none,,,,not_reported
+pmid:25101650 | pp'-dde | parkinson,pmid:25101650,pp'-DDE,Parkinson's disease (levels in patients versus controls),none,,,,not_reported
+pmid:25552849 | pesticides | cholinesterase,pmid:25552849,pesticides,RBC acetylcholinesterase level in pesticide-exposed farmers vs healthy controls,none,,,,positive
+pmid:25759745 | pesticides | genotoxicity,pmid:25759745,pesticides,micronucleated buccal mucosal cells per 1000 cells,none,,,,positive
+pmid:25839025 | pesticides | other_solid_cancer,pmid:25839025,pesticides,"non-melanoma skin cancer of the limbs, cultivators vs non-cultivators among registry patients",OR,,1.3651,6.164,positive
+pmid:26500412 | pesticides | cholinesterase,pmid:26500412,pesticides,serum cholinesterase level,none,,,,null
+pmid:26500412 | pesticides | neuropathy,pmid:26500412,pesticides,"symptoms of peripheral sensory neuropathy (tingling, burning/pricking pain in hands or feet); also monofilament sensory impairment",OR,6.66,2.53,17.51,positive
+pmid:2721470 | pesticides | genotoxicity,pmid:2721470,pesticides,total chromosomal aberrations in peripheral lymphocytes,none,,,,positive
+pmid:27580819 | pesticides | genotoxicity,pmid:27580819,pesticides,"micronuclei, nuclear bud, binucleate, karyorrhectic, pyknotic and karyolytic nuclei",none,,,,positive
+pmid:27688820 | organophosphorus pesticide | adult_function,pmid:27688820,organophosphorus pesticide,"Neuromuscular symptoms correlated with number of working years: superior distal muscle weakness, inferior distal muscle weakness, inferior proximal muscle weakness, hand tingling, foot tingling",correlation,,,,positive
+pmid:27688820 | organophosphorus pesticide | dementia_cognitive,pmid:27688820,organophosphorus pesticide,"Neuro-cognitive impairment on the Subjective Neurocognition Inventory: psychomotor speed, selective attention, divided attention, verbal memory, nonverbal memory, prospective memory, spatial functioning, initiative/energy, total",none,,,,positive
+pmid:27775440 | pesticides | genotoxicity,pmid:27775440,pesticides,"DNA damage (comet), micronuclei and chromosomal aberrations in lymphocytes and buccal cells",none,,,,positive
+pmid:29027484 | organochlorine pesticides | other_solid_cancer,pmid:29027484,organochlorine pesticides,urinary bladder cancer,none,,,,positive
+pmid:2911275 | pesticides | genotoxicity,pmid:2911275,pesticides,total chromosomal aberrations,none,,,,positive
+pmid:29512547 | lambda-cyhalothrin | neuropathy,pmid:29512547,lambda-cyhalothrin,"peripheral and facial nerve conduction, blink response, repetitive stimulation, evoked potentials",none,,,,mixed
+pmid:29576811 | dieldrin | other_solid_cancer,pmid:29576811,Dieldrin,"Epithelial ovarian cancer (ovarian tissue OCP level, cases vs controls)",none,,,,null
+pmid:29576811 | endosulfan-i | other_solid_cancer,pmid:29576811,Endosulfan-I,"Epithelial ovarian cancer (ovarian tissue OCP level, cases vs controls)",none,,,,positive
+pmid:29576811 | endosulfan-ii | other_solid_cancer,pmid:29576811,Endosulfan-II,"Epithelial ovarian cancer (ovarian tissue OCP level, cases vs controls)",none,,,,null
+pmid:29576811 | heptachlor | other_solid_cancer,pmid:29576811,Heptachlor,"Epithelial ovarian cancer (ovarian tissue OCP level, cases vs controls)",none,,,,positive
+pmid:29576811 | htea | other_solid_cancer,pmid:29576811,HTEA,"Epithelial ovarian cancer (ovarian tissue OCP level, cases vs controls)",none,,,,null
+pmid:29576811 | hteb | other_solid_cancer,pmid:29576811,HTEB,"Epithelial ovarian cancer (ovarian tissue OCP level, cases vs controls)",none,,,,positive
+"pmid:29576811 | o,p’-dde | other_solid_cancer",pmid:29576811,"o,p’-DDE","Epithelial ovarian cancer (ovarian tissue OCP level, cases vs controls)",none,,,,null
+"pmid:29576811 | p,p’-dde | other_solid_cancer",pmid:29576811,"p,p’-DDE","Epithelial ovarian cancer (ovarian tissue OCP level, cases vs controls)",none,,,,positive
+pmid:29576811 | α-hch | other_solid_cancer,pmid:29576811,α-HCH,"Epithelial ovarian cancer (ovarian tissue OCP level, cases vs controls)",none,,,,null
+pmid:29576811 | β-hch | other_solid_cancer,pmid:29576811,β-HCH,"Epithelial ovarian cancer (ovarian tissue OCP level, cases vs controls)",none,,,,positive
+pmid:30512980 | pesticides | cholinesterase,pmid:30512980,pesticides,AChE and BuChE activity (blood),none,,,,positive
+pmid:30575301 | atrazine | breast_cancer,pmid:30575301,atrazine,"anti-atrazine antibody titre, breast cancer (n=22) vs healthy household contacts (n=30)",none,,,,not_reported
+pmid:30575301 | atrazine | other_solid_cancer,pmid:30575301,atrazine,"anti-atrazine antibody titre, all cancers pooled (types in Table S1, not in text) vs healthy household contacts",none,,,,not_reported
+pmid:30575301 | carbendazim | other_solid_cancer,pmid:30575301,carbendazim,"anti-carbendazim antibody titre, all cancers pooled (types in Table S1, not in text) vs healthy household contacts",none,,,,not_reported
+pmid:30575301 | diuron | breast_cancer,pmid:30575301,diuron,"anti-diuron antibody titre, breast cancer (n=22) vs healthy household contacts (n=30)",none,,,,not_reported
+pmid:30575301 | diuron | other_solid_cancer,pmid:30575301,diuron,"anti-diuron antibody titre, all cancers pooled (types in Table S1, not in text) vs healthy household contacts",none,,,,not_reported
+pmid:31138404 | pesticides | cholinesterase,pmid:31138404,pesticides,erythrocyte AChE and plasma BChE activity,none,,,,positive
+pmid:31138404 | pesticides | genotoxicity,pmid:31138404,pesticides,"comet assay parameters (tail length, % DNA in tail, tail moment, olive tail moment)",none,,,,positive
+pmid:31326030 | pesticides | genotoxicity,pmid:31326030,pesticides,"DNA damage by comet assay (tail length, % tail DNA, Olive tail moment)",none,,,,positive
+pmid:31332866 | pesticides | adult_function,pmid:31332866,pesticides,"tingling, muscle pain, headache (listed with skin disease as adverse clinical outcomes)",none,,,,positive
+pmid:31332866 | pesticides | cholinesterase,pmid:31332866,pesticides,acetylcholinesterase activity,none,,,,positive
+pmid:31334182 | pesticides | cholinesterase,pmid:31334182,pesticides,serum cholinesterase (mean 3714.64 in cases vs 8086.36 in controls),none,,,,positive
+pmid:31569996 | beta-hch | other_solid_cancer,pmid:31569996,beta-HCH,epithelial ovarian cancer (cases vs controls),none,,,,positive
+pmid:31569996 | endosulfan-i | other_solid_cancer,pmid:31569996,endosulfan-I,epithelial ovarian cancer (cases vs controls),none,,,,positive
+pmid:31569996 | endosulfan-ii | other_solid_cancer,pmid:31569996,endosulfan-II,epithelial ovarian cancer (cases vs controls),none,,,,positive
+"pmid:31569996 | p,p'-dde | other_solid_cancer",pmid:31569996,"p,p'-DDE",epithelial ovarian cancer (cases vs controls),none,,,,positive
+"pmid:31569996 | p,p'-ddt | other_solid_cancer",pmid:31569996,"p,p'-DDT",epithelial ovarian cancer (cases vs controls),none,,,,positive
+pmid:31807478 | aldrin | breast_cancer,pmid:31807478,aldrin,"Breast cancer (age 40 or younger), case versus age-matched control; serum level",OR,1.052,0.851,1.299,null
+pmid:31807478 | alpha-hch | breast_cancer,pmid:31807478,alpha-HCH,"Breast cancer (age 40 or younger), case versus age-matched control; serum level",OR,1.275,0.940,1.730,null
+pmid:31807478 | beta-hch | breast_cancer,pmid:31807478,beta-HCH,"Breast cancer (age 40 or younger), case versus age-matched control; serum level",OR,4.153,2.355,7.326,positive
+pmid:31807478 | dieldrin | breast_cancer,pmid:31807478,dieldrin,"Breast cancer (age 40 or younger), case versus age-matched control; serum level",OR,11.739,3.927,35.092,positive
+pmid:31807478 | endosulfan-1 | breast_cancer,pmid:31807478,endosulfan-1,"Breast cancer (age 40 or younger), case versus age-matched control; serum level",OR,1.771,0.793,3.953,null
+pmid:31807478 | endosulfan-2 | breast_cancer,pmid:31807478,endosulfan-2,"Breast cancer (age 40 or younger), case versus age-matched control; serum level",OR,1.598,0.944,2.705,null
+pmid:31807478 | gamma-hch | breast_cancer,pmid:31807478,gamma-HCH,"Breast cancer (age 40 or younger), case versus age-matched control; serum level",OR,1.380,0.871,2.188,null
+pmid:31807478 | heptachlor | breast_cancer,pmid:31807478,heptachlor,"Breast cancer (age 40 or younger), case versus age-matched control; serum level",OR,3.138,1.762,5.587,positive
+pmid:31807478 | methoxychlor | breast_cancer,pmid:31807478,methoxychlor,"Breast cancer (age 40 or younger), case versus age-matched control; serum level",OR,1.828,0.782,4.272,null
+"pmid:31807478 | p,p'-ddd | breast_cancer",pmid:31807478,"p,p'-DDD","Breast cancer (age 40 or younger), case versus age-matched control; serum level",OR,1.724,0.604,4.920,null
+"pmid:31807478 | p,p'-dde | breast_cancer",pmid:31807478,"p,p'-DDE","Breast cancer (age 40 or younger), case versus age-matched control; serum level",OR,8.814,3.434,22.622,positive
+"pmid:31807478 | p,p'-ddt | breast_cancer",pmid:31807478,"p,p'-DDT","Breast cancer (age 40 or younger), case versus age-matched control; serum level",OR,1.163,0.839,1.613,null
+pmid:3190448 | fenthion | cholinesterase,pmid:3190448,fenthion,serum acetylcholinesterase,none,,,,not_reported
+pmid:3190448 | fenthion | neuropathy,pmid:3190448,fenthion,"peroneal motor conduction velocity, median and peroneal terminal motor latency, F minimal latency, H reflex latency, repetitive muscle activity (EMG synapse testing)",none,,,,not_reported
+pmid:31929142 | beta-hch | other_solid_cancer,pmid:31929142,beta-HCH,prostate cancer (higher level in PCa group than BPH controls),none,,,,positive
+pmid:31929142 | chlorpyrifos | other_solid_cancer,pmid:31929142,chlorpyrifos,prostate cancer (higher level in PCa group than BPH controls),none,,,,positive
+pmid:31929142 | fenvalerate | other_solid_cancer,pmid:31929142,fenvalerate,prostate cancer (higher level in PCa group than BPH controls),none,,,,positive
+pmid:31929142 | malathion | other_solid_cancer,pmid:31929142,malathion,prostate cancer (higher level in PCa group than BPH controls),none,,,,positive
+pmid:32167062 | insecticide | adult_function,pmid:32167062,insecticide,Neurological diseases/disorders (40/4641 in Stratum I vs 36/4665 in Stratum II),none,,,,null
+pmid:32167062 | insecticide | neurodevelopment,pmid:32167062,insecticide,Mental growth retardation (9/4641 in Stratum I vs 1/4665 in Stratum II),none,,,,positive
+pmid:32167062 | insecticide | other_solid_cancer,pmid:32167062,insecticide,Neoplasm/Cancer (12/4641 in Stratum I vs 2/4665 in Stratum II),none,,,,positive
+pmid:32562175 | pesticides | genotoxicity,pmid:32562175,pesticides,"DNA damage parameters (alkaline comet assay), exposed workers vs controls",none,,,,positive
+pmid:32643432 | pesticides | genotoxicity,pmid:32643432,pesticides,"DNA damage parameters (alkaline comet assay), exposed workers vs controls",none,,,,positive
+pmid:33049096 | pesticides | genotoxicity,pmid:33049096,pesticides,chromosomal aberrations in peripheral blood lymphocytes,none,,,,positive
+pmid:33320798 | organophosphate pesticides | cholinesterase,pmid:33320798,organophosphate pesticides,inhibition of acetylcholinesterase activity in farm women and children,none,,,,positive
+pmid:33350548 | pesticides | cholinesterase,pmid:33350548,pesticides,"acetylcholinesterase activity in maternal blood and cord blood (LBW and NBW groups, TGW vs housewives)",none,,,,mixed
+pmid:33551103 | pesticides | genotoxicity,pmid:33551103,pesticides,DNA damage (comet tail length) by genotype within exposed workers,none,,,,not_reported
+pmid:33639072 | alpha-hch | breast_cancer,pmid:33639072,alpha-HCH,"Extracapsular spread; disease stage (early vs locally advanced), within breast cancer cases",none,,,,mixed
+pmid:33639072 | endosulfan-ii | breast_cancer,pmid:33639072,endosulfan-II,Breast cancer vs fibroadenoma (tissue levels),none,,,,positive
+"pmid:33639072 | p,p'-ddd | breast_cancer",pmid:33639072,"p,p'-DDD",Breast cancer vs fibroadenoma (tissue levels),none,,,,positive
+"pmid:33639072 | p,p'-ddt | breast_cancer",pmid:33639072,"p,p'-DDT",Breast cancer vs fibroadenoma (tissue levels),none,,,,positive
+pmid:33894333 | pesticides | parkinson,pmid:33894333,pesticides,Parkinson's disease,none,,,,positive
+pmid:33951636 | pesticides | parkinson,pmid:33951636,pesticides,Parkinson's disease,none,,,,null
+pmid:3410481 | pesticides | genotoxicity,pmid:3410481,pesticides,Chromosomal aberrations and sister chromatid exchanges,none,,,,positive
+pmid:34520748 | organochlorine pesticides | genotoxicity,pmid:34520748,organochlorine pesticides,"Comet assay olive tail moment and tail full length in maternal and cord blood, preterm vs term",none,,,,positive
+pmid:3464342 | pesticides | childhood_cancer,pmid:3464342,pesticides,Leukaemic cell karyotype,none,,,,null
+pmid:35991194 | pesticides | cholinesterase,pmid:35991194,pesticides,blood cholinesterase level by duration of work and by method of spraying,none,,,,mixed
+pmid:3653064 | pesticides | genotoxicity,pmid:3653064,pesticides,"chromatid breaks and gaps (significant increase); satellite associations (high frequency), peripheral blood chromosomes",none,,,,positive
+pmid:36584091 | pesticides | cholinesterase,pmid:36584091,pesticides,blood acetylcholinesterase activity in spraying farmers vs healthy controls,none,,,,not_reported
+pmid:36796556 | delta-hexachlorocyclohexane (dhch) | breast_cancer,pmid:36796556,delta-hexachlorocyclohexane (dHCH),Breast cancer (higher blood level in cases vs healthy controls),none,,,,positive
+pmid:36796556 | endosulfan ii | breast_cancer,pmid:36796556,endosulfan II,Breast cancer (higher blood level in cases vs healthy controls),none,,,,positive
+pmid:36796556 | heptachlor epoxide a (htea) | breast_cancer,pmid:36796556,heptachlor epoxide A (HTEA),Breast cancer (higher blood level in cases vs healthy controls),none,,,,positive
+"pmid:36796556 | p',p' dichloro diphenyl trichloroethane (ddt) | breast_cancer",pmid:36796556,"p',p' dichloro diphenyl trichloroethane (DDT)",Breast cancer (higher blood level in cases vs healthy controls),none,,,,positive
+pmid:36796556 | p'p' dichloro diphenyl dichloroethane (ddd) | breast_cancer,pmid:36796556,p'p' dichloro diphenyl dichloroethane (DDD),Breast cancer (higher blood level in cases vs healthy controls),none,,,,positive
+pmid:37026139 | pesticides | cholinesterase,pmid:37026139,pesticides,serum acetylcholinesterase activity per year of exposure duration among workers not using PPE,beta,-95.57,,,positive
+pmid:37245816 | pesticides | cholinesterase,pmid:37245816,pesticides,"acetylcholinesterase level (21.58 versus 24.13 U/mL, cases versus controls)",none,,,,positive
+pmid:37245816 | pesticides | dementia_cognitive,pmid:37245816,pesticides,Alzheimer's disease (correlation of pesticide concentration and low AChE with symptoms),none,,,,positive
+pmid:37245816 | pesticides | parkinson,pmid:37245816,pesticides,Parkinson's disease (correlation of pesticide concentration and low AChE with symptoms),none,,,,positive
+pmid:37322018 | pesticides | breast_cancer,pmid:37322018,pesticides,breast cancer,none,,,,positive
+pmid:37322018 | pesticides | genotoxicity,pmid:37322018,pesticides,"DNA strand breaks (comet assay) and chromosomal aberrations (1qh+, 14pstk+, 15pstk+) in patients exposed more than 15 years",none,,,,positive
+pmid:37508933 | pesticides | parkinson,pmid:37508933,pesticides,"PD severity in pesticide-exposed vs non-exposed PD: UPDRS total (parts I-III), motor scale (items 18-31), Hoehn and Yahr stage",none,,,,null
+pmid:37962435 | pesticides | genotoxicity,pmid:37962435,pesticides,"comet assay DNA migration (total comet DNA migration, frequency of cells with DNA migration, tail length) by genotype",none,,,,not_reported
+pmid:38019237 | pesticides | breast_cancer,pmid:38019237,pesticides,"breast cancer (farm vs non-farm workers, GSTT1 null genotype)",OR,4.04,1.249,13.07,positive
+pmid:38019237 | pesticides | genotoxicity,pmid:38019237,pesticides,serum 8-hydroxy-2'-deoxyguanosine (oxidative DNA damage),none,,,,positive
+pmid:38019237 | pesticides | haem_cancer,pmid:38019237,pesticides,"leukaemia and lymphoma (farm vs non-farm workers, GSTT1 null genotype)",OR,5.34,1.805,15.826,positive
+pmid:38642639 | cholinesterase-inhibiting pesticides | cholinesterase,pmid:38642639,cholinesterase-inhibiting pesticides,"blood acetylcholinesterase activity, by exposure duration (>10 years)",none,,,,positive
+pmid:38691483 | organophosphate | parkinson,pmid:38691483,organophosphate,Parkinson's disease,none,,,,positive
+pmid:39040553 | pesticides | cholinesterase,pmid:39040553,pesticides,"Blood acetylcholinesterase activity (U/mL), exposed vs control",none,,,,positive
+pmid:39436919 | acephate | genotoxicity,pmid:39436919,acephate,"Serum 8-OHdG vs plasma acephate residue (paired t-test, leukaemia farm workers)",none,,,,null
+pmid:39436919 | chlorpyrifos | genotoxicity,pmid:39436919,chlorpyrifos,"Serum 8-OHdG vs plasma chlorpyrifos residue (Pearson, n=180)",correlation,0.082,,,null
+pmid:39436919 | dimethoate | genotoxicity,pmid:39436919,dimethoate,"Serum 8-OHdG vs plasma dimethoate residue (paired t-test, leukaemia farm workers)",none,,,,not_reported
+pmid:39436919 | ethion | genotoxicity,pmid:39436919,ethion,"Serum 8-OHdG vs plasma ethion residue (Pearson, n=180)",correlation,0.139,,,null
+pmid:39436919 | fenitrothion | genotoxicity,pmid:39436919,fenitrothion,"Serum 8-OHdG vs plasma fenitrothion residue (Pearson, n=180)",correlation,-0.11,,,null
+pmid:39436919 | fenobucarb | genotoxicity,pmid:39436919,fenobucarb,"Serum 8-OHdG vs plasma fenobucarb residue (Pearson, n=180)",correlation,-0.079,,,null
+pmid:39436919 | malathion | genotoxicity,pmid:39436919,malathion,"Serum 8-OHdG vs plasma malathion residue (Pearson, n=180)",correlation,0.002,,,null
+pmid:39436919 | pesticides | genotoxicity,pmid:39436919,pesticides,Serum 8-OHdG in farm workers vs non-farm workers and healthy controls,none,,,,positive
+pmid:39436919 | pirimiphos | genotoxicity,pmid:39436919,pirimiphos,"Serum 8-OHdG vs plasma pirimiphos residue (paired t-test, leukaemia and lymphoma farm workers)",none,,,,not_reported
+pmid:39436919 | profenofos | genotoxicity,pmid:39436919,profenofos,"Serum 8-OHdG vs plasma profenofos residue (farm workers with the three cancers, n=180)",correlation,0.197,,,positive
+pmid:39436919 | quinalphos | genotoxicity,pmid:39436919,quinalphos,"Serum 8-OHdG vs plasma quinalphos residue (Pearson, n=180; paired t-test in leukaemia and lymphoma)",none,,,,mixed
+pmid:40174388 | endosulfan-ii | breast_cancer,pmid:40174388,Endosulfan-II,breast cancer (cases vs benign breast disease controls),OR,1.3,,,positive
+pmid:40174388 | o'p'ddt | breast_cancer,pmid:40174388,o'p'DDT,breast cancer (cases vs benign breast disease controls),none,,,,positive
+pmid:40174388 | p'p' ddd | breast_cancer,pmid:40174388,p'p' DDD,breast cancer (cases vs benign breast disease controls),none,,,,positive
+pmid:40174388 | p'p'ddt | breast_cancer,pmid:40174388,p'p'DDT,breast cancer (cases vs benign breast disease controls),OR,2.7,,,positive
+pmid:40174388 | γhch | breast_cancer,pmid:40174388,γHCH,breast cancer (cases vs benign breast disease controls),none,,,,positive
+pmid:40741694 | pesticide/insecticide/fungicide | parkinson,pmid:40741694,pesticide/insecticide/fungicide,Parkinson's disease,OR,1.67,1.41,1.99,positive
+pmid:40828229 | endosulfan ii | childhood_cancer,pmid:40828229,endosulfan II,malignant haematological disorders in children (bone marrow endosulfan II),none,,,,inverse
+pmid:40828229 | total hexachlorocyclohexane | childhood_cancer,pmid:40828229,total hexachlorocyclohexane,malignant haematological disorders in children (serum total HCH; beta-HCH same direction),none,,,,inverse
+pmid:40828229 | total ocps | childhood_cancer,pmid:40828229,total OCPs,malignant haematological disorders in children (serum and bone marrow total OCPs),none,,,,positive
+pmid:40887174 | pesticides | genotoxicity,pmid:40887174,pesticides,DNA damage,none,,,,not_reported
+pmid:41296574 | pesticides | cholinesterase,pmid:41296574,pesticides,RBC acetylcholinesterase and plasma butyrylcholinesterase (cases by category vs controls),none,,,,null
+pmid:41296574 | pesticides | dementia_cognitive,pmid:41296574,pesticides,"screen-positive case on the neurological screening (cognitive impairment, alone or with other conditions, or possible movement disorder); composite case definition",OR,2.89,1.43,5.84,positive
+pmid:41341479 | organophosphates | genotoxicity,pmid:41341479,organophosphates,"micronuclei, karyorrhexis, karyolysis, binucleation and pyknosis in exfoliated buccal cells",none,,,,mixed
+pmid:41455010 | pesticide exposure | breast_cancer,pmid:41455010,pesticide exposure,breast cancer in all women,OR,2.5,1.4,4.2,positive
+pmid:41459846 | aminomethyl phosphonic acid | other_solid_cancer,pmid:41459846,Aminomethyl Phosphonic Acid,Oesophageal squamous cell carcinoma,none,,,,null
+pmid:41459846 | chlorpyriphos | other_solid_cancer,pmid:41459846,Chlorpyriphos,Oesophageal squamous cell carcinoma,none,,,,null
+pmid:41459846 | dimethylphosphate (dmp) | other_solid_cancer,pmid:41459846,Dimethylphosphate (DMP),Oesophageal squamous cell carcinoma,OR,5.41,1.42,20.67,positive
+pmid:41459846 | methamidophos (acephate) | other_solid_cancer,pmid:41459846,Methamidophos (Acephate),Oesophageal squamous cell carcinoma,none,,,,null
+pmid:41459846 | pesticides | other_solid_cancer,pmid:41459846,pesticides,Oesophageal squamous cell carcinoma,OR,1.38,1.01,1.89,positive
+pmid:41945954 | aldrin | other_solid_cancer,pmid:41945954,Aldrin,"ovarian cancer (cases vs controls), blood residue detection",OR,0.16,0.01,1.57,null
+pmid:41945954 | alpha hch | other_solid_cancer,pmid:41945954,Alpha HCH,"ovarian cancer (cases vs controls), blood residue detection",OR,0.39,0.01,10.3,null
+pmid:41945954 | atrazine | other_solid_cancer,pmid:41945954,Atrazine,"ovarian cancer (cases vs controls), blood residue detection",OR,8.3,0.8,83.2,null
+pmid:41945954 | beta hch | other_solid_cancer,pmid:41945954,Beta HCH,"ovarian cancer (cases vs controls), blood residue detection",OR,0.37,0.09,1.4,null
+pmid:41945954 | chlordane | other_solid_cancer,pmid:41945954,Chlordane,"ovarian cancer (cases vs controls), blood residue detection",OR,4.4,0.16,116.9,null
+pmid:41945954 | chlorobenzilate | other_solid_cancer,pmid:41945954,Chlorobenzilate,"ovarian cancer (cases vs controls), blood residue detection",OR,12.0,0.5,252.7,null
+pmid:41945954 | chlorpyrifos | other_solid_cancer,pmid:41945954,Chlorpyrifos,"ovarian cancer (cases vs controls), blood residue detection",OR,0.12,0.02,0.57,inverse
+pmid:41945954 | ddd | other_solid_cancer,pmid:41945954,DDD,"ovarian cancer (cases vs controls), blood residue detection",OR,0.37,0.079,1.76,null
+pmid:41945954 | dde | other_solid_cancer,pmid:41945954,DDE,"ovarian cancer (cases vs controls), blood residue detection",OR,6.39,1.35,30.3,positive
+pmid:41945954 | ddt | other_solid_cancer,pmid:41945954,DDT,"ovarian cancer (cases vs controls), blood residue detection",OR,0.1,0.01,0.44,inverse
+pmid:41945954 | delta hch | other_solid_cancer,pmid:41945954,Delta HCH,"ovarian cancer (cases vs controls), blood residue detection",OR,1.2,0.07,21.9,null
+pmid:41945954 | dieldrin | other_solid_cancer,pmid:41945954,Dieldrin,"ovarian cancer (cases vs controls), blood residue detection",OR,0.19,0.01,7.4,null
+pmid:41945954 | dimethoate | other_solid_cancer,pmid:41945954,Dimethoate,"ovarian cancer (cases vs controls), blood residue detection",OR,0.44,0.03,5.88,null
+pmid:41945954 | endosulphan | other_solid_cancer,pmid:41945954,Endosulphan,"ovarian cancer (cases vs controls), blood residue detection",OR,0.9,0.23,3.4,null
+pmid:41945954 | endrin | other_solid_cancer,pmid:41945954,Endrin,"ovarian cancer (cases vs controls), blood residue detection",OR,2.2,0.5,9.4,null
+pmid:41945954 | ethion | other_solid_cancer,pmid:41945954,Ethion,"ovarian cancer (cases vs controls), blood residue detection",OR,6.29,1.37,28.8,positive
+pmid:41945954 | fenitrothion | other_solid_cancer,pmid:41945954,Fenitrothion,"ovarian cancer (cases vs controls), blood residue detection",OR,4.5,0.9,23.13,null
+pmid:41945954 | gamma hch | other_solid_cancer,pmid:41945954,Gamma HCH,"ovarian cancer (cases vs controls), blood residue detection",OR,3.96,0.1,104.0,null
+pmid:41945954 | heptachlor | other_solid_cancer,pmid:41945954,Heptachlor,"ovarian cancer (cases vs controls), blood residue detection",OR,1.2,0.1,10.2,null
+pmid:41945954 | hexachlorobenzene | other_solid_cancer,pmid:41945954,Hexachlorobenzene,"ovarian cancer (cases vs controls), blood residue detection",OR,0.05,0.003,1.11,null
+pmid:41945954 | malaoxon | other_solid_cancer,pmid:41945954,Malaoxon,"ovarian cancer (cases vs controls), blood residue detection",OR,5.8,0.21,157.5,null
+pmid:41945954 | malathion | other_solid_cancer,pmid:41945954,Malathion,"ovarian cancer (cases vs controls), blood residue detection",OR,0.18,0.01,1.75,null
+pmid:41945954 | methoxychlor | other_solid_cancer,pmid:41945954,Methoxychlor,"ovarian cancer (cases vs controls), blood residue detection",OR,0.46,0.07,2.7,null
+pmid:41945954 | monocrotophos | other_solid_cancer,pmid:41945954,Monocrotophos,"ovarian cancer (cases vs controls), blood residue detection",OR,1.2,0.06,21.2,null
+pmid:41945954 | paraoxon methyl | other_solid_cancer,pmid:41945954,Paraoxon methyl,"ovarian cancer (cases vs controls), blood residue detection",OR,2.4,0.18,31.5,null
+pmid:41945954 | parathion methyl | other_solid_cancer,pmid:41945954,Parathion methyl,"ovarian cancer (cases vs controls), blood residue detection",OR,16.2,0.8,325,null
+pmid:41945954 | pesticides | other_solid_cancer,pmid:41945954,pesticides,"ovarian cancer (cases vs controls), blood residue detection",OR,6.7,1.4,32.7,positive
+pmid:41945954 | phorate sulfone | other_solid_cancer,pmid:41945954,Phorate sulfone,"ovarian cancer (cases vs controls), blood residue detection",OR,2.8,0.1,74.5,null
+pmid:41945954 | phorate sulfoxide | other_solid_cancer,pmid:41945954,Phorate sulfoxide,"ovarian cancer (cases vs controls), blood residue detection",OR,0.1,0.01,1.84,null
+pmid:41945954 | phorate | other_solid_cancer,pmid:41945954,Phorate,"ovarian cancer (cases vs controls), blood residue detection",OR,2.8,0.1,74.5,null
+pmid:41945954 | phosphamidon | other_solid_cancer,pmid:41945954,Phosphamidon,"ovarian cancer (cases vs controls), blood residue detection",OR,0.06,0.003,1.36,null
+pmid:41945954 | vinclozolin | other_solid_cancer,pmid:41945954,Vinclozolin,"ovarian cancer (cases vs controls), blood residue detection",OR,4.4,0.16,116.9,null
+pmid:42429530 | pesticide use | cholinesterase,pmid:42429530,pesticide use,red blood cell cholinesterase levels by pesticide use,none,,,,null
+pmid:7080077 | pesticides | cholinesterase,pmid:7080077,pesticides,serum cholinesterase activity,none,,,,positive
+pmid:7251184 | ddt | neuropathy,pmid:7251184,DDT,abnormal nerve conduction (a few DDT sprayers; no comparison given),none,,,,not_reported
+pmid:7691758 | total hch | adult_function,pmid:7691758,total HCH,neurological symptoms related to intensity of exposure,none,,,,positive
+pmid:7729854 | organophosphorus compounds | cholinesterase,pmid:7729854,organophosphorus compounds,serum pseudocholinesterase activity,none,,,,positive
+pmid:7729854 | organophosphorus compounds | neuropathy,pmid:7729854,organophosphorus compounds,peripheral neuropathy,none,,,,positive
+title:associationofpesticideusewithcognitioninagingcommunitydwellingruraladultsinsouthindia:2024 | pesticides | dementia_cognitive,title:associationofpesticideusewithcognitioninagingcommunitydwellingruraladultsinsouthindia:2024,pesticides,Cognitive performance scores in all domains (COGNITO),none,,,,null

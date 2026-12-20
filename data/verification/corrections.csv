@@ -1,0 +1,4 @@
+record_id,field,primary,verifier,decision,reason
+pmid:1349226 | methomyl | cholinesterase,direction,not_reported,positive (authors report significant changes in plasma cholinesterase after 5 d methomyl exposure; no interval printed; direction of the change not stated),not_reported,"direction of the change is not stated; positive would be inferred, so not applied"
+pmid:15820732 | gamma-hch | breast_cancer,direction,positive,mixed,mixed,abstract states higher in cases in blood and higher in controls in tumour tissue: opposite directions
+pmid:21584215 | pesticides | other_solid_cancer,direction,inverse,"positive (authors read the case/control OR=0.28, no CI printed, as 'point[ing] the finger of suspicion toward the link between pesticides and brain cancer')",inverse,"printed OR is below 1 and no interval is printed, so the estimate's direction decides (inverse); authors' wording conflicts, flagged"

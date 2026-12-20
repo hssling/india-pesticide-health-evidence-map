@@ -1,0 +1,34 @@
+record_id,paper,pesticide_as_named,outcome_text,effect_measure,estimate,ci_low,ci_high,direction
+doi:10.1080/02772248.2010.484252 | pesticides | cholinesterase,doi:10.1080/02772248.2010.484252,pesticides,acetylcholinesterase and butyrylcholinesterase activity (decreased),none,,,,positive
+doi:10.1080/02772248.2010.496587 | pesticides | cholinesterase,doi:10.1080/02772248.2010.496587,pesticides,acetylcholinesterase and butyrylcholinesterase activity (significantly reduced),none,,,,positive
+doi:10.1080/02772248.2010.496587 | pesticides | neuropathy,doi:10.1080/02772248.2010.496587,pesticides,motor and sensory nerve conduction deficits,none,,,,positive
+doi:10.1080/09751270.2013.11885210 | pesticides | genotoxicity,doi:10.1080/09751270.2013.11885210,pesticides,micronucleated and binucleated cells in buccal epithelial cells,none,,,,positive
+doi:10.1200/jgo.18.76300 | beta-hch | breast_cancer,doi:10.1200/jgo.18.76300,beta-HCH,breast cancer risk in young women,none,,,,positive
+doi:10.1200/jgo.18.76300 | dieldrin | breast_cancer,doi:10.1200/jgo.18.76300,dieldrin,breast cancer risk in young women,none,,,,positive
+doi:10.1200/jgo.18.76300 | heptachlor | breast_cancer,doi:10.1200/jgo.18.76300,heptachlor,breast cancer risk in young women,none,,,,positive
+"doi:10.1200/jgo.18.76300 | p,p'-dde | breast_cancer",doi:10.1200/jgo.18.76300,"p,p'-DDE",breast cancer risk in young women,none,,,,positive
+doi:10.1353/cye.2005.0060 | pesticides | neurodevelopment,doi:10.1353/cye.2005.0060,pesticides,"developmental task performance (memory, stamina, analytical, motor, tactile perception)",none,,,,positive
+doi:10.18203/2349-3259.ijct20150593 | organophosphorus pesticides | genotoxicity,doi:10.18203/2349-3259.ijct20150593,organophosphorus pesticides,urinary 8-OHdG (umol/mol creatinine),none,,,,positive
+doi:10.22438/jeb/38/2/ms-188 | pesticides | adult_function,doi:10.22438/jeb/38/2/ms-188,pesticides,"nervous system symptoms: dizziness, headache and convulsions (25/52 sprayers vs 1/30 controls)",none,,,,positive
+doi:10.22438/jeb/38/2/ms-188 | pesticides | cholinesterase,doi:10.22438/jeb/38/2/ms-188,pesticides,blood acetylcholinesterase and butyrylcholinesterase activity (AChE 411.95 vs 559.38 IU/L; BChE 270.97 vs 414.79 IU/L),none,,,,positive
+doi:10.31901/24566330.2002/02.01.05 | baytex-1000 | genotoxicity,doi:10.31901/24566330.2002/02.01.05,Baytex-1000,mitotic index; chromosome aberrations; sister chromatid exchanges; satellite associations,none,,,,positive
+doi:10.31901/24566330.2011/11.02.06 | pesticides | genotoxicity,doi:10.31901/24566330.2011/11.02.06,pesticides,"comet assay DNA damage (comet length, tail length, tail area, percent DNA in tail, tail moment, olive tail moment)",none,,,,positive
+doi:10.3923/ajb.2012.37.45 | organophosphorus | cholinesterase,doi:10.3923/ajb.2012.37.45,organophosphorus,blood acetylcholinesterase activity,none,,,,positive
+doi:10.4103/ijnpnd.ijnpnd_48_18 | pesticides | adult_function,doi:10.4103/ijnpnd.ijnpnd_48_18,pesticides,"tingling (32.3%), tremor (23%), trouble in walking (8%)",none,,,,not_reported
+doi:10.4103/ijnpnd.ijnpnd_48_18 | pesticides | dementia_cognitive,doi:10.4103/ijnpnd.ijnpnd_48_18,pesticides,memory problems (29.4%),none,,,,not_reported
+doi:10.4103/srmjrds.srmjrds_74_17 | pesticides | genotoxicity,doi:10.4103/srmjrds.srmjrds_74_17,pesticides,micronuclei count in buccal cells,none,,,,positive
+doi:10.4172/2476-2067.1000106 | pesticides | cholinesterase,doi:10.4172/2476-2067.1000106,pesticides,serum acetyl cholinesterase activity declined in sprayers,none,,,,positive
+doi:10.5530/ijmedph.2.2011.5 | organophosphorous insecticides | cholinesterase,doi:10.5530/ijmedph.2.2011.5,organophosphorous insecticides,cholinesterase activity,none,,,,not_reported
+doi:10.5958/0973-9130.2019.00290.1 | pesticides | cholinesterase,doi:10.5958/0973-9130.2019.00290.1,pesticides,serum AChE,none,,,,positive
+pmid:1719409 | pesticides | genotoxicity,pmid:1719409,pesticides,total chromosomal aberrations (increased in male applicators); mitotic index (decreased),none,,,,positive
+pmid:1879405 | pesticides | genotoxicity,pmid:1879405,pesticides,"sister chromatid exchanges (frequency), mitotic index, cell cycle delay",none,,,,positive
+pmid:23105387 | pesticides | cholinesterase,pmid:23105387,pesticides,serum cholinesterase,mean_difference,,,,positive
+pmid:2739682 | pesticides | genotoxicity,pmid:2739682,pesticides,"sister-chromatid exchanges, cell kinetics, mitotic index",none,,,,positive
+pmid:28115022 | total op residues | cholinesterase,pmid:28115022,total OP residues,plasma acetylcholinesterase (AChE) activity vs total plasma OP residues; also direct vs indirect exposure groups (rank-sum),correlation,0.04,,,null
+pmid:3983971 | fenthion | cholinesterase,pmid:3983971,fenthion,serum acetylcholinesterase and butyrylcholinesterase levels,none,,,,positive
+pmid:469178 | pesticides | cholinesterase,pmid:469178,pesticides,plasma and RBC cholinesterase activity,none,,,,positive
+pmid:6470423 | phorate | cholinesterase,pmid:6470423,phorate,"plasma cholinesterase activity (55% depression at week 1, 71% at week 2 vs pre-exposure)",none,,,,positive
+pmid:6501005 | ddt | dementia_cognitive,pmid:6501005,DDT,intelligence quotient; memory quotient; Bender visuomotor Gestalt test (visuomotor function) vs controls and vs serum total DDT,none,,,,mixed
+pmid:8082605 | fenthion | cholinesterase,pmid:8082605,fenthion,serum AChE level (27% lower in exposed vs controls),none,,,,positive
+pmid:8082605 | fenthion | dementia_cognitive,pmid:8082605,fenthion,"cognitive psychometry (Benton visual retention, memory quotient, Alexander Passalong test) and P3 event related potentials (latency significant, amplitude not)",none,,,,positive
+pmid:8719171 | pesticides | adult_function,pmid:8719171,pesticides,symptoms pertaining to CNS,none,,,,positive
