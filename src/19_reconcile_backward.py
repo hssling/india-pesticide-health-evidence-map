@@ -59,6 +59,10 @@ FILES = {"paper_status": OUT / "paper_status_backward.csv", "records": OUT / "re
          "normalisation": OUTPUTS / "log_normalisation_backward.csv", "log": OUT / "adjudication_log_backward.csv"}
 
 
+SOURCES_COLUMNS = ["paper", "id_kind", "pubmed_address", "openalex_address", "basis", "checked_on"]
+# ^ `data/extraction/india_basis_backward_sources.csv`: for every paper that needed a basis, WHERE a recorded Indian address came from (a category, never the address text) and what
+#   the basis became (`none` = held). A table of its own because `pem.indiabasis.TABLE_COLUMNS` is strict and `09_reconcile` reads `india_basis_backward.csv` through it.
+
 EXTRA_EXCLUSION_CODES = ("no_pesticide_exposure",)       # standing rule 21 and DEV-4: the tenth exclusion reason, which the arm's adjudicators used for four papers
 
 
@@ -143,8 +147,13 @@ def question_for(state, has_pmid, routing="") -> str:
 
 
 def build_basis(root, checked_on=None):
+    """(the india-basis table, the hold table, the address-source table) of the arm and its top-up; nothing is written."""
     with arm_vocabulary():
         return _build_basis(root, checked_on)
+
+
+def sources_path(root, suffix="_backward") -> Path:
+    return Path(root) / OUT / f"india_basis{suffix}_sources.csv"
 
 
 def _build_basis(root, checked_on=None):
@@ -156,7 +165,7 @@ def _build_basis(root, checked_on=None):
     pmids = [p[5:] for frame in blocked.values() for p in frame["paper"] if p.startswith("pmid:")]
     xml = pubmed_file(root, pmids) if pmids else b"<PubmedArticleSet/>"
     records, hits = indiabasis.pubmed_records(xml), armbasis.affiliation_hits(xml, terms)
-    table, held = [], []
+    table, held, sources = [], [], []
     signals, blank_with_basis = {}, []
     for source, rows, names in per_round:
         kept = pd.read_csv(root / names.records, dtype=str, keep_default_na=False)
@@ -182,6 +191,8 @@ def _build_basis(root, checked_on=None):
                 stored = root / names.fulltext_base / "text" / f"{fulltext._file_name(paper)}.txt"
                 text = stored.read_text(encoding="utf-8") if stored.exists() else None
             found = armbasis.derive_arm(record, terms, text, indian_address)
+            sources.append({"paper": paper, "id_kind": "pmid" if paper.startswith("pmid:") else "no_pmid", "pubmed_address": "yes" if pubmed_address else "no",
+                            "openalex_address": "yes" if signals[source].get(paper) == "india" else "no", "basis": found[0] if found else "none", "checked_on": checked_on})
             if found is None:
                 held.append({"paper": paper, "state": state, "decision": armhold.DECISION, "reason": armhold.REASON,
                              "author_question": question_for(state, paper.startswith("pmid:")), "checked_on": checked_on})
@@ -195,13 +206,14 @@ def _build_basis(root, checked_on=None):
         if result is None or result["adjudicate"]:
             held.append({"paper": row["paper"], "state": "eligibility_blank_rule_cannot_decide", "decision": armhold.DECISION, "reason": armhold.REASON,
                          "author_question": question_for("eligibility_blank_rule_cannot_decide", True, result["reason"] if result else "rule error"), "checked_on": checked_on})
-    return (pd.DataFrame(table, columns=indiabasis.TABLE_COLUMNS), pd.DataFrame(held, columns=armhold.TABLE_COLUMNS))
+    return (pd.DataFrame(table, columns=indiabasis.TABLE_COLUMNS), pd.DataFrame(held, columns=armhold.TABLE_COLUMNS),
+            pd.DataFrame(sources, columns=SOURCES_COLUMNS).sort_values("paper").reset_index(drop=True))
 
 
 def write_basis(root=ROOT, checked_on=None):
     """Write the arm's india-basis table and hold table (`data/extraction/india_basis_backward.csv`, `provisional_backward.csv`); return both. ValueError, nothing written, on a problem."""
     root = Path(root)
-    table, held = build_basis(root, checked_on)
+    table, held, sources = build_basis(root, checked_on)
     terms = indiabasis.load_terms(root)
     problems = indiabasis.table_problems(table, terms) + armhold.table_problems(held, rec.EXCLUSION_CODES + EXTRA_EXCLUSION_CODES)
     if problems:
@@ -209,6 +221,7 @@ def write_basis(root=ROOT, checked_on=None):
     sfx = arms.names(True).suffix
     table.to_csv(root / OUT / f"india_basis{sfx}.csv", index=False, encoding="utf-8", lineterminator="\n")
     held.to_csv(armhold.table_path(root, sfx), index=False, encoding="utf-8", lineterminator="\n")
+    sources.to_csv(sources_path(root, sfx), index=False, encoding="utf-8", lineterminator="\n")
     return table, held
 
 
@@ -263,12 +276,17 @@ def _reconcile_round(root, arm, source):
     records = records.rename(columns={"key_group": "paper_key_group", "key_group_size": "paper_key_group_size"}).assign(source=source)[RECORD_COLUMNS]
     log = notes["log"][rec.LOG_COLUMNS + ["kind"]].assign(source=source)
     normalisation = notes["normalisation"].assign(source=source)
+    routes = notes["routes"]
+    blank = set(routes.loc[routes["eligibility"] == "", "paper"])
+    held_set = set(held or ())
+    state = status.set_index("paper")["status"]
     counts = {**tables.counts, "records": len(records), "records_main_layer": int((records["layer"] == "main").sum()),
               "records_biomarker_layer": int((records["layer"] == "biomarker").sum()), "unresolved_rows": len(unresolved),
               "provisional_holds": len(held or ()), "provisional_overrides_applied": int(status["decided_by"].map(eligibilityoverride.is_provisional).sum()),
               "coded_include_papers": int((notes["routes"]["eligibility"] == "include").sum()),
               "coded_exclude_papers": int((notes["routes"]["eligibility"] == "exclude").sum()),
-              "coded_blank_papers": int((notes["routes"]["eligibility"] == "").sum()),
+              "coded_blank_papers": len(blank), "coded_blank_included_by_rule": sum(state[p] == "included" and p not in held_set for p in blank),
+              "coded_blank_excluded_by_rule": sum(state[p] == "excluded" and p not in held_set for p in blank), "coded_blank_held": len(blank & held_set),
               "adjudicated_papers": len(kwargs["adjudicated"]) + len(held or ()), "log_rows": len(notes["log"]),
               "papers": len(status), "included_papers": int((status["status"] == "included").sum()),
               "excluded": int((status["status"] == "excluded").sum()), "retracted": int((status["status"] == "retracted").sum()),
@@ -294,6 +312,44 @@ def agreement_counts(root, arm) -> dict:
     return out
 
 
+def source_counts(root, sfx, table) -> dict:
+    """The figures of the address-source table (`SOURCES_COLUMNS`), under names that say what they count. `india_needs_basis_papers` are the papers whose adjudicated `india` was empty
+    and that were not excluded on a coded reason; `india_no_basis_papers` are those the basis step could not give a basis (they are held); `provisional_holds` (the status counts) also
+    holds the papers that HAVE a basis but whose eligibility the rule routes back. A table that is not there counts nothing; one that disagrees with `india_basis` is an error."""
+    path = sources_path(root, sfx)
+    keys = [f"{kind}_{where}" for kind in ("pmid", "no_pmid") for where in ("pubmed_only", "openalex_only", "both")]
+    out = {"india_needs_basis_papers": 0, "india_needs_basis_pmid_papers": 0, "india_needs_basis_no_pmid_papers": 0, "india_no_basis_papers": 0, "india_no_basis_pmid_papers": 0,
+           "india_no_basis_no_pmid_papers": 0, **{f"india_affiliation_only_{k}": 0 for k in keys},
+           **{f"india_basis_{kind}_{b}": 0 for kind in ("pmid", "no_pmid") for b in indiabasis.BASES}}
+    if not path.exists():
+        return out
+    sources = pd.read_csv(path, dtype=str, keep_default_na=False)
+    if list(sources.columns) != SOURCES_COLUMNS or sources["paper"].duplicated().any():
+        raise ValueError(f"{path.name}: the columns must be {SOURCES_COLUMNS} and each paper once")
+    given = dict(zip(sources["paper"], sources["basis"]))
+    if {p: b for p, b in given.items() if b != "none"} != dict(zip(table["paper"], table["basis"])):
+        raise ValueError(f"{path.name} and india_basis{sfx}.csv disagree on which papers have a basis, or on which")
+    out["india_needs_basis_papers"] = len(sources)
+    for kind in ("pmid", "no_pmid"):
+        part = sources[sources["id_kind"] == kind]
+        out[f"india_needs_basis_{kind}_papers"] = len(part)
+        out[f"india_no_basis_{kind}_papers"] = int((part["basis"] == "none").sum())
+        for b in indiabasis.BASES:
+            out[f"india_basis_{kind}_{b}"] = int((part["basis"] == b).sum())
+        only = part[part["basis"] == "affiliation_only"]
+        pubmed, alex = only["pubmed_address"] == "yes", only["openalex_address"] == "yes"
+        out[f"india_affiliation_only_{kind}_pubmed_only"] = int((pubmed & ~alex).sum())
+        out[f"india_affiliation_only_{kind}_openalex_only"] = int((~pubmed & alex).sum())
+        out[f"india_affiliation_only_{kind}_both"] = int((pubmed & alex).sum())
+    out["india_no_basis_papers"] = out["india_no_basis_pmid_papers"] + out["india_no_basis_no_pmid_papers"]
+    # against the brief's literal wording (every PMID paper gets a basis; a no-PMID paper only from its text):
+    out["literal_wording_pmid_papers_held_here"] = out["india_no_basis_pmid_papers"]
+    out["literal_wording_no_pmid_papers_given_a_basis_here_on_openalex"] = out["india_affiliation_only_no_pmid_openalex_only"] + out["india_affiliation_only_no_pmid_both"]
+    out["literal_wording_papers_held"] = (out["india_no_basis_papers"] - out["literal_wording_pmid_papers_held_here"]
+                                          + out["literal_wording_no_pmid_papers_given_a_basis_here_on_openalex"])
+    return out
+
+
 def basis_counts(root, arm) -> dict:
     """How the empty `india` of the round was settled: the table's bases, the holds, and the count of papers whose adjudicated `india` was empty."""
     root, sfx = Path(root), arms.names(arm).suffix
@@ -305,11 +361,12 @@ def basis_counts(root, arm) -> dict:
     empty = papers[papers["india"].map(indiabasis.is_empty)]
     out = {"india_empty_papers": len(empty), "india_empty_coded_include": int((empty["eligibility"].str.strip() == "include").sum()),
            "india_empty_coded_blank": int((empty["eligibility"].str.strip() == "").sum()),
-           "india_empty_coded_exclude": int((empty["eligibility"].str.strip() == "exclude").sum()), "india_basis_rows": len(table), "india_no_basis_held": len(held)}
+           "india_empty_coded_exclude": int((empty["eligibility"].str.strip() == "exclude").sum()), "india_basis_rows": len(table)}
     for basis in indiabasis.BASES:
         out[f"india_basis_{basis}"] = int((table["basis"] == basis).sum())
     out["held_included_without_india_basis"] = int((held["state"] == "included_without_india_basis").sum())
     out["held_eligibility_blank_without_india_basis"] = int((held["state"] == "eligibility_blank_without_india_basis").sum())
+    out.update(source_counts(root, sfx, table))
     out["held_eligibility_blank_rule_cannot_decide"] = int((held["state"] == "eligibility_blank_rule_cannot_decide").sum())
     return out
 

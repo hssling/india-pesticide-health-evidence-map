@@ -28,7 +28,7 @@ COMMITTED = ["data/fulltext/status.csv", "outputs/retractions.csv"] + [f"data/ex
 ARM_COMMITTED = ([f"data/extraction/{n}{sfx}.csv" for sfx in ("_backward", "_backward_topup") for n in ("agreed", "disagreements", "manifest", "not_obtained", "pass1", "pass2", "rule_unrunnable")]
                  + [f"data/extraction/{n}_backward.csv" for n in ("paper_status", "records", "exclusions", "unresolved", "reconcile_counts", "india_basis", "provisional", "zero_row_includes",
                                                                    "eligibility_overrides")]
-                 + ["outputs/prisma_backward.csv", "outputs/log_normalisation_backward.csv"])
+                 + ["data/extraction/india_basis_backward_sources.csv", "outputs/prisma_backward.csv", "outputs/log_normalisation_backward.csv"])
 COMMITTED = COMMITTED + ARM_COMMITTED
 LIMIT = 1000     # characters in any one cell
 VERBATIM = 15    # words in a run copied from a source

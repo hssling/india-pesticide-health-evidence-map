@@ -400,6 +400,18 @@ def test_the_arms_basis_step_holds_a_paper_it_cannot_settle_and_asks_pubmed_once
     assert dict(zip(held["paper"], held["state"])) == {"pmid:3": "eligibility_blank_without_india_basis"}
     assert (held["author_question"].str.len() > 40).all() and "Is this paper human research in India" in held.at[0, "author_question"]
     assert (root / "data" / "extraction" / "india_basis_backward.csv").exists()
+    sources = pd.read_csv(root / "data" / "extraction" / "india_basis_backward_sources.csv", dtype=str, keep_default_na=False).set_index("paper")
+    assert list(sources.columns) == ["id_kind", "pubmed_address", "openalex_address", "basis", "checked_on"] and set(sources.index) == {"pmid:2", "pmid:3", "pmid:4"}
+    # where each address came from is a category: pmid:4 has an OpenAlex institution only, pmid:3 an address that names nothing, pmid:2 a basis from its text
+    assert sources.loc["pmid:4", ["pubmed_address", "openalex_address", "basis"]].tolist() == ["no", "yes", "affiliation_only"]
+    assert sources.loc["pmid:3", ["pubmed_address", "openalex_address", "basis"]].tolist() == ["no", "no", "none"]
+    assert sources.loc["pmid:2", "basis"] == "paper_text" and set(sources["id_kind"]) == {"pmid"}
+    counts = arm.source_counts(root, "_backward", table)
+    assert (counts["india_needs_basis_papers"], counts["india_no_basis_papers"], counts["india_affiliation_only_pmid_openalex_only"]) == (3, 1, 1)
+    assert (counts["literal_wording_pmid_papers_held_here"], counts["literal_wording_no_pmid_papers_given_a_basis_here_on_openalex"], counts["literal_wording_papers_held"]) == (1, 0, 0)
+    bad = table.iloc[:1]                                                         # a basis table that disagrees with the sources table is an error, not a count
+    with pytest.raises(ValueError, match="disagree"):
+        arm.source_counts(root, "_backward", bad)
 
 
 def test_the_pubmed_file_name_cannot_be_taken_for_the_registered_rounds():
@@ -437,6 +449,9 @@ def test_the_reconcile_of_the_real_inputs_reproduces_the_committed_arm_tables_by
     shutil.copytree(ROOT / "docs", work / "docs")
     shutil.copytree(RAW, work / "data_raw")
     (work / "data" / "extraction" / "paper_status_backward.csv").unlink()
+    arm.write_basis(work, "2026-12-20")                                     # the saved PubMed response is reused: no network
+    for name in ("india_basis_backward.csv", "provisional_backward.csv", "india_basis_backward_sources.csv"):
+        assert (work / "data" / "extraction" / name).read_bytes() == (ROOT / "data" / "extraction" / name).read_bytes().replace(b"\r\n", b"\n"), name
     arm.build(work)
     for name in ("paper_status_backward.csv", "records_backward.csv", "exclusions_backward.csv", "unresolved_backward.csv", "reconcile_counts_backward.csv"):
         assert (work / "data" / "extraction" / name).read_bytes() == (ROOT / "data" / "extraction" / name).read_bytes(), name
