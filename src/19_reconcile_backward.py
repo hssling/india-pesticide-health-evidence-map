@@ -1,0 +1,379 @@
+"""Phase 2, Task 28 (DEV-24): the backward-citation arm, and its top-up, reconciled to tables of their own, the way `09_reconcile.py` reconciles the registered round.
+
+Run (NOT with -I: isolated mode ignores PYTHONPATH and drops the script folder from sys.path, so `import pem` fails):
+  PYTHONPATH=src python src/19_reconcile_backward.py basis     the basis of each empty `india` (one PubMed request, saved under data_raw/), and the holds
+  PYTHONPATH=src python src/19_reconcile_backward.py           reconcile: read the adjudication, write the arm's tables
+
+NOTHING OF THE REGISTERED ROUND IS READ OR WRITTEN. The arm is a table of its own beside the registered round's (`pem.arms`): data/extraction/records.csv, paper_status.csv, exclusions.csv,
+unresolved.csv, reconcile_counts.csv and outputs/log_normalisation.csv are never touched. The reading code IS `09_reconcile.py`'s (`load_inputs`, `build_tables`, `_records`, `clean_log`,
+`check_log_against_rows`, with `pem.rereadmerge` underneath), called with the arm's paths: two edits to it, both behaviour-preserving for the registered round, are `load_inputs(paths=,
+held=)` and the acceptance of a blank eligibility the adjudicator left on purpose (standing rule 16), each pinned by a test and by a byte-for-byte rerun of the registered round.
+
+WHERE THE ARM'S FILES ARE (the one list is `pem.arms.names`; this step adds the reconcile's own, for each round, `<suffix>` being `_backward` for the arm and `_backward_topup` for the top-up):
+  READS   data/extraction/{manifest,agreed,disagreements,rule_unrunnable,pass1,pass2}<suffix>.csv          07_extract_batches.py --arm / --topup
+          data_raw/extraction/adjudication<suffix>/returned/*_rows.csv, *_log.csv                         the adjudicators' rows and log (byte-frozen audit record, standing rule 23)
+          data/extraction/india_basis<suffix>.csv        the basis of each EMPTY `india` (this script's `basis` step; `pem.indiabasis` is the reader, as in DEV-17)
+          data/extraction/provisional<suffix>.csv        the papers HELD for the author (`pem.armhold`): neither included nor excluded on a guess about India
+          data/extraction/zero_row_includes<suffix>.csv  an included paper with no association row, by name and by the log line that says so (`pem.zerorowinclude`, DEV-22)
+          outputs/retractions<suffix>.csv, data/search/records<suffix>.csv (the year), data/fulltext/status<suffix>.csv, data/extraction/not_obtained<suffix>.csv,
+          outputs/backward_log.csv, outputs/backward_topup_log.csv      the round's stage counts
+  WRITES  data/extraction/paper_status_backward.csv, records_backward.csv, exclusions_backward.csv, unresolved_backward.csv, reconcile_counts_backward.csv,
+          outputs/prisma_backward.csv, outputs/log_normalisation_backward.csv                               (committed: values, no source text); the TOP-UP is folded in with a `source` column
+          data/extraction/adjudication_log_backward.csv                                                      NOT committed (git-ignored): the adjudicators' sentences share a run with a source text
+THE RECORDS carry no `study_id`: the grouping of the arm's papers into populations, and its join with the registered round's, is Task 29. `paper_key_group` and `paper_key_group_size`
+are `09_reconcile._records`' key group computed with each paper as its own study, so that rows of ONE paper that resolve to the same molecule (DEV-7) can be collapsed.
+"""
+import contextlib
+import datetime
+import importlib
+import json
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+from import_guard import assert_pem_is_local
+from pem import armbasis, armflow, armhold, arms, armzero, eligibilityoverride, fulltext, indiabasis, rereadmerge
+from pem.fetch import EUTILS, http_get
+
+rec = importlib.import_module("09_reconcile")
+
+ROOT = Path(__file__).resolve().parents[1]
+ROUNDS = (("backward", True), ("backward_topup", "topup"))            # (the `source` value, `pem.arms.names` argument)
+PUBMED_DIR = Path("data_raw") / "india_basis"
+CANDIDATES = {"backward": Path("data_raw") / "backward" / "candidates.csv", "backward_topup": Path("data_raw") / "backward" / "candidates_topup.csv"}
+# ^ each round's candidates with OpenAlex's `india_signal` (DEV-14, DEV-15): the country filter's own flag
+PUBMED_GLOB = "backward_pubmed_efetch_*.xml"          # NOT `pubmed_efetch_*`: 17_india_basis.pubmed_file takes the latest of that glob for the registered round
+LOG_FILES = {"backward": "outputs/backward_log.csv", "backward_topup": "outputs/backward_topup_log.csv"}
+STATUS_COLUMNS = [c for c in rec.STATUS_COLUMNS if c != "study_id"] + ["source"]
+EXCLUSION_COLUMNS = rec.EXCLUSION_COLUMNS + ["source"]
+UNRESOLVED_COLUMNS = rec.UNRESOLVED_COLUMNS + ["source"]
+NORMALISATION_COLUMNS = rec.NORMALISATION_COLUMNS + ["source"]
+# the registered record columns minus what only a population grouping can fill (Task 29), the key group renamed for what it is here
+STUDY_COLUMNS = ("study_id", "population_id", "primary_paper", "linked_reports", "key_group", "key_group_size")
+RECORD_COLUMNS = [c for c in rec.RECORD_FILE_COLUMNS if c not in STUDY_COLUMNS] + ["paper_key_group", "paper_key_group_size", "source"]
+OUT = Path("data") / "extraction"
+OUTPUTS = Path("outputs")
+FILES = {"paper_status": OUT / "paper_status_backward.csv", "records": OUT / "records_backward.csv", "exclusions": OUT / "exclusions_backward.csv",
+         "unresolved": OUT / "unresolved_backward.csv", "counts": OUT / "reconcile_counts_backward.csv", "prisma": OUTPUTS / "prisma_backward.csv",
+         "normalisation": OUTPUTS / "log_normalisation_backward.csv", "log": OUT / "adjudication_log_backward.csv"}
+
+
+EXTRA_EXCLUSION_CODES = ("no_pesticide_exposure",)       # standing rule 21 and DEV-4: the tenth exclusion reason, which the arm's adjudicators used for four papers
+
+
+@contextlib.contextmanager
+def arm_vocabulary():
+    """`09_reconcile.EXCLUSION_CODES` with the arm's extra code (`no_pesticide_exposure`) for the duration of the block, restored on exit. The registered round never uses the word in
+    a final decision (DEV-19 carries it to a frozen code for the one paper that has it), and adding it for good would make that table's carrying a re-coding of a reader, which it
+    refuses. Every function that reads the vocabulary looks the module's name up when it is called, so rebinding it here is what `load_inputs`, `paper_decisions` and
+    `check_log_against_rows` see."""
+    saved = rec.EXCLUSION_CODES
+    rec.EXCLUSION_CODES = saved + tuple(c for c in EXTRA_EXCLUSION_CODES if c not in saved)
+    try:
+        yield rec.EXCLUSION_CODES
+    finally:
+        rec.EXCLUSION_CODES = saved
+
+
+def round_paths(root, arm) -> dict:
+    """The key set `09_reconcile.load_inputs` reads, for one round: the arm's files (`pem.arms.names`), no re-read, no verification corrections, no name settlements."""
+    root, names = Path(root), arms.names(arm)
+    sfx, ex = names.suffix, Path(root) / OUT
+    return {"manifest": ex / f"manifest{sfx}.csv", "agreed": ex / f"agreed{sfx}.csv", "disagreements": ex / f"disagreements{sfx}.csv",
+            "unrunnable": ex / f"rule_unrunnable{sfx}.csv", "returned": root / "data_raw" / "extraction" / f"adjudication{sfx}" / "returned",
+            "rounds": [], "overrides": ex / f"eligibility_overrides{sfx}.csv", "overrides_provisional": ex / f"eligibility_overrides_provisional{sfx}.csv",
+            "zero_rows": ex / f"zero_row_includes{sfx}.csv", "map": ex / f"population_map{sfx}.csv", "settlements": ex / f"name_settlements{sfx}.csv",
+            "corrections": root / "data" / "verification" / f"corrections{sfx}.csv", "retractions": root / names.retractions,
+            "india_basis": root / ("data/extraction/india_basis" + sfx + ".csv"), "log_exceptions": ex / f"log_exceptions{sfx}.csv",
+            "held": armhold.table_path(root, sfx), "pool": root / names.records, "out": ex}
+
+
+def read_held(paths):
+    """(the hold table or None, {paper: row} or None) of one round, read strictly."""
+    if not paths["held"].exists():
+        return None, None
+    table = armhold.read_table(paths["held"], rec.EXCLUSION_CODES)
+    return table, armhold.as_lookup(table)
+
+
+def merged_rows(root, arm):
+    """(every row of the round, both routes, as `rereadmerge.EXTRACT_COLUMNS`) read as `17_india_basis.merged_rows` reads the registered round: the adjudicated rows, and the agreed
+    rows without a paper the rule routes and the adjudicator then read (`rereadmerge.settle_agreed`, the one place that is decided)."""
+    paths = round_paths(root, arm)
+    adjudicated, _ = rereadmerge.merge_reread(paths["returned"], [])
+    agreed = rereadmerge.settle_agreed(adjudicated, rereadmerge.read_agreed(paths["agreed"]))
+    return pd.concat([adjudicated, agreed], ignore_index=True)[rereadmerge.EXTRACT_COLUMNS].astype(str)
+
+
+def blocked_papers(rows) -> pd.DataFrame:
+    """The paper rows whose `india` is EMPTY, not excluded on a coded reason, coded `include` or left blank (`pem.armhold.state_of`), sorted by paper."""
+    papers = rows[rows["row_type"] == "paper"]
+    mask = [armhold.state_of(r, rec.EXCLUSION_CODES) is not None for r in papers.to_dict("records")]
+    return papers[mask].sort_values("paper").reset_index(drop=True)
+
+
+def pubmed_file(root, pmids):
+    """The PubMed efetch XML for `pmids` (ONE request, `nexus-studies-search/1.0`, no contact details), from data_raw/india_basis/ if fetched before, else fetched and saved there."""
+    folder = Path(root) / PUBMED_DIR
+    found = sorted(folder.glob(PUBMED_GLOB)) if folder.is_dir() else []
+    if found:
+        return found[-1].read_bytes()
+    if not pmids:
+        return b"<PubmedArticleSet/>"
+    xml = http_get(EUTILS + "efetch.fcgi?db=pubmed&retmode=xml&id=" + ",".join(pmids), raw=True)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"backward_pubmed_efetch_{datetime.date.today().isoformat()}.xml").write_bytes(xml)
+    return xml
+
+
+def question_for(state, has_pmid, routing="") -> str:
+    """The question put to the author for a held paper. No source text: the state, what was looked at, the rule's routing code and the rule that applies."""
+    ask = ("Is this paper human research in India that belongs in the evidence map? Provisional answer: excluded, insufficient information. "
+           "Say include (with where the paper states its people live) or exclude (not_india).")
+    if state == "eligibility_blank_rule_cannot_decide":
+        return ("The adjudicator left eligibility blank for the rule-level decision (the abstract names no place, standing rule 16). India now has a basis, but the eligibility rule "
+                f"routes the paper back to the adjudicator (routing code {routing}), so no one has decided it. Does it meet the inclusion criteria (an outcome in the ten main groups or a "
+                "biomarker, with a comparison)? Provisional answer: excluded, insufficient information. Say include or exclude with one reason code.")
+    looked = ("its PubMed title, abstract, MeSH headings and authors' addresses and the OpenAlex institutions" if has_pmid else
+              "the title and abstract held locally (the paper has no PMID) and the OpenAlex institutions")
+    coded = ("The adjudicator coded it include" if state == "included_without_india_basis" else "The adjudicator left eligibility blank for the rule-level decision")
+    return (f"{coded}, but the abstract names no place where the people live (standing rule 16) and {looked} show no India term and no Indian institution, "
+            f"so the eligibility rule cannot run and no basis for India can be established. {ask}")
+
+
+def build_basis(root, checked_on=None):
+    with arm_vocabulary():
+        return _build_basis(root, checked_on)
+
+
+def _build_basis(root, checked_on=None):
+    """(the india-basis table, the hold table) for the arm and its top-up together; nothing is written. A paper with a PMID that PubMed does not return is an error."""
+    root, checked_on = Path(root), checked_on or datetime.date.today().isoformat()
+    terms = indiabasis.load_terms(root)
+    per_round = [(source, merged_rows(root, arm), arms.names(arm)) for source, arm in ROUNDS]
+    blocked = {source: blocked_papers(rows) for source, rows, _ in per_round}
+    pmids = [p[5:] for frame in blocked.values() for p in frame["paper"] if p.startswith("pmid:")]
+    xml = pubmed_file(root, pmids) if pmids else b"<PubmedArticleSet/>"
+    records, hits = indiabasis.pubmed_records(xml), armbasis.affiliation_hits(xml, terms)
+    table, held = [], []
+    signals, blank_with_basis = {}, []
+    for source, rows, names in per_round:
+        kept = pd.read_csv(root / names.records, dtype=str, keep_default_na=False)
+        local = kept.set_index("key")
+        path = root / CANDIDATES[source]
+        candidates = pd.read_csv(path, dtype=str, keep_default_na=False) if path.exists() else pd.DataFrame(columns=["pmid", "doi", "india_signal"])
+        signals[source] = armbasis.openalex_signals(candidates, kept)
+        abstracts = {}
+        path = root / names.abstracts
+        if path.exists():
+            abstracts = {r["key"]: r["abstract"] for r in map(json.loads, path.read_text(encoding="utf-8").splitlines() if path.stat().st_size else [])}
+        for row in blocked[source].to_dict("records"):
+            paper, state = row["paper"], armhold.state_of(row, rec.EXCLUSION_CODES)
+            if paper.startswith("pmid:"):
+                if paper[5:] not in records:
+                    raise ValueError(f"{paper}: PubMed returned no record")
+                record, pubmed_address = records[paper[5:]], bool(hits[paper[5:]])
+            else:
+                record, pubmed_address = armbasis.local_record(local.at[paper, "title"], abstracts.get(paper, "")), False
+            indian_address = pubmed_address or signals[source].get(paper) == "india"
+            text = None
+            if row["fulltext_status"].strip() == "full":
+                stored = root / names.fulltext_base / "text" / f"{fulltext._file_name(paper)}.txt"
+                text = stored.read_text(encoding="utf-8") if stored.exists() else None
+            found = armbasis.derive_arm(record, terms, text, indian_address)
+            if found is None:
+                held.append({"paper": paper, "state": state, "decision": armhold.DECISION, "reason": armhold.REASON,
+                             "author_question": question_for(state, paper.startswith("pmid:")), "checked_on": checked_on})
+            else:
+                table.append({"paper": paper, "basis": found[0], "india": found[1], "evidence": found[2], "checked_on": checked_on})
+                if state == "eligibility_blank_without_india_basis":
+                    blank_with_basis.append((source, row))
+    lookup = indiabasis.as_lookup(pd.DataFrame(table, columns=indiabasis.TABLE_COLUMNS))
+    for source, row in blank_with_basis:       # a blank eligibility the rule still cannot decide, now that india is known: it routes the paper back to the adjudicator
+        result, error = rec._rule(row, lookup)
+        if result is None or result["adjudicate"]:
+            held.append({"paper": row["paper"], "state": "eligibility_blank_rule_cannot_decide", "decision": armhold.DECISION, "reason": armhold.REASON,
+                         "author_question": question_for("eligibility_blank_rule_cannot_decide", True, result["reason"] if result else "rule error"), "checked_on": checked_on})
+    return (pd.DataFrame(table, columns=indiabasis.TABLE_COLUMNS), pd.DataFrame(held, columns=armhold.TABLE_COLUMNS))
+
+
+def write_basis(root=ROOT, checked_on=None):
+    """Write the arm's india-basis table and hold table (`data/extraction/india_basis_backward.csv`, `provisional_backward.csv`); return both. ValueError, nothing written, on a problem."""
+    root = Path(root)
+    table, held = build_basis(root, checked_on)
+    terms = indiabasis.load_terms(root)
+    problems = indiabasis.table_problems(table, terms) + armhold.table_problems(held, rec.EXCLUSION_CODES + EXTRA_EXCLUSION_CODES)
+    if problems:
+        raise ValueError("; ".join(problems))
+    sfx = arms.names(True).suffix
+    table.to_csv(root / OUT / f"india_basis{sfx}.csv", index=False, encoding="utf-8", lineterminator="\n")
+    held.to_csv(armhold.table_path(root, sfx), index=False, encoding="utf-8", lineterminator="\n")
+    return table, held
+
+
+# ---- the reconcile ----------------------------------------------------------------------------------------------------
+
+def _linked_alone(paper_rows) -> pd.DataFrame:
+    """The frame `09_reconcile._records` reads, with each paper its own study (`study_id` = the paper, `primary` True): the arm has no population grouping yet (Task 29)."""
+    linked = paper_rows.copy()
+    linked["study_id"], linked["primary"], linked["population_id"], linked["linked_reports"] = linked["paper"], True, "", ""
+    return linked.set_index("paper")
+
+
+def reconcile_round(root, arm, source):
+    with arm_vocabulary():
+        return _reconcile_round(root, arm, source)
+
+
+def _reconcile_round(root, arm, source):
+    """(status, exclusions, unresolved, records, normalisation, log, counts) of one round, each a frame with a `source` column except `counts` (a dict). ValueError, naming
+    every problem, rather than a guess."""
+    root = Path(root)
+    paths = round_paths(root, arm)
+    held_table, held = read_held(paths)
+    kwargs, notes = rec.load_inputs(root, with_corrections=False, need_map=False, paths=paths, held=set(held or ()),
+                                    zero_evidence=armzero.evidence_problems)
+    rows = kwargs["rows"]
+    papers = rows[rows["row_type"] == "paper"].drop_duplicates("paper")
+    problems = armhold.coverage_problems(papers, kwargs["india_basis"], held, rec.EXCLUSION_CODES)
+    if problems:
+        raise ValueError("; ".join(problems))
+    keep = ~rows["paper"].isin(set(held or ()))
+    kwargs = {**kwargs, "rows": rows[keep].reset_index(drop=True), "adjudicated": set(kwargs["adjudicated"]) - set(held or ())}
+    kwargs.pop("population_map")
+    tables = rec.build_tables(population_map=None, **kwargs)
+    status = tables.status
+    extra = [armhold.decision_row(p, e) | {"retraction_signal": "", "india_basis": ""} for p, e in (held or {}).items()]
+    for row in extra:
+        if row["paper"] in kwargs["retracted"]:
+            row.update(status="retracted", reason="retracted", decided_by="retraction check", retraction_signal=kwargs["retracted"][row["paper"]])
+    status = pd.concat([status, pd.DataFrame(extra, columns=list(status.columns))], ignore_index=True).sort_values("paper").reset_index(drop=True)
+    status["rule_unrunnable"] = ["yes" if p in notes["unrunnable"] else "no" for p in status["paper"]]
+    status = status.reindex(columns=STATUS_COLUMNS[:-1]).assign(source=source)
+    exclusions = status[status["status"] == "excluded"][["paper", "reason", "matched_phrase"]].assign(stage="full_text")[rec.EXCLUSION_COLUMNS].assign(source=source)
+    assoc = tables.assoc_rows
+    unresolved = assoc[assoc["level"] == rec.UNRESOLVED]
+    unresolved = unresolved.assign(record_id=unresolved["row_id"])[rec.UNRESOLVED_COLUMNS].assign(source=source).reset_index(drop=True)
+    problems = []
+    records, _ = rec._records(assoc, _linked_alone(tables.included_papers), problems)
+    if problems:
+        raise ValueError("; ".join(problems))
+    rec.check_records(records)
+    records = records.rename(columns={"key_group": "paper_key_group", "key_group_size": "paper_key_group_size"}).assign(source=source)[RECORD_COLUMNS]
+    log = notes["log"][rec.LOG_COLUMNS + ["kind"]].assign(source=source)
+    normalisation = notes["normalisation"].assign(source=source)
+    counts = {**tables.counts, "records": len(records), "records_main_layer": int((records["layer"] == "main").sum()),
+              "records_biomarker_layer": int((records["layer"] == "biomarker").sum()), "unresolved_rows": len(unresolved),
+              "provisional_holds": len(held or ()), "provisional_overrides_applied": int(status["decided_by"].map(eligibilityoverride.is_provisional).sum()),
+              "coded_include_papers": int((notes["routes"]["eligibility"] == "include").sum()),
+              "coded_exclude_papers": int((notes["routes"]["eligibility"] == "exclude").sum()),
+              "coded_blank_papers": int((notes["routes"]["eligibility"] == "").sum()),
+              "adjudicated_papers": len(kwargs["adjudicated"]) + len(held or ()), "log_rows": len(notes["log"]),
+              "papers": len(status), "included_papers": int((status["status"] == "included").sum()),
+              "excluded": int((status["status"] == "excluded").sum()), "retracted": int((status["status"] == "retracted").sum()),
+              "zero_row_included_papers": int((status["status"].eq("included") & ~status["paper"].isin(set(records["paper"]))).sum())}
+    return status, exclusions, unresolved, records, normalisation, log, counts
+
+
+def agreement_counts(root, arm) -> dict:
+    """The round's reader-agreement figures on the paper rows of pass1 and pass2 (`pem.armflow`): eligibility with blank a category, where both decided, and on the full texts."""
+    root, sfx = Path(root), arms.names(arm).suffix
+    p1 = armflow.eligibility_of(pd.read_csv(root / OUT / f"pass1{sfx}.csv", dtype=str, keep_default_na=False))
+    p2 = armflow.eligibility_of(pd.read_csv(root / OUT / f"pass2{sfx}.csv", dtype=str, keep_default_na=False))
+    manifest = pd.read_csv(root / OUT / f"manifest{sfx}.csv", dtype=str, keep_default_na=False)
+    full = set(manifest.loc[manifest["fulltext_status"] == "full", "key"])
+    every, decided = armflow.agreement3(p1, p2), armflow.both_decided(p1, p2)
+    full_n = len(full)
+    full_agree = sum(p1[k] == p2[k] for k in full)
+    out = {"agreement_eligibility_n": every["n"], "agreement_eligibility_agree": every["agree"], "agreement_eligibility_percent": f"{every['percent']:.1f}",
+           "agreement_eligibility_kappa": f"{every['kappa']:.2f}", "agreement_both_decided_n": decided["n"], "agreement_fulltext_n": full_n,
+           "agreement_fulltext_agree": full_agree}
+    if decided["n"]:
+        out.update(agreement_both_decided_percent=f"{decided['percent']:.1f}", agreement_both_decided_kappa="nan" if decided["kappa"] != decided["kappa"] else f"{decided['kappa']:.2f}")
+    return out
+
+
+def basis_counts(root, arm) -> dict:
+    """How the empty `india` of the round was settled: the table's bases, the holds, and the count of papers whose adjudicated `india` was empty."""
+    root, sfx = Path(root), arms.names(arm).suffix
+    path = root / OUT / f"india_basis{sfx}.csv"
+    table = indiabasis.read_table(path) if path.exists() else pd.DataFrame(columns=indiabasis.TABLE_COLUMNS)
+    held = armhold.read_table(armhold.table_path(root, sfx), rec.EXCLUSION_CODES) if armhold.table_path(root, sfx).exists() else pd.DataFrame(columns=armhold.TABLE_COLUMNS)
+    rows = merged_rows(root, arm)
+    papers = rows[rows["row_type"] == "paper"]
+    empty = papers[papers["india"].map(indiabasis.is_empty)]
+    out = {"india_empty_papers": len(empty), "india_empty_coded_include": int((empty["eligibility"].str.strip() == "include").sum()),
+           "india_empty_coded_blank": int((empty["eligibility"].str.strip() == "").sum()),
+           "india_empty_coded_exclude": int((empty["eligibility"].str.strip() == "exclude").sum()), "india_basis_rows": len(table), "india_no_basis_held": len(held)}
+    for basis in indiabasis.BASES:
+        out[f"india_basis_{basis}"] = int((table["basis"] == basis).sum())
+    out["held_included_without_india_basis"] = int((held["state"] == "included_without_india_basis").sum())
+    out["held_eligibility_blank_without_india_basis"] = int((held["state"] == "eligibility_blank_without_india_basis").sum())
+    out["held_eligibility_blank_rule_cannot_decide"] = int((held["state"] == "eligibility_blank_rule_cannot_decide").sum())
+    return out
+
+
+def _write(root, name, frame):
+    path = Path(root) / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    frame.to_csv(path, index=False, encoding="utf-8", lineterminator="\n")
+
+
+def build(root=None) -> dict:
+    """Run the whole step and write the arm's tables. Returns the counts of the arm and its top-up together. ValueError, nothing written, on any problem."""
+    root = Path(ROOT if root is None else root)
+    parts, counts = {k: [] for k in ("status", "exclusions", "unresolved", "records", "normalisation", "log")}, {}
+    for source, arm in ROUNDS:
+        status, exclusions, unresolved, records, normalisation, log, round_counts = reconcile_round(root, arm, source)
+        for name, frame in zip(parts, (status, exclusions, unresolved, records, normalisation, log)):
+            parts[name].append(frame)
+        counts[source] = {**round_counts, **agreement_counts(root, arm), **basis_counts(root, arm)}
+    sfx = {s: arms.names(a).suffix for s, a in ROUNDS}
+    frames = {name: pd.concat(frames, ignore_index=True) for name, frames in parts.items()}
+    flow_rounds = []
+    for (source, arm), status, records in zip(ROUNDS, parts["status"], parts["records"]):
+        n = arms.names(arm)
+        flow_rounds.append({"source": source, "log": armflow.log_figures(pd.read_csv(root / LOG_FILES[source], dtype=str, keep_default_na=False)),
+                            "kept": pd.read_csv(root / n.records, dtype=str, keep_default_na=False),
+                            "status": pd.read_csv(root / n.status, dtype=str, keep_default_na=False),
+                            "not_obtained": pd.read_csv(root / OUT / f"not_obtained{sfx[source]}.csv", dtype=str, keep_default_na=False),
+                            "manifest": pd.read_csv(root / OUT / f"manifest{sfx[source]}.csv", dtype=str, keep_default_na=False),
+                            "paper_status": status, "records": records,
+                            "files": {"log": LOG_FILES[source], "kept": n.records, "status": n.status, "not_obtained": f"data/extraction/not_obtained{sfx[source]}.csv",
+                                      "manifest": f"data/extraction/manifest{sfx[source]}.csv", "paper_status": FILES["paper_status"].as_posix(),
+                                      "records": FILES["records"].as_posix()}})
+    prisma = armflow.flow(flow_rounds)
+    names = sorted({m for c in counts.values() for m in c})
+    long = [{"source": s, "measure": m, "value": str(counts[s][m])} for s in counts for m in names if m in counts[s]]
+    for m in names:
+        values = [counts[s][m] for s in counts if m in counts[s]]
+        if not m.startswith("agreement_") and all(isinstance(v, int) for v in values) and len(values) == len(counts):      # a sum of percentages or kappas is no figure
+            long.append({"source": "all", "measure": m, "value": str(sum(values))})
+    for key, frame, columns in (("paper_status", frames["status"], STATUS_COLUMNS), ("exclusions", frames["exclusions"], EXCLUSION_COLUMNS),
+                                ("unresolved", frames["unresolved"], UNRESOLVED_COLUMNS), ("records", frames["records"], RECORD_COLUMNS),
+                                ("normalisation", frames["normalisation"], NORMALISATION_COLUMNS), ("log", frames["log"], rec.LOG_COLUMNS + ["kind", "source"])):
+        _write(root, FILES[key], frame[columns])
+    _write(root, FILES["prisma"], prisma)
+    _write(root, FILES["counts"], pd.DataFrame(long, columns=["source", "measure", "value"]))
+    return counts
+
+
+def main(argv):
+    assert_pem_is_local()
+    if argv not in ([], ["basis"]):
+        sys.exit("usage: PYTHONPATH=src python src/19_reconcile_backward.py [basis]")
+    try:
+        if argv:
+            table, held = write_basis()
+            print(table["basis"].value_counts().to_string(), f"\nheld {len(held)}")
+        else:
+            counts = build()
+            for source, c in counts.items():
+                print(source, ", ".join(f"{k} {v}" for k, v in c.items()))
+    except (ValueError, RuntimeError) as err:
+        sys.exit(f"stopped, nothing was written: {err}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
