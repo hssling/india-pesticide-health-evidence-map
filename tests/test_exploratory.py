@@ -321,9 +321,11 @@ def _git(*args):
 @pytest.mark.parametrize("name", REGISTERED)
 def test_a_registered_output_is_byte_identical_to_the_commit_before_task_35(name, built):
     """Run AFTER the exploratory step has built (the `built` fixture): the blob at the pinned commit and the file on disk are the same bytes."""
-    want = _git("rev-parse", f"{BASE_COMMIT}:{name}").stdout.strip()
-    got = _git("hash-object", "--no-filters", name).stdout.strip()
-    assert want and got == want
+    blob = subprocess.run(["git", "cat-file", "blob", f"{BASE_COMMIT}:{name}"], cwd=ROOT, capture_output=True, check=True).stdout
+    got = (ROOT / name).read_bytes()
+    if not name.endswith(".png"):
+        got = got.replace(b"\r\n", b"\n")      # a Windows checkout with autocrlf turns the text files' LF into CRLF: the content is what is pinned
+    assert got == blob
 
 
 def test_the_step_writes_only_exploratory_files_and_labels_them(built):
