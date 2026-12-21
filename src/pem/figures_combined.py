@@ -160,6 +160,14 @@ def _wrap_to_width(lines, width_in, fontsize, renderer, indent="  ") -> list:
     return out
 
 
+def _centred_block(ax, renderer, lines, box_x, box_y, box_w, box_h, fontsize, linespacing, gid):
+    """DEV-35: a box's text as one block centred in its box, vertically and horizontally; the lines keep their left edge (and their indents) inside the block, so the list structure survives."""
+    from matplotlib.font_manager import FontProperties
+    prop = FontProperties(size=fontsize)
+    widest = max(renderer.get_text_width_height_descent(s.replace(NBSP, " "), prop, ismath=False)[0] for s in lines) / renderer.dpi
+    return ax.text(box_x + max((box_w - widest) / 2, 0.04), box_y + box_h / 2, "\n".join(lines), va="center", ha="left", fontsize=fontsize, color=INK, linespacing=linespacing, gid=gid)
+
+
 def _draw_fig1_combined(flow: pd.DataFrame):
     """Fig. 1, two streams and the one included box, as a matplotlib figure drawn at print size (see the note above; see the module docstring for the `gid`s)."""
     boxes = fig1_drawn_boxes(flow)
@@ -193,10 +201,10 @@ def _draw_fig1_combined(flow: pd.DataFrame):
         prev_bottom = None
         for (pl, pr), h, section in zip(rows, hs, FIG1_SECTIONS[:4]):
             ax.add_patch(FancyBboxPatch((lx, y - h), w, h, boxstyle="round,pad=0,rounding_size=0.04", fc="#f4f6f8", ec=INK, lw=0.7, gid="fig1-box-left"))
-            ax.text(lx + 0.08, y - pad, "\n".join(pl), va="top", ha="left", fontsize=body, color=INK, linespacing=1.17, gid="fig1-text-left")
+            _centred_block(ax, renderer, pl, lx, y - h, w, h, body, 1.17, "fig1-text-left")
             if pr:
                 ax.add_patch(FancyBboxPatch((rx, y - h), w, h, boxstyle="round,pad=0,rounding_size=0.04", fc="#ffffff", ec=MUTED, lw=0.7, gid="fig1-box-right"))
-                ax.text(rx + 0.08, y - pad, "\n".join(pr), va="top", ha="left", fontsize=body, color=INK, linespacing=1.17, gid="fig1-text-right")
+                _centred_block(ax, renderer, pr, rx, y - h, w, h, body, 1.17, "fig1-text-right")
                 ax.annotate("", xy=(rx, y - h / 2), xytext=(lx + w, y - h / 2), arrowprops={"arrowstyle": "-|>", "color": INK, "lw": 0.7, "mutation_scale": 7}, gid="fig1-arrow-removal")
             if prev_bottom is not None:
                 ax.annotate("", xy=(lx + w / 2, y), xytext=(lx + w / 2, prev_bottom), arrowprops={"arrowstyle": "-|>", "color": INK, "lw": 0.7, "mutation_scale": 7}, gid="fig1-arrow-flow")
@@ -207,7 +215,7 @@ def _draw_fig1_combined(flow: pd.DataFrame):
         last_bottom = prev_bottom
     # the included box, fed from the assessment box of each stream
     ax.add_patch(FancyBboxPatch((lx, y - final_h), rx + w - lx, final_h, boxstyle="round,pad=0,rounding_size=0.04", fc="#eaf1fb", ec=INK, lw=1.0, gid="fig1-box-final"))
-    ax.text(lx + 0.08, y - pad, "\n".join(final_lines), va="top", ha="left", fontsize=final_pt, color=INK, linespacing=1.22, gid="fig1-text-final")
+    _centred_block(ax, renderer, final_lines, lx, y - final_h, rx + w - lx, final_h, final_pt, 1.22, "fig1-text-final")
     ax.annotate("", xy=(lx + w / 2, y), xytext=(lx + w / 2, last_bottom), arrowprops={"arrowstyle": "-|>", "color": INK, "lw": 0.7, "mutation_scale": 7}, gid="fig1-arrow-final")
     a_bottom, a_h = bottoms[0]
     a_mid = a_bottom + a_h / 2                           # the middle of stream A's assessment box

@@ -112,11 +112,11 @@ def test_citation_readme_and_zenodo_metadata_agree_on_title_version_date_and_key
     import re
     import yaml
     cff = yaml.safe_load((ROOT / "CITATION.cff").read_text(encoding="utf-8"))
-    meta = json.loads((ROOT / "zenodo_meta_v1.0.2.json").read_text(encoding="utf-8"))
+    meta = json.loads((ROOT / "zenodo_meta_v1.0.3.json").read_text(encoding="utf-8"))
     readme_title = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()[0].removeprefix("# ")
     assert cff["title"] == readme_title and meta["title"].startswith(cff["title"])
     assert "unregulated" not in cff["title"] and cff["title"].endswith("linked to the pesticide register")
-    assert cff["version"] == meta["version"] == "1.0.2"  # the v0.1.0, v1.0.0 and v1.0.1 metadata stay as the records of those deposits
+    assert cff["version"] == meta["version"] == "1.0.3"  # the v0.1.0, v1.0.0, v1.0.1 and v1.0.2 metadata stay as the records of those deposits
     assert str(cff["date-released"]) == meta["publication_date"]
     if "doi" in cff:  # added on deposit day, never invented before Zenodo issues it
         assert re.fullmatch(r"10\.5281/zenodo\.\d+", cff["doi"])

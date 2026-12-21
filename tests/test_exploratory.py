@@ -316,7 +316,7 @@ REGISTERED = ["outputs/headline.json"] + [f"outputs/table{n}.csv" for n in (1, 2
 # names Supplementary Table S5 for the biomarker layer. Labels only; every count is unchanged.
 # DEV-34 (21 Dec 2026, release 1.0.2): Fig. 1, Fig. 2 AND Fig. 3 are redrawn at print size (17.5 cm wide, no text under 7 pt, 310 dpi); Fig. 3 leaves the BASE_COMMIT pin for the same reason. Every count,
 # box, square and bar is unchanged (tests/test_print_size.py, tests/test_figures.py).
-RELABELLED_PNG_SHA256 = {"outputs/figures/fig1_prisma.png": "a3983c6adb018cf479049d030bf74147b8bca064d042bf56c8e692251887bf2a",
+RELABELLED_PNG_SHA256 = {"outputs/figures/fig1_prisma.png": "a04c6ee0a86748a0a76019b8e5a262cc3cdb4cc68187274b1cd202ab96152b57",
                          "outputs/figures/fig2_evidence_map.png": "3e2852734f9a6a73ae15a533da7b4521ec8d9cee68e4bd05991f72a4e7a4b30b",
                          "outputs/figures/fig3_status_and_gap.png": "6f7773e8d56a295ff08082262a81515fc1c1d6deb02817a26cca4a2433b6f162"}
 
