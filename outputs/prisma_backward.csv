@@ -15,7 +15,8 @@ retrieval,fulltext_full,backward,15,data/fulltext/status_backward.csv: fulltext_
 retrieval,retraction_check_unreachable,backward,16,outputs/retractions_backward.csv: verdict,"the check could not reach a required service, almost always because the record carries no PMID and no DOI; not treated as retracted"
 assessment,assessed,backward,91,data/extraction/manifest_backward.csv: rows,sent to both readers
 assessment,excluded:duplicate_text,backward,1,"data/extraction/paper_status_backward.csv: status, reason",
-assessment,excluded:no_comparison,backward,3,"data/extraction/paper_status_backward.csv: status, reason",
+assessment,excluded:insufficient_information,backward,1,"data/extraction/paper_status_backward.csv: status, reason","1 of them provisional, held for the author"
+assessment,excluded:no_comparison,backward,2,"data/extraction/paper_status_backward.csv: status, reason",
 assessment,excluded:no_pesticide_exposure,backward,4,"data/extraction/paper_status_backward.csv: status, reason",
 assessment,excluded:not_india,backward,14,"data/extraction/paper_status_backward.csv: status, reason",
 assessment,excluded:out_of_scope_outcome,backward,33,"data/extraction/paper_status_backward.csv: status, reason",

@@ -72,7 +72,7 @@ pmid:3521651,excluded,review,reader_code (the rule cannot run),,yes,,,backward
 pmid:37570770,excluded,out_of_scope_outcome,adjudicator,,no,,reader,backward
 pmid:3821766,excluded,not_india,author decision (DEV-29),,yes,,,backward
 pmid:3983971,included,include,rule,,yes,,affiliation_only,backward
-pmid:40271925,excluded,no_comparison,author decision (DEV-29),,yes,,,backward
+pmid:40271925,excluded,insufficient_information,"eligibility override (DEV-22, PROVISIONAL pending author check)",,yes,,,backward
 pmid:4548390,excluded,out_of_scope_outcome,adjudicator,,no,,reader,backward
 pmid:469178,included,include,rule,,yes,,affiliation_only,backward
 pmid:5294993,excluded,out_of_scope_outcome,adjudicator,,yes,,reader,backward

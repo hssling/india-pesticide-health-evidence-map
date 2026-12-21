@@ -206,7 +206,7 @@ def test_fig1_combined_boxes_are_read_from_the_flow_and_the_final_box_is_the_com
     assert "Association records: 6 (main layer 4; biomarker layer 2)" in text
     b = "\n".join(l for row in boxes["b"] for side in row for l in side)
     assert "Total: 110" in b and "References screened: 22" in b and "Excluded at title and abstract: 16" in b and "Assessed by two readers: 5" in b
-    assert "insufficient information: 1 (held for the author, provisional)" in b and "not in India: 1" in b      # DEV-32 (21 Dec 2026): plain words for the reason codes
+    assert "insufficient information: 1 (held pending the full methods)" in b and "not in India: 1" in b      # DEV-32 (21 Dec 2026): plain words for the reason codes
     assert "Removed before screening (PRISMA 2020): 86" in b and "country filter: 86" in b and "Duplicate references removed (key duplicates): 2" in b     # final review I-1
     assert "of which the retraction check could not reach a service (no identifier): 1 (not treated as retracted)" in b     # final review M-5
     # the numbers of the drawing are the flow's: change a flow line and the box follows

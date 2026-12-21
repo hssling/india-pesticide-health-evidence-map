@@ -43,7 +43,7 @@ def test_the_combined_counts_of_dev_27_are_the_committed_counts(built):
     assert (n_of(prisma, "included_papers"), n_of(prisma, "arm_included_papers")) == (127, 30)
     assert (n_of(prisma, "excluded_full_text"), sum(int(r.n) for r in prisma.itertuples() if r.line.startswith("arm_excluded:")), n_of(prisma, "combined_excluded_full_text")) == (71, 62, 133)
     assert (n_of(prisma, "retracted"), n_of(prisma, "arm_retracted"), n_of(prisma, "combined_retracted")) == (1, 0, 1)
-    assert n_of(prisma, "included_studies_no_record") == 2 and "arm_excluded:insufficient_information" not in set(prisma["line"])          # DEV-29: the 16 holds are answered
+    assert n_of(prisma, "included_studies_no_record") == 2 and n_of(prisma, "arm_excluded:insufficient_information") == 1          # DEV-29: the 16 holds were answered; DEV-33 (21 Dec 2026): D017 is held again (the author's re-check), the one hold
     has("154 papers", "139 studies", "298 association records", "199 + 92 = 291", "127 + 27 = 154", "71 + 65 = 136", "(1 + 0 = 1)", "16 of them provisional holds")
 
 
