@@ -9,7 +9,7 @@ WRITES  data/extraction/eligibility_overrides.csv              + the final row o
         data/extraction/eligibility_overrides_backward.csv     + one final row per `exclude_<code>` answer to a hold (13 papers), the frozen code the author gave
         data/extraction/india_basis_backward.csv(+_sources)    + an `author` basis row per `include` answer to a hold that has no basis row (basis taken from the author's note)
         data/extraction/author_includes_backward.csv           an `include` the rule cannot decide on its own (blank eligibility, routed back to an adjudicator who did not decide)
-        data/extraction/provisional_backward.csv               every answered row removed: the holds are resolved
+        data/extraction/provisional_backward.csv               every answered row removed: the holds are resolved (a hold the author left BLANK keeps its row: it stays held, DEV-33)
         data/extraction/population_overrides.csv               the `split` (D022, D026) and `merge` (D029) answers, and one `add` per paper the grouper never saw
         data/verification/corrections.csv                      one `direction` correction per answered direction question (D037-D041)
 NOTHING IS ADDED TO THE ARM'S AND REGISTERED TABLES THEMSELVES: `09`, `19`, `20`, `11` and `12` read these rows and are rerun afterwards (the delta of each step is the report's).
@@ -111,11 +111,17 @@ def apply_holds(plan, decisions):
     includes = plan.load("includes", authorapply.INCLUDES_COLUMNS)
     papers = _paper_rows(root)
     excl, inc = authorapply.hold_exclusions(decisions), authorapply.hold_includes(decisions)
+    stays = authorapply.hold_held(decisions)             # a blank answer: the paper stays held (DEV-33)
     decided = set(excl) | set(inc)
-    still = sorted(set(held["paper"]) - decided)
+    still = sorted(set(held["paper"]) - decided - set(stays))
     if still:
         raise ValueError(f"provisional_backward.csv holds {still} that no decision answers: the author has not answered them")
-    for paper in sorted(decided):
+    lost = sorted(set(stays) - set(held["paper"]))
+    if lost:
+        raise ValueError(f"{lost}: the author left the hold blank but provisional_backward.csv has no row for the paper to stay held on (a stale decision)")
+    for paper in sorted(set(stays) & set(over["paper"])):
+        raise ValueError(f"{paper}: held by the author's blank answer but eligibility_overrides_backward.csv holds a final row for it")
+    for paper in sorted(decided | set(stays)):
         if paper not in papers:
             raise ValueError(f"{paper}: the decision names a paper that is not in the arm's returned rows (a stale decision)")
     terms = indiabasis.load_terms(root)

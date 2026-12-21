@@ -16,7 +16,8 @@ kind of answer into the committed override rows the workbook promised (`pem.deci
   design_groups / comparison_flag accept a note in DEV-29, no data
   confirm / keep_apart                   no change
 
-A MISSING or unanswered applicable decision is an error, never defaulted. An answer this step does not know how to apply (`include` on a registered provisional row, a `veto`, a free-text name)
+A MISSING or unanswered applicable decision is an error, never defaulted, with ONE exception (Task 37, DEV-33): a BLANK answer to a hold (`hold_backward`, status `missing`) is the answer the workbook itself
+promises -- "a blank leaves it held, provisionally excluded as insufficient_information" -- so the paper stays a held decision (its row stays in `provisional_backward.csv`, no override row is written). An answer this step does not know how to apply (`include` on a registered provisional row, a `veto`, a free-text name)
 is an error too: it needs its own recorded step.
 """
 from pathlib import Path
@@ -30,6 +31,7 @@ from pem.eligibilityoverride import trace_phrase
 DECISIONS_PATH = Path("outputs") / "author_decisions.csv"
 COLUMNS = ["decision_id", "record", "kind", "answer", "note", "status"]
 STATUSES = ("answered", "not_applicable")
+HELD_KIND = "hold_backward"                                     # the one kind whose blank answer (status `missing`) is valid: the paper stays held (DEV-33)
 APPLIED_ON = "2026-12-20"
 DECIDED_BY = "author decision (DEV-29)"
 INCLUDES_PATH = Path("data") / "extraction" / "author_includes_backward.csv"
@@ -63,6 +65,8 @@ def read_decisions(root) -> pd.DataFrame:
         if r["kind"] not in dec.KINDS:
             problems.append(f"{d}: kind {r['kind']!r} is not one of {dec.KINDS}")
             continue
+        if r["status"] == "missing" and r["kind"] == HELD_KIND and not r["answer"]:
+            continue                                        # a blank answer to a hold leaves the paper held, provisionally excluded as insufficient_information (DEV-33)
         if r["status"] not in STATUSES:
             problems.append(f"{d}: status {r['status']!r} is not answered or not_applicable: an unanswered decision is the author's to answer, never defaulted")
             continue
@@ -95,6 +99,11 @@ def hold_exclusions(decisions) -> dict:
     if unknown:
         raise ValueError(f"exclusion codes the plan does not freeze: {unknown}")
     return out
+
+
+def hold_held(decisions) -> dict:
+    """{paper: decision_id} of the holds the author left blank: the paper stays a held decision, provisionally excluded as `insufficient_information` (DEV-33)."""
+    return {r["record"]: r["decision_id"] for r in decisions[(decisions["kind"] == HELD_KIND) & (decisions["status"] == "missing")].to_dict("records")}
 
 
 def hold_includes(decisions) -> dict:

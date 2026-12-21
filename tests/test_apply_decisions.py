@@ -42,8 +42,23 @@ def put_decisions(root, *rows):
 # ---- reading the scored decisions: nothing is defaulted ---------------------------------------------------------------------
 
 def test_an_unanswered_decision_is_an_error_and_is_never_defaulted(tmp_path):
-    put_decisions(tmp_path, {"status": "missing", "answer": ""})
+    for kind in ("eligibility_registered", "population_group", "kept_apart", "design_groups", "comparison_flag", "direction", "unresolved_name"):      # every kind but a hold
+        put_decisions(tmp_path, {"kind": kind, "status": "missing", "answer": ""})
+        with pytest.raises(ValueError, match="D001: status 'missing' is not answered or not_applicable"):
+            authorapply.read_decisions(tmp_path)
+
+
+def test_a_blank_answer_to_a_hold_leaves_the_paper_held_and_is_not_an_error(tmp_path):
+    """Task 37 (DEV-33): the sheet says a blank leaves a hold held, provisionally excluded as insufficient_information. Nothing else may be blank."""
+    put_decisions(tmp_path, {"status": "missing", "answer": ""}, {"decision_id": "D002", "record": "pmid:2", "answer": "exclude_not_india"})
+    d = authorapply.read_decisions(tmp_path)
+    assert authorapply.hold_held(d) == {"pmid:1": "D001"}
+    assert authorapply.hold_exclusions(d) == {"pmid:2": "not_india"} and authorapply.hold_includes(d) == {}      # the held paper is neither excluded nor included
+    put_decisions(tmp_path, {"status": "missing", "answer": "include", "note": "x"})                            # a blank hold carries no answer
     with pytest.raises(ValueError, match="D001: status 'missing' is not answered or not_applicable"):
+        authorapply.read_decisions(tmp_path)
+    put_decisions(tmp_path, {"status": "answered", "answer": ""})                                               # "answered" with no answer stays an error
+    with pytest.raises(ValueError, match="D001: answered but no answer"):
         authorapply.read_decisions(tmp_path)
 
 
@@ -274,15 +289,20 @@ def test_a_direction_answer_is_a_correction_row_and_direction_rule_follows_it():
 
 # ---- the committed files ---------------------------------------------------------------------------------------------------
 
-def test_the_committed_decisions_are_41_rows_40_answered_and_every_answer_is_applied():
+def test_the_committed_decisions_are_41_rows_39_answered_and_every_answer_is_applied():
+    """DEV-33 (21 Dec 2026): D017 is blank (the author's re-check), so it is a held decision, not an exclusion: 39 answered, 1 held (blank), 1 not applicable."""
     d = authorapply.read_decisions(ROOT)
-    assert len(d) == 41 and d["status"].value_counts().to_dict() == {"answered": 40, "not_applicable": 1}
+    assert len(d) == 41 and d["status"].value_counts().to_dict() == {"answered": 39, "missing": 1, "not_applicable": 1}
+    assert authorapply.hold_held(d) == {"pmid:40271925": "D017"}
     excl, inc = authorapply.hold_exclusions(d), authorapply.hold_includes(d)
-    assert len(excl) == 13 and set(excl.values()) == {"not_india", "no_comparison"} and sorted(inc) == ["doi:10.4172/2157-7609.1000156", "pmid:33103993",
+    assert len(excl) == 12 and set(excl.values()) == {"not_india"} and "pmid:40271925" not in excl and sorted(inc) == ["doi:10.4172/2157-7609.1000156", "pmid:33103993",
                                                                                                             "title:epidemiologicalstudiesofpesticideexposedindividualsandtheirc:2007"]
     held = read(ROOT, "data/extraction/provisional_backward.csv")
-    assert set(held["paper"]).isdisjoint(set(excl) | set(inc))                                        # every hold the author answered is resolved: none is left in the hold table
+    assert set(held["paper"]).isdisjoint(set(excl) | set(inc))                                        # every hold the author answered is resolved
+    assert list(held["paper"]) == ["pmid:40271925"]                                                    # the one hold left blank keeps its row (DEV-33): provisionally excluded
+    assert held.iloc[0]["state"] == "eligibility_blank_rule_cannot_decide" and held.iloc[0]["decision"] == "exclude" and held.iloc[0]["reason"] == "insufficient_information"
     over = read(ROOT, "data/extraction/eligibility_overrides_backward.csv").set_index("paper")
+    assert "pmid:40271925" not in over.index                                                           # D017 has no final override row
     assert {p: over.at[p, "reason"] for p in excl} == excl and eligibilityoverride.table_problems(over.reset_index(), CODES) == []
     basis = read(ROOT, "data/extraction/india_basis_backward.csv").set_index("paper")
     assert set(inc) <= set(basis.index) and (basis.loc[sorted(inc), "india"] == "yes").all()
@@ -293,6 +313,17 @@ def test_the_committed_decisions_are_41_rows_40_answered_and_every_answer_is_app
     assert len(answers) == 5 and all(corrections[corrections["record_id"] == r].iloc[0]["decision"] == a for r, (_, a) in answers.items())
     table = popoverride.read_table(ROOT)
     assert dict(table.groupby("action")["paper"].count()) == {"add": 3, "merge": 2, "split": 5} and set(table["decision_id"]) >= {"D022", "D026", "D029"}
+
+
+def test_the_held_paper_is_published_as_a_provisional_insufficient_information_exclusion_and_counted_as_a_hold():
+    status = read(ROOT, "data/extraction/paper_status_backward.csv").set_index("paper")
+    assert status.at["pmid:40271925", "status"] == "excluded" and status.at["pmid:40271925", "reason"] == "insufficient_information"
+    assert "PROVISIONAL" in status.at["pmid:40271925", "decided_by"]
+    counts = read(ROOT, "data/extraction/reconcile_counts_combined.csv").set_index("measure")["value"]
+    assert counts["insufficient_information_provisional_holds"] == "1"
+    arm_counts = read(ROOT, "data/extraction/reconcile_counts_backward.csv")
+    got = {r["measure"]: r["value"] for r in arm_counts.to_dict("records") if r["source"] == "backward"}
+    assert got["provisional_holds"] == "1" and got["author_exclusions"] == "12" and got["included_papers"] == "30" and got["excluded"] == "61"
 
 
 def test_the_committed_combined_tables_carry_the_authors_population_answers():
