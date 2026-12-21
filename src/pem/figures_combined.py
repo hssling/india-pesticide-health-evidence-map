@@ -30,7 +30,7 @@ FIG1_FOOTNOTE = ("Counts are reports or papers except where studies are named. L
                  "given from the unique records onwards; the raw per-search counts and the duplicates removed carry none, because language was not stored for records removed as "
                  "duplicates. All counts follow the registered protocol and the deviations logged against it.")
 ARM_FOOTNOTE = ("Stream B ran in two rounds, the first and a top-up of later-found citations; its numbers are the two rounds added. Its records carry no language counts (the citation "
-                "log does not store language). The papers once held for the author's decision were answered by the author: none is held, and each is counted where the answer put it.")
+                "log does not store language). The papers once held for the author's decision were answered by the author and each is counted where the answer put it, except one: it is held, excluded provisionally as insufficient information, until its full methods can be read.")
 
 
 def _arm(flow: pd.DataFrame, line: str) -> int:
@@ -42,7 +42,7 @@ def _arm_excluded(flow: pd.DataFrame) -> list:
     out = []
     for r in flow.itertuples():
         if str(r.line).startswith("arm_excluded:"):
-            held = " (held for the author, provisional)" if "provisional" in str(r.note) else ""
+            held = " (held pending the full methods)" if "provisional" in str(r.note) else ""
             out.append(f"  {plain_name(r.line.split(':', 1)[1])}: {int(r.n)}{held}")
     return out
 

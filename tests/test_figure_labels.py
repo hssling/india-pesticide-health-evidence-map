@@ -13,6 +13,7 @@ import subprocess
 from pathlib import Path
 
 import matplotlib
+import matplotlib.text
 import pandas as pd
 import pytest
 
@@ -96,13 +97,29 @@ def _base_blob(name):
 
 
 @pytest.mark.skipif(subprocess.run(["git", "rev-parse", "--verify", f"{BASE_COMMIT}^{{commit}}"], cwd=ROOT, capture_output=True).returncode != 0, reason="commit e7edb7f is not in this clone")
-@pytest.mark.parametrize("name", ["outputs/prisma.csv", "outputs/table1.csv", "outputs/table2.csv", "outputs/table3.csv", "outputs/table4.csv", "outputs/headline.json",
-                                  "data/extraction/records_combined.csv", "data/extraction/reconcile_counts_combined.csv", "data/extraction/reconcile_counts_backward.csv",
-                                  "outputs/prisma_backward.csv"])
+@pytest.mark.parametrize("name", ["outputs/table1.csv", "outputs/table2.csv", "outputs/table3.csv", "outputs/table4.csv", "outputs/headline.json", "data/extraction/records_combined.csv"])
 def test_the_tables_that_feed_fig1_and_fig2_are_byte_identical_to_the_commit_before_the_relabelling(name):
     blob = _base_blob(name)
     assert blob, name
     assert (ROOT / name).read_bytes().replace(b"\r\n", b"\n") == blob.replace(b"\r\n", b"\n")      # a Windows checkout may turn LF into CRLF: the content is pinned
+
+
+# DEV-33 (21 Dec 2026): the author's re-check turns D017 into a held decision, so FOUR of the files that feed Fig. 1 changed by exactly the lines that count it. Every other line is the
+# bytes of the commit before the relabelling, and Tables 1-4, the headline and the records (above) did not move at all.
+HELD_LINES = {"outputs/prisma.csv": ("arm_excluded:no_comparison", "arm_excluded:insufficient_information"),
+              "outputs/prisma_backward.csv": ("excluded:no_comparison", "excluded:insufficient_information"),
+              "data/extraction/reconcile_counts_combined.csv": ("insufficient_information_provisional_holds",),
+              "data/extraction/reconcile_counts_backward.csv": ("author_exclusions", "coded_blank_excluded_by_author", "coded_blank_held", "held_eligibility_blank_rule_cannot_decide",
+                                                                "provisional_holds", "provisional_overrides_applied")}
+
+
+@pytest.mark.skipif(subprocess.run(["git", "rev-parse", "--verify", f"{BASE_COMMIT}^{{commit}}"], cwd=ROOT, capture_output=True).returncode != 0, reason="commit e7edb7f is not in this clone")
+@pytest.mark.parametrize("name", sorted(HELD_LINES))
+def test_the_four_tables_the_held_paper_moves_differ_from_the_relabelling_commit_only_in_the_held_lines(name):
+    now = (ROOT / name).read_bytes().replace(b"\r\n", b"\n").decode().splitlines()
+    then = _base_blob(name).replace(b"\r\n", b"\n").decode().splitlines()
+    moved = [line for line in set(now) ^ set(then)]
+    assert moved and all(any(key in line for key in HELD_LINES[name]) for line in moved), moved
 
 
 # ---- Fig. 2 -------------------------------------------------------------------------------------------------------------------
@@ -166,3 +183,81 @@ def test_a_pin_is_tried_first_and_pinned_labels_are_placed_before_the_others():
 
 def test_the_committed_ca_figure_pins_the_one_label_that_touched_a_marker():
     assert ef.CA_PINS == {"main_plus_biomarker": {"Adult neurological function": (0, 11, "center", "bottom")}}
+
+
+# ---- the six exploratory figures (DEV-33, release 1.0.1) -----------------------------------------------------------------------
+# The text of every drawn figure is read from the figure object (the `_save` of the module is replaced for the run), because a PNG says nothing to a test: an internal token or a
+# lower-case acronym would pass every other check.
+
+@pytest.fixture(scope="module")
+def exploratory_drawn(tmp_path_factory):
+    captured = {}
+    real = ef._save
+
+    def keep(fig, path):
+        fig.canvas.draw()
+        captured[Path(path).name] = fig
+        return real(fig, path)
+
+    ef._save = keep
+    try:
+        importlib.import_module("23_exploratory").build(ROOT, tmp_path_factory.mktemp("s_figs"))
+    finally:
+        ef._save = real
+    return captured
+
+
+def _texts(fig):
+    out = []
+    for t in fig.findobj(matplotlib.text.Text):
+        s = t.get_text().strip()
+        if s and t.get_visible():
+            out.append(s)
+    return out
+
+
+INTERNAL = (re.compile(r"_"), re.compile(r"DEV-\d"), re.compile(r"[Ss]tudy \d\d"), re.compile(r"\.(csv|py|json|md)\b"), re.compile(r"\brob_|\bbm_|\bohat\b"))
+
+
+def test_no_exploratory_figure_shows_an_internal_token(exploratory_drawn):
+    assert len(exploratory_drawn) == 6
+    for name, fig in exploratory_drawn.items():
+        for text in _texts(fig):
+            for pattern in INTERNAL:
+                assert not pattern.search(text), (name, text)
+
+
+def test_s1_to_s3_write_molecule_names_as_fig_2_does(exploratory_drawn):
+    acronyms = re.compile(r"^(hch|ddt|dde|ddd|epn|mcpa|tca|2,4-d|2,4,5-t)\b")
+    for name in ("figS_exploratory_concentration.png", "figS_exploratory_network.png", "figS_exploratory_hazardspace.png"):
+        texts = _texts(exploratory_drawn[name])
+        assert not [t for t in texts if acronyms.match(t)], (name, [t for t in texts if acronyms.match(t)])
+    assert {"HCH", "DDT"} <= set(_texts(exploratory_drawn["figS_exploratory_concentration.png"]))
+    assert any(re.match(r"^HCH\s+\(", t) for t in _texts(exploratory_drawn["figS_exploratory_network.png"]))
+    assert any(re.match(r"^HCH\s+\(", t) for t in _texts(exploratory_drawn["figS_exploratory_hazardspace.png"]))
+
+
+def test_s3_panel_a_names_no_study_number(exploratory_drawn):
+    texts = _texts(exploratory_drawn["figS_exploratory_hazardspace.png"])
+    assert "A. Register frame of 226 graded pesticides in hazard space, with the studied pesticides" in texts
+    assert not [t for t in texts if "study 25" in t]
+
+
+def test_s6_names_the_risk_of_bias_domain_in_words(exploratory_drawn):
+    texts = _texts(exploratory_drawn["figS_exploratory_dag.png"])
+    assert "Confounders and effect modifiers (risk-of-bias domain: confounding)" in texts
+    assert not [t for t in texts if "rob_" in t or "scored under" in t]
+
+
+def test_s4_panel_a_draws_the_triazine_row_and_the_residual_bucket_as_one_labelled_point(exploratory_drawn):
+    fig = exploratory_drawn["figS_exploratory_ca.png"]
+    a, b = fig.axes[0], fig.axes[1]
+    labels = [t.get_text() for t in a.texts]
+    assert "Triazine = Other (supplementary)" in labels and not [t for t in labels if t.startswith("Other (supplementary)")]     # the two coincide in panel A
+    assert "Other (supplementary)" in [t.get_text() for t in b.texts] and "Triazine" in [t.get_text() for t in b.texts]          # they do not in panel B
+    renderer = fig.canvas.get_renderer()
+    for ax in (a, b):
+        boxes = [(t.get_text(), t.get_window_extent(renderer)) for t in ax.texts]
+        for i, (n1, b1) in enumerate(boxes):
+            for n2, b2 in boxes[i + 1:]:
+                assert not (b1.x1 > b2.x0 and b2.x1 > b1.x0 and b1.y1 > b2.y0 and b2.y1 > b1.y0), (n1, n2)           # no two labels overlap

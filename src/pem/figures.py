@@ -231,7 +231,7 @@ def _draw_fig2(records: pd.DataFrame):
     fig.text(0.01, 0.38 / height, "Each square is one study; the number inside is its risk-of-bias tier (1 lowest risk, 3 highest; - = not assessable, "
              "abstract only). Direction is as reported by the paper, never a vote across studies.", fontsize=8, color=MUTED, gid="fig2-note")
     fig.text(0.01, 0.12 / height, f"Main layer, individual-level designs: {d['n_studies']} studies, {d['n_records']} records. "
-             f"Ecological studies are not shown (n = {d['n_ecological_studies_left_out']}); the biomarker layer is Table 4.", fontsize=8,
+             f"Ecological studies are not shown (n = {d['n_ecological_studies_left_out']}); the biomarker layer is in Supplementary Table S5.", fontsize=8,
              color=MUTED, gid="fig2-note")
     return fig
 

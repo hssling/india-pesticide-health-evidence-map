@@ -21,7 +21,7 @@ from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.patches import FancyBboxPatch, Patch  # noqa: E402
 
 from pem import exploratory as ex  # noqa: E402
-from pem.figures import BLUE, GREY, GRID, INK, MUTED, ORANGE  # noqa: E402
+from pem.figures import BLUE, GREY, GRID, INK, MUTED, ORANGE, display_name  # noqa: E402
 
 DPI = 300
 TAG = "Exploratory, post hoc, not pre-registered"
@@ -133,7 +133,7 @@ def fig_concentration(conc, indices, mol_main, frame, path):
     ax.barh(y, per["n_studies"], color=[STATUS_COLOUR[s] for s in per["status"]], edgecolor=INK, lw=0.5, height=0.72)
     for yi, (n, r) in enumerate(zip(per["n_studies"], per["n_records"])):
         ax.text(n + 0.25, yi, f"{r} rec.", va="center", fontsize=6, color=MUTED)
-    ax.set_yticks(y, per.index, fontsize=6.8)
+    ax.set_yticks(y, [display_name(a) for a in per.index], fontsize=6.8)             # Fig. 2's capitals (HCH, DDT); the CSVs keep the lower-case names (DEV-33)
     ax.set_xlabel("Studies (main layer, molecule level; a study counts once per molecule)", fontsize=7, color=MUTED)
     ax.set_title("A. Where the molecule-level evidence sits", fontsize=8, loc="left", color=INK)
     ax.set_xlim(0, per["n_studies"].max() * 1.18)
@@ -194,7 +194,7 @@ def fig_network(edges, nodes, path):
     for n, y in py.items():
         st = pest.loc[n, "status_group"]
         ax.scatter([0], [y], s=14 + 9 * pest.loc[n, "n_studies"], color=STATUS_COLOUR[st], edgecolor=INK, lw=0.7, zorder=3, hatch="////" if st == "class_only" else None)
-        ax.text(-0.035, y, f"{n}  ({pest.loc[n, 'n_studies']})", ha="right", va="center", fontsize=6.6, color=INK)
+        ax.text(-0.035, y, f"{display_name(n)}  ({pest.loc[n, 'n_studies']})", ha="right", va="center", fontsize=6.6, color=INK)
     out = nodes[nodes.node_type == "outcome"].set_index("node")
     for o, y in oy.items():
         colour, marker = DOMAIN_STYLE[ex.OUTCOME_DOMAIN[o]]
@@ -240,14 +240,16 @@ def fig_hazardspace(space, path):
         sel = st & np.array([stat.get(a) == grp for a in c["active"]])
         ax.scatter(x[sel], y[sel], s=26 + 7 * c.loc[sel, "n_studies_main"].to_numpy(), color=STATUS_COLOUR[grp], edgecolor=INK, lw=0.8,
                    label=f"Studied, {STATUS_LABEL[grp].lower()} ({sel.sum()})", zorder=4)
+    x0, x1 = ax.get_xlim()
+    ax.set_xlim(x0 - 0.8, x1)                           # room for the long left-hand label (lambda-cyhalothrin) inside the frame (DEV-33)
     lab = c[st & ((c["n_studies_main"] >= 3) | c["in_frame"])]
-    _labels(ax, [(x[i], y[i]) for i in lab.index], [f"{a} ({n})" for a, n in zip(lab["active"], lab["n_studies_main"])], radii=[math.sqrt(26 + 7 * n) / 2 + 1 for n in lab["n_studies_main"]],
+    _labels(ax, [(x[i], y[i]) for i in lab.index], [f"{display_name(a)} ({n})" for a, n in zip(lab["active"], lab["n_studies_main"])], radii=[math.sqrt(26 + 7 * n) / 2 + 1 for n in lab["n_studies_main"]],
             obstacles=[(x[i], y[i]) for i in np.flatnonzero(t3 | t2)])
     ax.axhline(0, color=GRID, lw=0.6, zorder=0)
     ax.axvline(0, color=GRID, lw=0.6, zorder=0)
     ax.set_xlabel(f"PC1 ({100 * m['explained'][0]:.0f}% of variance)", fontsize=7, color=MUTED)
     ax.set_ylabel(f"PC2 ({100 * m['explained'][1]:.0f}% of variance)", fontsize=7, color=MUTED)
-    ax.set_title("A. Register frame in hazard space (study 25's 226) with the studied pesticides", fontsize=7.6, loc="left", color=INK)
+    ax.set_title("A. Register frame of 226 graded pesticides in hazard space, with the studied pesticides", fontsize=7.6, loc="left", color=INK)
     ax.legend(fontsize=6.1, frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2)
     _style(ax)
     bx = fig.add_subplot(gs[1])
@@ -281,12 +283,19 @@ def fig_ca(ca, path):
     for ax, (variant, res) in zip(axes, ca.items()):
         pct = res["pct"]
         pts, labs, cols, rad = [], [], [], []
+        same = {}                                         # rows on one point (the residual bucket can share a class's profile): one label, said so (DEV-33)
         for i, r in enumerate(res["rows"]):
             ax.scatter(res["row_coords"][i, 0], res["row_coords"][i, 1], s=30 + 4 * res["row_mass"][i] * res["n"], marker="o", color=INK, zorder=3)
-            pts.append(tuple(res["row_coords"][i, :2])), labs.append(r), cols.append(INK), rad.append(math.sqrt(30 + 4 * res["row_mass"][i] * res["n"]) / 2 + 1)
+            same[(round(float(res["row_coords"][i, 0]), 9), round(float(res["row_coords"][i, 1]), 9))] = len(pts)
+            pts.append(tuple(res["row_coords"][i, :2])), labs.append(display_name(r)), cols.append(INK), rad.append(math.sqrt(30 + 4 * res["row_mass"][i] * res["n"]) / 2 + 1)
         for i, r in enumerate(res.get("sup_rows", [])):
-            ax.scatter(res["sup_coords"][i, 0], res["sup_coords"][i, 1], s=36, marker="o", facecolor="white", edgecolor=INK, lw=0.9, zorder=3)
-            pts.append(tuple(res["sup_coords"][i, :2])), labs.append(f"{r} (supplementary)"), cols.append(MUTED), rad.append(4)
+            ax.scatter(res["sup_coords"][i, 0], res["sup_coords"][i, 1], s=120, marker="o", facecolor="none", edgecolor=INK, lw=0.9, zorder=3)      # a ring: a row under it stays visible
+            key = (round(float(res["sup_coords"][i, 0]), 9), round(float(res["sup_coords"][i, 1]), 9))
+            if key in same:
+                labs[same[key]] = f"{labs[same[key]]} = {display_name(r)} (supplementary)"
+                rad[same[key]] = max(rad[same[key]], 7)
+                continue
+            pts.append(tuple(res["sup_coords"][i, :2])), labs.append(f"{display_name(r)} (supplementary)"), cols.append(MUTED), rad.append(5.5)
         merged = {}
         for i, o in enumerate(res["cols"]):
             colour, marker = DOMAIN_STYLE[ex.OUTCOME_DOMAIN[o]]
@@ -449,7 +458,7 @@ def fig_dag(path):
                              lw=1.1 if n["kind"] in ("exposure", "dose", "outcome") else 0.7, ls="--" if dashed else "-", zorder=2 if n["kind"] != "group" else 1)
         ax.add_patch(box)
         if n["kind"] == "group":
-            ax.text(n["x"] + 1.5, n["y"] + n["h"] - 2, n["label"] + " (scored under rob_confounding)", fontsize=6.6, fontweight="bold", color=INK, va="center", zorder=3)
+            ax.text(n["x"] + 1.5, n["y"] + n["h"] - 2, n["label"] + " (risk-of-bias domain: confounding)", fontsize=6.6, fontweight="bold", color=INK, va="center", zorder=3)
         else:
             ax.text(n["x"] + n["w"] / 2, n["y"] + n["h"] / 2, n["label"], fontsize=6.3 if n["kind"] != "confounder" else 6.2, color=INK, ha="center", va="center", zorder=3,
                     fontweight="bold" if n["kind"] in ("exposure", "outcome", "dose") else "normal", linespacing=1.15)

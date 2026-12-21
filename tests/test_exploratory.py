@@ -312,9 +312,10 @@ def test_the_dag_is_geometrically_sound_and_every_confounder_maps_to_an_ohat_key
 REGISTERED = ["outputs/headline.json"] + [f"outputs/table{n}.csv" for n in (1, 2, 3, 4)] + ["outputs/figures/fig3_status_and_gap.png"]
 # DEV-32 (21 Dec 2026): Fig. 1 and Fig. 2 were RELABELLED for the journal (plain names for search keys and reason codes, a footnote without file or deviation names, capitalised molecule
 # names). Labels only: no number changed (tests/test_figure_labels.py). Their pin moved from the blob at BASE_COMMIT to the sha256 of the relabelled bytes; Fig. 3, the headline and
-# Tables 1-4 stay pinned to BASE_COMMIT.
-RELABELLED_PNG_SHA256 = {"outputs/figures/fig1_prisma.png": "8c6074e07274c788e320b1aeca78e4a80c0c80564820d547d2ff6f822abd363e",
-                         "outputs/figures/fig2_evidence_map.png": "0bafda3ce5590b414e096d06aff683f295c2218797a83a9bca5ba792a442ab94"}
+# Tables 1-4 stay pinned to BASE_COMMIT. DEV-33 (21 Dec 2026, release 1.0.1) moved both pins once more: Fig. 1 now says the one held paper is held pending the full methods; Fig. 2's footnote
+# names Supplementary Table S5 for the biomarker layer. Labels only; every count is unchanged.
+RELABELLED_PNG_SHA256 = {"outputs/figures/fig1_prisma.png": "5418f371dbf8f093a17d3536d22c4abbb446c7182b896e139710b455fc003317",
+                         "outputs/figures/fig2_evidence_map.png": "94d19f3686cc2264b570c1423645d68b4efb592df5ac581b8a0cde73c000e11a"}
 
 
 def _git(*args):
