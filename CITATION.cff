@@ -4,11 +4,14 @@ title: "Pesticide exposure and cancer or neurological disease in India: an evide
 type: software
 version: "1.0.2"
 date-released: "2026-12-21"
-doi: "10.5281/zenodo.25472059"
+doi: "10.5281/zenodo.25474927"
 identifiers:
   - type: doi
+    value: "10.5281/zenodo.25474927"
+    description: "Zenodo archive of v1.0.2 (this version)"
+  - type: doi
     value: "10.5281/zenodo.25472059"
-    description: "Zenodo archive of v1.0.1 (the version before this one; the v1.0.2 DOI is recorded here once Zenodo issues it)"
+    description: "Zenodo archive of v1.0.1 (the version before this one)"
   - type: doi
     value: "10.5281/zenodo.25463897"
     description: "Zenodo archive of v1.0.0 (the first release of the executed pipeline)"
