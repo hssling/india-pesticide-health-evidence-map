@@ -252,7 +252,7 @@ def _draw_fig2(records: pd.DataFrame):
     note1 = textwrap.fill("Each square is one study; the number inside is its risk-of-bias tier (1 lowest risk, 3 highest; - = not assessable, abstract only). "
                           "Direction is as reported by the paper, never a vote across studies.", 128)
     note2 = textwrap.fill(f"Main layer, individual-level designs: {d['n_studies']} studies, {d['n_records']} records. "
-                          f"Ecological studies are not shown (n = {d['n_ecological_studies_left_out']}); the biomarker layer is in Supplementary Table S5.", 128)
+                          f"Ecological studies are not shown (n = {d['n_ecological_studies_left_out']}); the biomarker layer is in Table S5 of the supplementary material.", 128)
     fig.text(0.01, 0.53 / height, note1, fontsize=FIG2_FONT["note"], color=MUTED, va="top", gid="fig2-note")
     fig.text(0.01, 0.27 / height, note2, fontsize=FIG2_FONT["note"], color=MUTED, va="top", gid="fig2-note")
     return fig

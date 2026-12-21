@@ -615,7 +615,7 @@ def test_fig2_the_footer_gives_the_counts_and_says_ecological_studies_are_left_o
     notes = [" ".join(n.split()) for n in notes]      # DEV-34: the two notes are wrapped to the printed width
     assert notes[0].startswith("Each square is one study; the number inside is its risk-of-bias tier (1 lowest risk, 3 highest; - = not assessable")
     assert notes[1] == ("Main layer, individual-level designs: 9 studies, 11 records. "
-                        "Ecological studies are not shown (n = 2); the biomarker layer is in Supplementary Table S5.")
+                        "Ecological studies are not shown (n = 2); the biomarker layer is in Table S5 of the supplementary material.")
     legend = [t.get_text() for t in fig2.legends[0].get_texts()]
     assert legend == ["Higher in the exposed (positive)", "Lower in the exposed (inverse)", "No difference (null)",
                       "Mixed, or records of one study differ", "Direction not reported"]
