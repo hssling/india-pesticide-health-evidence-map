@@ -67,8 +67,8 @@ def test_no_third_party_document_is_tracked():
                              text=True).stdout.splitlines()
     assert tracked, "not a git checkout with tracked files"
     # The two workbooks of the author check (the sheet issued to the author and the sheet they returned) are the author's own files, committed by Phase 2's author-check tasks and frozen
-    # (not third-party documents); noted 20 Dec 2026 (Task 32), when this test was found failing on them. Any other spreadsheet or PDF still fails it.
-    author_own = {"outputs/author_check_workbook.xlsx", "outputs/RETURNED.xlsx"}
+    # (not third-party documents); noted 20 Dec 2026 (Task 32), when this test was found failing on them. `RETURNED_D017_recheck.xlsx` (21 Dec 2026, Task 37, DEV-33) is the author's re-check of one decision, the same workbook with two cells changed. Any other spreadsheet or PDF still fails it.
+    author_own = {"outputs/author_check_workbook.xlsx", "outputs/RETURNED.xlsx", "outputs/RETURNED_D017_recheck.xlsx"}
     assert not [f for f in tracked if f.startswith("data_raw/") or (f.lower().endswith((".pdf", ".xlsx")) and f not in author_own)]
 
 
