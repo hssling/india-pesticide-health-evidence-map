@@ -321,22 +321,27 @@ def test_deviation_24_states_the_normalisation_counts_the_unresolved_names_the_o
 
 # ---- DEV-29: the committed arm tables as the author's answers left them -----------------------------------------------------------------------
 
-def test_after_the_authors_answers_no_paper_is_held_and_each_hold_went_where_the_answer_put_it():
+def test_after_the_authors_answers_one_paper_is_held_and_each_other_hold_went_where_the_answer_put_it():
+    """DEV-29 (20 Dec 2026) said no paper was held; DEV-33 (21 Dec 2026): the author's re-check left D017 (pmid:40271925) blank, so it is the one held paper."""
     held, stat, decisions = table("provisional_backward.csv"), status().set_index("paper"), pd.read_csv(ROOT / "outputs" / "author_decisions.csv", dtype=str, keep_default_na=False)
-    assert held.empty and n("provisional_holds") == 0 and not stat["decided_by"].str.contains("PROVISIONAL").any()
+    assert list(held["paper"]) == ["pmid:40271925"] and n("provisional_holds") == 1
+    assert list(stat.index[stat["decided_by"].str.contains("PROVISIONAL")]) == ["pmid:40271925"]
+    assert stat.at["pmid:40271925", "status"] == "excluded" and stat.at["pmid:40271925", "reason"] == "insufficient_information"
     before = wtable("provisional_backward.csv")
     assert len(before) == 16
     answers = decisions[decisions["kind"] == "hold_backward"].set_index("record")["answer"].to_dict()
     assert set(before["paper"]) == set(answers) and len(answers) == 16
     for paper, answer in answers.items():
-        if answer == "include":
+        if answer == "":
+            assert paper == "pmid:40271925", paper                                  # the blank answer: held, tested above
+        elif answer == "include":
             assert stat.at[paper, "status"] == "included", paper
         else:
             assert answer.startswith("exclude_") and stat.at[paper, "status"] == "excluded" and stat.at[paper, "reason"] == answer.removeprefix("exclude_"), paper
             assert stat.at[paper, "decided_by"] == "author decision (DEV-29)", paper
     arm = stat[stat["source"] == "backward"]
     assert (int((arm["status"] == "included").sum()), int((arm["status"] == "excluded").sum())) == (30, 61)
-    assert arm[arm["status"] == "excluded"]["reason"].value_counts().to_dict().get("insufficient_information", 0) == 0
+    assert arm[arm["status"] == "excluded"]["reason"].value_counts().to_dict().get("insufficient_information", 0) == 1
 
 
 def test_the_two_included_papers_without_an_india_basis_rest_on_the_authors_word():
@@ -345,4 +350,4 @@ def test_the_two_included_papers_without_an_india_basis_rest_on_the_authors_word
     assert sorted(mine["paper"]) == ["doi:10.4172/2157-7609.1000156", "title:epidemiologicalstudiesofpesticideexposedindividualsandtheirc:2007"]
     assert set(mine["india"]) == {"yes"} and mine["evidence"].str.contains("India").all()
     assert set(src.loc[src["paper"].isin(mine["paper"]), "basis"]) == {"author"}
-    assert n("india_no_basis_papers") == 12 and n("eligibility_overrides_applied") == 3 and n("author_exclusions") == 13 and n("author_includes") == 1
+    assert n("india_no_basis_papers") == 12 and n("eligibility_overrides_applied") == 3 and n("author_exclusions") == 12 and n("author_includes") == 1       # 13 exclusions until DEV-33 (21 Dec 2026): D017 is held again

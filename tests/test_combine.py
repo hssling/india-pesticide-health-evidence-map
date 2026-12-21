@@ -210,8 +210,8 @@ def test_one_reason_vocabulary_and_the_registered_round_is_untouched():
     assert len(carried) == n("r3_no_pesticide_exposure_carried") == int((exclusions["sub_reason"] != "").sum()) == 4
     assert set(carried["reason"]) == {"out_of_scope_outcome"} and set(carried["sub_reason"]) == {"no_pesticide_exposure"} and "no_pesticide_exposure" not in set(status["reason"])
     assert set(carried["source"]) == {"backward"}
-    assert n("insufficient_information_provisional_holds") == int((exclusions["reason"] == "insufficient_information").sum()) == 0          # DEV-29: the 16 holds are answered
-    assert set(status["reason"]) - set(rec.EXCLUSION_CODES) == {"include", "retracted"}
+    assert n("insufficient_information_provisional_holds") == int((exclusions["reason"] == "insufficient_information").sum()) == 1          # DEV-29: the 16 holds were answered (0); DEV-33 (21 Dec 2026): D017 is held again, the one provisional hold
+    assert set(status["reason"]) - set(rec.EXCLUSION_CODES) == {"include", "retracted", "insufficient_information"}          # DEV-33: the one held paper (D017) carries the non-frozen word of a provisional hold
     assert "`reason` `out_of_scope_outcome`, the word kept in `sub_reason` (4)" in dev25() and "(4 papers)" in dev25()
     reg = table("paper_status.csv")
     assert len(reg) == 199 and int((reg["status"] == "included").sum()) == 127 and reg["study_id"].replace("", pd.NA).nunique() == 119       # DEV-1..24's registered figures
