@@ -45,7 +45,7 @@ def drawn(flow):
 # ---- Fig. 1: the words -------------------------------------------------------------------------------------------------------
 
 def test_fig1_says_the_search_keys_and_reason_codes_in_plain_words(drawn):
-    text = "\n".join(drawn)
+    text = " ".join("\n".join(drawn).replace("\u00a0", " ").split())      # DEV-34: the reasons of a removal box are joined into wrapped lines, each "reason: n" tied with no-break spaces
     for plain in ("PubMed, main string: 1810", "Europe PMC, main string: 1796", "PubMed, biomarker string: 1230", "Europe PMC, biomarker string: 1143", "Hand search of journal issues: 347",
                   "acute poisoning: 5", "animal or in vitro study: 29", "outcome out of scope: 18", "no pesticide exposure: 4", "country filter: 10852"):
         assert plain in text, plain

@@ -309,13 +309,16 @@ def test_the_dag_is_geometrically_sound_and_every_confounder_maps_to_an_ohat_key
 
 # ---- 4. the registered analysis is untouched ---------------------------------------------------------------------------
 
-REGISTERED = ["outputs/headline.json"] + [f"outputs/table{n}.csv" for n in (1, 2, 3, 4)] + ["outputs/figures/fig3_status_and_gap.png"]
+REGISTERED = ["outputs/headline.json"] + [f"outputs/table{n}.csv" for n in (1, 2, 3, 4)]
 # DEV-32 (21 Dec 2026): Fig. 1 and Fig. 2 were RELABELLED for the journal (plain names for search keys and reason codes, a footnote without file or deviation names, capitalised molecule
 # names). Labels only: no number changed (tests/test_figure_labels.py). Their pin moved from the blob at BASE_COMMIT to the sha256 of the relabelled bytes; Fig. 3, the headline and
 # Tables 1-4 stay pinned to BASE_COMMIT. DEV-33 (21 Dec 2026, release 1.0.1) moved both pins once more: Fig. 1 now says the one held paper is held pending the full methods; Fig. 2's footnote
 # names Supplementary Table S5 for the biomarker layer. Labels only; every count is unchanged.
-RELABELLED_PNG_SHA256 = {"outputs/figures/fig1_prisma.png": "5418f371dbf8f093a17d3536d22c4abbb446c7182b896e139710b455fc003317",
-                         "outputs/figures/fig2_evidence_map.png": "94d19f3686cc2264b570c1423645d68b4efb592df5ac581b8a0cde73c000e11a"}
+# DEV-34 (21 Dec 2026, release 1.0.2): Fig. 1, Fig. 2 AND Fig. 3 are redrawn at print size (17.5 cm wide, no text under 7 pt, 310 dpi); Fig. 3 leaves the BASE_COMMIT pin for the same reason. Every count,
+# box, square and bar is unchanged (tests/test_print_size.py, tests/test_figures.py).
+RELABELLED_PNG_SHA256 = {"outputs/figures/fig1_prisma.png": "a3983c6adb018cf479049d030bf74147b8bca064d042bf56c8e692251887bf2a",
+                         "outputs/figures/fig2_evidence_map.png": "3e2852734f9a6a73ae15a533da7b4521ec8d9cee68e4bd05991f72a4e7a4b30b",
+                         "outputs/figures/fig3_status_and_gap.png": "6f7773e8d56a295ff08082262a81515fc1c1d6deb02817a26cca4a2433b6f162"}
 
 
 def _git(*args):

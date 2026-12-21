@@ -65,15 +65,20 @@ def fig3_data(records: pd.DataFrame, targets: pd.DataFrame) -> dict:
 
 
 def make_fig3(records: pd.DataFrame, targets: pd.DataFrame, path) -> Path:
-    return _save(_draw_fig3(records, targets), path)
+    return _save(_draw_fig3(records, targets), path, tight=False, dpi=PRINT_DPI)
 
 
 def _draw_fig3(records: pd.DataFrame, targets: pd.DataFrame):
-    """Fig. 3 as a matplotlib figure. Left bars (`gid` fig3-left-bar) are the status counts; right bars are the tier shares:
+    """Fig. 3 as a matplotlib figure, drawn at print size (DEV-34: 17.5 cm wide, every text at least 7 pt). Left bars (`gid` fig3-left-bar) are the status counts; right bars are the tier shares:
     the segment `fig3-no-study` is the share with no study, `fig3-has-study` the rest, and the label beside each bar
     (`fig3-share-label`) is "k of n" with its denominator, never a bare percentage."""
     data = fig3_data(records, targets)
-    fig, (left, right) = plt.subplots(1, 2, figsize=(11, 4.4), gridspec_kw={"width_ratios": [1.15, 1]})
+    width, height = PRINT_WIDTH_IN, 3.4
+    pt, small, title_pt = 7.5, 7.0, 8.0
+    fig = plt.figure(figsize=(width, height))
+    to_frac = lambda x0, y0, w, h: [x0 / width, y0 / height, w / width, h / height]  # noqa: E731    inches to figure fractions
+    left = fig.add_axes(to_frac(1.62, 0.98, 1.15, 1.75))
+    right = fig.add_axes(to_frac(3.98, 0.98, 2.8, 1.75))
     names = [GROUP_LABELS[g] for g in FIG3_GROUPS]
     counts = [data["groups"][g] for g in FIG3_GROUPS]
     ypos = list(range(len(names)))[::-1]
@@ -81,36 +86,37 @@ def _draw_fig3(records: pd.DataFrame, targets: pd.DataFrame):
         patch.set_gid("fig3-left-bar")
     top = max(max(counts), 1)
     for y, c in zip(ypos, counts):
-        left.text(c + top * 0.02, y, str(c), va="center", ha="left", color=INK, fontsize=10, gid="fig3-left-count")
-    left.set_yticks(ypos, names, fontsize=10)
-    left.set_xlim(0, top * 1.18)
-    left.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
-    left.set_xlabel("Studies (a study counts once in each group it falls in)", fontsize=9, color=MUTED)
-    left.set_title("A. Where the Indian evidence sits,\nby the register status of what was studied", fontsize=11, loc="left", color=INK)
+        left.text(c + top * 0.03, y, str(c), va="center", ha="left", color=INK, fontsize=pt, gid="fig3-left-count")
+    left.set_yticks(ypos, names, fontsize=pt)
+    left.set_xlim(0, top * 1.25)
+    left.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(nbins=4, integer=True))
+    left.tick_params(axis="x", labelsize=pt)
+    left.set_xlabel("Studies (a study counts once in\neach group it falls in)", fontsize=small, color=MUTED)
+    left.set_title("A. Where the Indian evidence sits,\nby the register status of what was studied", fontsize=title_pt, loc="left", color=INK, x=-1.37)
     right_rows = [("Tier 3 pesticides\n(the main list)", data["share_tier3"]), ("Tier 2 pesticides\n(supplement)", data["share_tier2"])]
     for y, (label, (none, total)) in zip((1, 0), right_rows):
         share = none / total if total else 0.0          # the bar shows the share; the label keeps the numerator and the denominator
         right.barh(y, 1 - share, color=PURPLE_LIGHT, height=0.5, gid="fig3-has-study")
         right.barh(y, share, left=1 - share, color=PURPLE_DARK, height=0.5, gid="fig3-no-study")
         pct = f"{100 * share:.0f}%" if total else "n/a"
-        right.text(1.03, y, f"{none} of {total}\nhave no study ({pct})\n{total - none} have at least one", va="center", ha="left",
-                   fontsize=10, color=INK, gid="fig3-share-label")
+        right.text(1.05, y, f"{none} of {total}\nhave no study ({pct})\n{total - none} have at least one", va="center", ha="left",
+                   fontsize=pt, color=INK, gid="fig3-share-label")
         if total - none >= 0.12 * total:
-            right.text((1 - share) / 2, y, f"{total - none}", va="center", ha="center", fontsize=10, color=INK, gid="fig3-in-bar-count")
-    right.set_yticks([1, 0], [r[0] for r in right_rows], fontsize=10)
-    right.set_xlim(0, 1.5)
-    right.set_xticks([0, 0.25, 0.5, 0.75, 1.0], ["0%", "25%", "50%", "75%", "100%"])
-    right.set_ylim(-0.6, 1.6)
-    right.set_xlabel("Share of the pesticides in the tier (counts beside the bars)", fontsize=9, color=MUTED)
-    right.set_title("B. Gap-list pesticides with no included study\n(main layer, individual level, molecule level)", fontsize=11, loc="left", color=INK)
+            right.text((1 - share) / 2, y, f"{total - none}", va="center", ha="center", fontsize=pt, color=INK, gid="fig3-in-bar-count")
+    right.set_yticks([1, 0], [r[0] for r in right_rows], fontsize=pt)
+    right.set_xlim(0, 1.75)
+    right.set_xticks([0, 0.25, 0.5, 0.75, 1.0], ["0%", "25%", "50%", "75%", "100%"], fontsize=pt)
+    right.set_ylim(-0.6, 1.9)
+    right.set_xlabel("Share of the pesticides in the tier\n(counts beside the bars)", fontsize=small, color=MUTED, x=0.29)
+    right.set_title("B. Gap-list pesticides with no included study\n(main layer, individual level, molecule level)", fontsize=title_pt, loc="left", color=INK)
     right.legend(handles=[Patch(color=PURPLE_DARK, label="No study"), Patch(color=PURPLE_LIGHT, label="At least one study")], loc="upper right",
-                 frameon=False, fontsize=9, bbox_to_anchor=(1.0, 1.02))
+                 frameon=False, fontsize=pt, bbox_to_anchor=(1.0, 1.0), handlelength=1.2)
+    right.spines["bottom"].set_bounds(0, 1)
     for ax in (left, right):
         ax.spines[["top", "right"]].set_visible(False)
         ax.tick_params(colors=INK)
-    fig.text(0.01, 0.01, "Ecological, class-only and biomarker studies are not counted as a study of a molecule in panel B. "
-             "An absence of studies is a gap in knowledge, not evidence of safety.", fontsize=8, color=MUTED)
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.text(0.01, 0.05 / height, textwrap.fill("Ecological, class-only and biomarker studies are not counted as a study of a molecule in panel B. "
+                                                "An absence of studies is a gap in knowledge, not evidence of safety.", 125), fontsize=small, color=MUTED, va="bottom")
     return fig
 
 
@@ -168,71 +174,87 @@ def fig2_data(records: pd.DataFrame) -> dict:
 
 
 def make_fig2(records: pd.DataFrame, path) -> Path:
-    return _save(_draw_fig2(records), path, tight=False)
+    return _save(_draw_fig2(records), path, tight=False, dpi=PRINT_DPI)
+
+
+# DEV-34 (21 Dec 2026): Fig. 2 is DRAWN AT PRINT SIZE. The figure is exactly the width the journal prints (17.5 cm), one data unit is one inch, and every text is at least 7 pt, so a text
+# prints at the size it is set in. Column headings are broken into short lines so that ten of them fit across the page; a class is named once, in a band above its molecules, instead of under
+# every molecule (the class of a molecule is the band it sits in). Nothing is dropped: every study is still one square with its tier, every row its name and study count.
+PRINT_WIDTH_IN = 17.5 / 2.54
+PRINT_DPI = 310                    # at least 300 dpi at the printed width (2,136 px across 17.5 cm = 310 dpi; a plain 300 would give 2,066 px = 299.9 dpi): Fig. 1, Fig. 2 and Fig. 3 are drawn at print size
+FIG2_HEADERS = {"haem_cancer": "Haemato-\nlogical\ncancer", "breast_cancer": "Breast\ncancer", "other_solid_cancer": "Other\nsolid\ncancer",
+                "childhood_cancer": "Child-\nhood\ncancer", "parkinson": "Parkin-\nson's\ndisease", "dementia_cognitive": "Dementia,\ncognition",
+                "mnd": "Motor\nneurone\ndisease", "neuropathy": "Periph-\neral\nneuro-\npathy", "neurodevelopment": "Neuro-\ndevelop-\nment",
+                "adult_function": "Adult\nneuro-\nlogical\nfunction"}
+FIG2_FONT = {"name": 7.5, "class": 7.0, "count": 7.0, "header": 7.0, "group": 7.5, "tier": 7.0, "legend": 7.5, "note": 7.0}
 
 
 def _draw_fig2(records: pd.DataFrame):
-    """Fig. 2 as a matplotlib figure; its parts carry a `gid`: fig2-column-header, fig2-divider, fig2-row-label, fig2-row-class,
-    fig2-row-count, fig2-square (a Rectangle, one per study per cell), fig2-tier (the number inside it), fig2-note.
+    """Fig. 2 as a matplotlib figure, drawn at print size (see above); its parts carry a `gid`: fig2-column-header, fig2-divider, fig2-divider-label, fig2-row-label, fig2-row-class (the class
+    band above the molecules of that class), fig2-row-count, fig2-square (a Rectangle, one per study per cell), fig2-tier (the number inside it), fig2-note.
 
     Ecological studies are NOT in this figure and that is not a deviation: they are the registered sensitivity arm
     (`sensitivity_ecological`), the registered Fig. 2 is the evidence map of the main layer, and the protocol gives ecological
     studies their own column in the supplementary tier-2 table (Table 1 lists them too). The footer counts them."""
     d = fig2_data(records)
     cols, rows = d["columns"], d["rows"]
-    per_line, side, gap = 3, 0.30, 0.04                 # squares across one line of a cell, a square's side, the gap between squares
-    cell_w = per_line * (side + gap) + 0.16
-    heights = [max([math.ceil(len(c) / per_line) for c in r["cells"].values()] or [1]) * (side + gap) + 0.16 for r in rows]
-    label_w, head_h = 2.6, 0.62
-    width = label_w + cell_w * len(cols) + 0.6
-    foot = 1.7                                           # inches kept at the foot for the legend and the notes
-    height = head_h + sum(heights) + foot + 0.5
+    per_line, side, gap, pad_x = 3, 0.14, 0.015, 0.03          # squares across one line of a cell, a square's side, the gap between squares, the cell's side padding (inches)
+    cell_w = per_line * side + (per_line - 1) * gap + 2 * pad_x
+    line_h, band_h, min_row = side + gap, 0.14, 0.16
+    heights = [max(max([math.ceil(len(c) / per_line) for c in r["cells"].values()] or [1]) * line_h + 0.02, min_row) for r in rows]
+    width = PRINT_WIDTH_IN
+    label_w = width - 0.04 - cell_w * len(cols)
+    head_h, foot = 0.62, 0.98
+    bands = [r["kind"] == "molecule" and (i == 0 or rows[i - 1]["kind"] != "molecule" or rows[i - 1]["cls"] != r["cls"]) for i, r in enumerate(rows)]
+    height = head_h + sum(heights) + band_h * sum(bands) + foot + 0.12
     fig = plt.figure(figsize=(width, height))
     ax = fig.add_axes([0, 0, 1, 1])                     # the axes fill the figure, so one data unit is one inch
     ax.set_xlim(0, width)
     ax.set_ylim(0, height)
     ax.axis("off")
-    top = height - 0.35
+    top = height - 0.08
+    n_cancer = len(CANCER_GROUPS)
+    body = sum(heights) + band_h * sum(bands)
     for j, g in enumerate(cols):
         x = label_w + j * cell_w
-        ax.text(x + cell_w / 2, top - 0.05, OUTCOME_LABELS[g], ha="center", va="top", fontsize=8.5, color=INK, gid="fig2-column-header")
-    n_cancer = len(CANCER_GROUPS)
-    ax.plot([label_w + n_cancer * cell_w] * 2, [top - head_h, top - head_h - sum(heights)], color=MUTED, lw=1.2, gid="fig2-divider")
-    ax.text(label_w + n_cancer * cell_w / 2, top + 0.03, "Cancer", ha="center", va="bottom", fontsize=9.5, color=MUTED, weight="bold",
-            gid="fig2-divider-label")
-    ax.text(label_w + (n_cancer + (len(cols) - n_cancer) / 2) * cell_w, top + 0.03, "Neurological", ha="center", va="bottom", fontsize=9.5,
+        ax.text(x + cell_w / 2, top - 0.17, FIG2_HEADERS[g], ha="center", va="top", fontsize=FIG2_FONT["header"], color=INK, linespacing=1.05, gid="fig2-column-header")
+    ax.plot([label_w + n_cancer * cell_w] * 2, [top - head_h, top - head_h - body], color=MUTED, lw=1.0, gid="fig2-divider")
+    ax.text(label_w + n_cancer * cell_w / 2, top - 0.01, "Cancer", ha="center", va="top", fontsize=FIG2_FONT["group"], color=MUTED, weight="bold", gid="fig2-divider-label")
+    ax.text(label_w + (n_cancer + (len(cols) - n_cancer) / 2) * cell_w, top - 0.01, "Neurological", ha="center", va="top", fontsize=FIG2_FONT["group"],
             color=MUTED, weight="bold", gid="fig2-divider-label")
+    ax.text(label_w - 0.04, top - head_h + 0.01, "studies", ha="right", va="bottom", fontsize=FIG2_FONT["count"], color=MUTED)
     y = top - head_h
-    for r, h in zip(rows, heights):
-        ax.plot([0.05, width - 0.1], [y, y], color=GRID, lw=0.6)
-        group_tag = r["cls"] if r["kind"] == "molecule" else ""
-        name = display_name(r["label"])
-        ax.text(0.08, y - 0.07, name, ha="left", va="top", fontsize=9, color=INK, gid="fig2-row-label")
-        if group_tag:
-            ax.text(0.08, y - 0.07 - 0.2, group_tag, ha="left", va="top", fontsize=7, color=MUTED, style="italic", gid="fig2-row-class")
-        ax.text(label_w - 0.1, y - 0.07, f"{r['n_studies']}", ha="right", va="top", fontsize=8, color=MUTED, gid="fig2-row-count")
+    for r, h, band in zip(rows, heights, bands):
+        if band:
+            ax.add_patch(Rectangle((0.02, y - band_h), width - 0.04, band_h, facecolor="#eeeeee", edgecolor="none"))
+            ax.text(0.05, y - band_h / 2 - 0.005, r["cls"], ha="left", va="center", fontsize=FIG2_FONT["class"], color=INK, style="italic", gid="fig2-row-class")
+            y -= band_h
+        ax.plot([0.02, width - 0.02], [y, y], color=GRID, lw=0.5)
+        ax.text(0.05, y - 0.02, display_name(r["label"]), ha="left", va="top", fontsize=FIG2_FONT["name"], color=INK, gid="fig2-row-label")
+        ax.text(label_w - 0.04, y - 0.02, f"{r['n_studies']}", ha="right", va="top", fontsize=FIG2_FONT["count"], color=MUTED, gid="fig2-row-count")
         for j, g in enumerate(cols):
             for k, entry in enumerate(r["cells"].get(g, [])):
                 fill, hatch, edge, ink = DIRECTION_STYLE[entry["direction"]]
-                sx = label_w + j * cell_w + 0.08 + (k % per_line) * (side + gap)
-                sy = y - 0.08 - side - (k // per_line) * (side + gap)
-                ax.add_patch(Rectangle((sx, sy), side, side, facecolor=fill, edgecolor=edge, hatch=hatch, lw=0.8,
+                sx = label_w + j * cell_w + pad_x + (k % per_line) * (side + gap)
+                sy = y - 0.01 - side - (k // per_line) * line_h
+                ax.add_patch(Rectangle((sx, sy), side, side, facecolor=fill, edgecolor=edge, hatch=hatch, lw=0.7,
                                        linestyle="--" if entry["direction"] == "not_reported" else "-", gid="fig2-square"))
                 label = {"not_assessable": "-"}.get(entry["rob"], entry["rob"])
-                ax.text(sx + side / 2, sy + side / 2, label, ha="center", va="center", fontsize=8, color=ink, weight="bold",
-                        bbox={"fc": "#ffffff", "ec": "none", "pad": 1.6} if hatch else None,   # keeps the number readable over the hatching
+                ax.text(sx + side / 2, sy + side / 2, label, ha="center", va="center", fontsize=FIG2_FONT["tier"], color=ink, weight="bold",
+                        bbox={"fc": "#ffffff", "ec": "none", "pad": 1.0} if hatch else None,   # keeps the number readable over the hatching
                         gid="fig2-tier")
         y -= h
-    ax.plot([0.05, width - 0.1], [y, y], color=GRID, lw=0.6)
-    ax.text(label_w - 0.1, top - head_h + 0.12, "studies", ha="right", va="bottom", fontsize=7, color=MUTED)
+    ax.plot([0.02, width - 0.02], [y, y], color=GRID, lw=0.5)
     handles = [Patch(facecolor=DIRECTION_STYLE[k][0], edgecolor=DIRECTION_STYLE[k][2], hatch=DIRECTION_STYLE[k][1], label=lab,
                      linestyle="--" if k == "not_reported" else "-") for k, lab in DIRECTION_LEGEND]
-    fig.legend(handles=handles, loc="lower left", ncol=3, frameon=False, fontsize=8.5, bbox_to_anchor=(0.01, 0.62 / height))
-    fig.text(0.01, 0.38 / height, "Each square is one study; the number inside is its risk-of-bias tier (1 lowest risk, 3 highest; - = not assessable, "
-             "abstract only). Direction is as reported by the paper, never a vote across studies.", fontsize=8, color=MUTED, gid="fig2-note")
-    fig.text(0.01, 0.12 / height, f"Main layer, individual-level designs: {d['n_studies']} studies, {d['n_records']} records. "
-             f"Ecological studies are not shown (n = {d['n_ecological_studies_left_out']}); the biomarker layer is in Supplementary Table S5.", fontsize=8,
-             color=MUTED, gid="fig2-note")
+    fig.legend(handles=handles, loc="lower left", ncol=3, frameon=False, fontsize=FIG2_FONT["legend"], handlelength=1.3, columnspacing=1.0, handletextpad=0.5, labelspacing=0.3,
+               bbox_to_anchor=(0.005, 0.58 / height))
+    note1 = textwrap.fill("Each square is one study; the number inside is its risk-of-bias tier (1 lowest risk, 3 highest; - = not assessable, abstract only). "
+                          "Direction is as reported by the paper, never a vote across studies.", 128)
+    note2 = textwrap.fill(f"Main layer, individual-level designs: {d['n_studies']} studies, {d['n_records']} records. "
+                          f"Ecological studies are not shown (n = {d['n_ecological_studies_left_out']}); the biomarker layer is in Supplementary Table S5.", 128)
+    fig.text(0.01, 0.53 / height, note1, fontsize=FIG2_FONT["note"], color=MUTED, va="top", gid="fig2-note")
+    fig.text(0.01, 0.27 / height, note2, fontsize=FIG2_FONT["note"], color=MUTED, va="top", gid="fig2-note")
     return fig
 
 
@@ -370,9 +392,9 @@ def _draw_fig1(flow: pd.DataFrame):
     return fig
 
 
-def _save(fig, path, tight=True) -> Path:
+def _save(fig, path, tight=True, dpi=DPI) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=DPI, facecolor="#ffffff", bbox_inches="tight" if tight else None)
+    fig.savefig(path, dpi=dpi, facecolor="#ffffff", bbox_inches="tight" if tight else None)
     plt.close(fig)
     return path

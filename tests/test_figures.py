@@ -9,7 +9,7 @@ from matplotlib.patches import Rectangle
 from matplotlib.text import Annotation, Text
 from p12_fixtures import FULLTEXT, HANDSEARCH_LOG, PAPER_STATUS, POOL, RECORDS, RETRACTIONS, ROUTES, SEARCH_LOG, rec, records_frame
 
-from pem.figures import (ABSTRACT_ONLY_NOTE, BLUE, CANCER_GROUPS, FIG1_FOOTNOTE, GREY, GROUP_LABELS, ORANGE, OUTCOME_LABELS, PURPLE_DARK,
+from pem.figures import (FIG2_HEADERS, ABSTRACT_ONLY_NOTE, BLUE, CANCER_GROUPS, FIG1_FOOTNOTE, GREY, GROUP_LABELS, ORANGE, OUTCOME_LABELS, PURPLE_DARK,
                          PURPLE_LIGHT, _draw_fig1, _draw_fig2, _draw_fig3, fig1_boxes, fig2_data, fig3_data, make_fig1, make_fig2, make_fig3)
 from pem.evidence import OUTCOME_GROUPS
 from pem.linkage import FIG3_GROUPS, no_study_share, status_shares
@@ -548,13 +548,13 @@ def _squares(fig):
 
 
 def _cell(squares, row, group):
-    found = [s for s in squares if s["row"] == row and s["column"] == OUTCOME_LABELS[group]]
+    found = [s for s in squares if s["row"] == row and s["column"] == FIG2_HEADERS[group]]
     return sorted(found, key=lambda s: (-s["y"], s["x"]))
 
 
 def test_fig2_the_columns_are_the_ten_outcome_groups_in_protocol_order_evenly_spaced(fig2):
     headers = sorted((t.get_position()[0], t.get_text()) for t in _texts(fig2, "fig2-column-header"))
-    assert [h for _, h in headers] == [OUTCOME_LABELS[g] for g in OUTCOME_GROUPS] and len(headers) == 10
+    assert [h for _, h in headers] == [FIG2_HEADERS[g] for g in OUTCOME_GROUPS] and len(headers) == 10      # DEV-34: Fig. 2 is drawn at print size, with these broken headings
     gaps = [b[0] - a[0] for a, b in zip(headers, headers[1:])]
     assert max(gaps) - min(gaps) < 1e-9
 
@@ -612,6 +612,7 @@ def test_fig2_a_fourth_study_in_a_cell_wraps_to_a_second_line_under_the_first(fi
 
 def test_fig2_the_footer_gives_the_counts_and_says_ecological_studies_are_left_out(fig2):
     notes = [t.get_text() for t in sorted(_texts(fig2, "fig2-note"), key=lambda t: -t.get_position()[1])]
+    notes = [" ".join(n.split()) for n in notes]      # DEV-34: the two notes are wrapped to the printed width
     assert notes[0].startswith("Each square is one study; the number inside is its risk-of-bias tier (1 lowest risk, 3 highest; - = not assessable")
     assert notes[1] == ("Main layer, individual-level designs: 9 studies, 11 records. "
                         "Ecological studies are not shown (n = 2); the biomarker layer is in Supplementary Table S5.")
@@ -638,9 +639,10 @@ def test_the_group_labels_are_these_words_for_these_register_statuses():
 
 def test_fig2_draws_these_column_headings_left_to_right(fig2):
     headers = [t.get_text() for _, t in sorted((t.get_position()[0], t) for t in _texts(fig2, "fig2-column-header"))]
-    assert [h.replace("\n", " ") for h in headers] == [
+    # DEV-34: drawn at print size, ten headings across 17.5 cm, so each is broken into short lines (read with the line breaks as spaces and the hyphen breaks closed they are the same ten words)
+    assert [h.replace("-\n", "").replace("\n", " ") for h in headers] == [
         "Haematological cancer", "Breast cancer", "Other solid cancer", "Childhood cancer", "Parkinson's disease", "Dementia, cognition",
-        "Motor neurone disease", "Peripheral neuropathy", "Neuro- development", "Adult neuro- logical function"]
+        "Motor neurone disease", "Peripheral neuropathy", "Neurodevelopment", "Adult neurological function"]
 
 
 def test_fig3_draws_these_bar_names_top_down_and_these_axis_ticks(fig3):
