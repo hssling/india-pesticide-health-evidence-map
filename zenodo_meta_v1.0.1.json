@@ -1,0 +1,65 @@
+{
+ "title": "Pesticide exposure and cancer or neurological disease in India: an evidence map linked to the pesticide register - code, derived outputs and deviations log",
+ "upload_type": "software",
+ "version": "1.0.1",
+ "publication_date": "2026-12-21",
+ "access_right": "open",
+ "license": "mit",
+ "creators": [
+  {
+   "name": "Siddalingaiah, H S",
+   "affiliation": "Shridevi Institute of Medical Sciences and Research Hospital, Tumkur, Karnataka, India",
+   "orcid": "0000-0002-4771-8285"
+  }
+ ],
+ "keywords": [
+  "pesticides",
+  "cancer",
+  "neurological disease",
+  "Parkinson's disease",
+  "evidence map",
+  "risk of bias",
+  "One Health",
+  "India"
+ ],
+ "description": "<p>Code, derived outputs and deviations log for a pre-registered systematic evidence map of Indian human studies of pesticide exposure and cancer or neurological disease, with a separate biomarker layer, linked in both directions to India's pesticide register. The registered search and screening yielded 127 included papers, 119 study populations and 275 association records; with the citation-search arm the combined map has 157 papers, 144 studies and 301 records. Of the 35 tier-3 (highest-hazard, food-crop, no residue limit) pesticides, 33 have no Indian main-layer human study. The release holds the frozen analysis plan (v1.0, deposited as v0.1.0 before any search), the full pipeline code and tests, the screening, extraction, verification and author-check outputs, the combined tables and figures, the exploratory post hoc analyses, and the deviations log (docs/DEVIATIONS.md). Version 1.0.1 makes two changes: one paper's decision is restored to held, provisionally excluded as insufficient information pending its full methods, after the author's recheck, and the figure labels are corrected.</p><p>Code: MIT licence. Analysis plan, protocol documents and curated tables: CC BY 4.0. Both ask only for attribution. Third-party abstracts and full texts are not redistributed; they are fetched from the addresses in data/source_register.csv.</p>",
+ "related_identifiers": [
+  {
+   "identifier": "https://github.com/hssling/india-pesticide-health-evidence-map/tree/v1.0.1",
+   "relation": "isSupplementTo",
+   "resource_type": "software",
+   "scheme": "url"
+  },
+  {
+   "identifier": "10.5281/zenodo.25091533",
+   "relation": "isDerivedFrom",
+   "resource_type": "software",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.5281/zenodo.25086158",
+   "relation": "isDerivedFrom",
+   "resource_type": "software",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.5281/zenodo.25126447",
+   "relation": "isDerivedFrom",
+   "resource_type": "software",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.5281/zenodo.25299761",
+   "relation": "references",
+   "resource_type": "software",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.5281/zenodo.25463897",
+   "relation": "isNewVersionOf",
+   "resource_type": "software",
+   "scheme": "doi"
+  }
+ ],
+ "notes": "Pinned inputs and the archive each comes from: study 24 v1.0.2 (10.5281/zenodo.25091533) supplies registered_pesticides.csv, banned_pesticides.csv, pesticide_synonyms.csv and census_pairs.csv; study 25 v1.0.0 (10.5281/zenodo.25086158) supplies pesticide_hazard.csv; study 30 v1.0.0 (10.5281/zenodo.25126447) supplies hazard_table.csv. data/pinned/MANIFEST.csv gives each file's hashes, DOI and path in its archive. 10.5281/zenodo.25299761 (study 31 v1.0.2) is the screening and extraction pipeline this code was ported from. v0.1.0 (10.5281/zenodo.25323584) is the frozen protocol; this release adds the executed pipeline and its outputs. v1.0.0 = 10.5281/zenodo.25463897."
+}

@@ -112,11 +112,11 @@ def test_citation_readme_and_zenodo_metadata_agree_on_title_version_date_and_key
     import re
     import yaml
     cff = yaml.safe_load((ROOT / "CITATION.cff").read_text(encoding="utf-8"))
-    meta = json.loads((ROOT / "zenodo_meta_v1.0.0.json").read_text(encoding="utf-8"))
+    meta = json.loads((ROOT / "zenodo_meta_v1.0.1.json").read_text(encoding="utf-8"))
     readme_title = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()[0].removeprefix("# ")
     assert cff["title"] == readme_title and meta["title"].startswith(cff["title"])
     assert "unregulated" not in cff["title"] and cff["title"].endswith("linked to the pesticide register")
-    assert cff["version"] == meta["version"] == "1.0.0"  # v0.1.0 metadata stays as the record of the protocol deposit
+    assert cff["version"] == meta["version"] == "1.0.1"  # the v0.1.0 and v1.0.0 metadata stay as the records of those deposits
     assert str(cff["date-released"]) == meta["publication_date"]
     if "doi" in cff:  # added on deposit day, never invented before Zenodo issues it
         assert re.fullmatch(r"10\.5281/zenodo\.\d+", cff["doi"])
@@ -127,10 +127,23 @@ def test_citation_readme_and_zenodo_metadata_agree_on_title_version_date_and_key
                                                       "10.5281/zenodo.25126447"}
 
 
+def test_the_v1_0_1_metadata_is_a_new_version_of_v1_0_0_and_the_older_metadata_is_unchanged():
+    import json
+    new = json.loads((ROOT / "zenodo_meta_v1.0.1.json").read_text(encoding="utf-8"))
+    old = json.loads((ROOT / "zenodo_meta_v1.0.0.json").read_text(encoding="utf-8"))
+    assert (old["version"], new["version"], new["publication_date"]) == ("1.0.0", "1.0.1", "2026-12-21")
+    rel = {(r["relation"], r["identifier"]) for r in new["related_identifiers"]}
+    assert ("isNewVersionOf", "10.5281/zenodo.25463897") in rel and ("isNewVersionOf", "10.5281/zenodo.25323584") not in rel
+    assert ("isSupplementTo", "https://github.com/hssling/india-pesticide-health-evidence-map/tree/v1.0.1") in rel
+    assert "v1.0.0 = 10.5281/zenodo.25463897" in new["notes"] and "Version 1.0.1" in new["description"]
+    assert {k: v for k, v in new.items() if k not in ("version", "description", "related_identifiers", "notes")} == {k: v for k, v in old.items() if k not in ("version", "description", "related_identifiers", "notes")}
+    assert ("isNewVersionOf", "10.5281/zenodo.25323584") in {(r["relation"], r["identifier"]) for r in old["related_identifiers"]}      # the v1.0.0 record is as deposited
+
+
 # G-2: "build code for a evidence map" sat in the Zenodo description. The wrong article would be on a permanent record, so
 # the public text files are checked for it, here and in the other places a reader meets the title.
 def test_public_text_has_no_a_before_evidence():
     import re
-    for name in ("zenodo_meta_v0.1.0.json", "zenodo_meta_v1.0.0.json", "README.md", "CITATION.cff", "docs/ANALYSIS_PLAN.md", "docs/SCREENING_PROTOCOL.md"):
+    for name in ("zenodo_meta_v0.1.0.json", "zenodo_meta_v1.0.0.json", "zenodo_meta_v1.0.1.json", "README.md", "CITATION.cff", "docs/ANALYSIS_PLAN.md", "docs/SCREENING_PROTOCOL.md"):
         text = (ROOT / name).read_text(encoding="utf-8")
         assert not re.search(r"\ba evidence\b", text, re.I), name
