@@ -1,0 +1,6 @@
+measure,n,of,note
+tier3_no_study_registered_rule,33,35,"the registered primary measure: no main-layer, individual-level, molecule-level study names the molecule (exploratory, post hoc (DEV-34): proposed by a pre-submission review and checked against the papers; the registered primary measure is unchanged)"
+tier3_no_study_excluding_metabolite_linkage,34,35,"as above with the urinary AMPA record (mapped to glyphosate by the registered alias rule) set aside; exploratory, post hoc"
+tier3_no_study_excluding_both_indirect_linkages,35,35,"as above with the AMPA record and the antibody-titre records (carbendazim) set aside; exploratory, post hoc"
+inverse_main_layer_records_that_are_antibody_titres,5,9,main-layer records coded inverse that describe an antibody titre rather than an exposure level; the paper is the one named below
+main_layer_records_of_the_antibody_titre_paper,5,187,main-layer records of pmid:30575301 (all are antibody-titre records) out of all main-layer records

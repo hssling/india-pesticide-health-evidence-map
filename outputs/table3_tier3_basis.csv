@@ -1,0 +1,36 @@
+active,clp_carc,clp_muta,clp_repr,eu_ed,iarc_group,epa_descriptor,who_class,tier3_criteria_met
+abamectin,,,2,,,,Ib,WHO class Ib
+benalaxyl-m,,,,,,Likely To Be Carcinogenic To Humans.,III,US EPA carcinogenic or likely descriptor
+beta-cyfluthrin,,,,,,Not Likely To Be Carcinogenic To Humans.,Ib,WHO class Ib
+broflanilide,,,,,,Likely To Be Carcinogenic To Humans.,,US EPA carcinogenic or likely descriptor
+bromadiolone,,,1B,,,,Ia,CLP reproductive toxicity 1B; WHO class Ia
+captan,2,,2,,3,"Likely To Be Carcinogenic To Humans: At Prolonged, High- Level Exposures; Not Likely To Be Carcinogenic To Humans: At Doses That Do Not Cause Cytotoxicity And Regenerative Cell Hyperplasia.",U,US EPA carcinogenic or likely descriptor
+carbendazim,,1B,1B,,,Suggestive Evidence Of Carcinogenic Potential.,U,CLP mutagenicity 1B; CLP reproductive toxicity 1B
+carbofuran,,,,,,Not Likely To Be Carcinogenic To Humans.,Ib,WHO class Ib
+chlorothalonil,2,,,,2B,Likely To Be Carcinogenic To Humans.,U,US EPA carcinogenic or likely descriptor
+cyanamide,2,,2,yes,,Group C--Possible Human Carcinogen.,,EU endocrine disruptor
+cyproconazole,,,1B,,,Not Likely To Be Carcinogenic To Humans: At Doses That Do Not Cause A Mitogenic Response In The Liver.,II,CLP reproductive toxicity 1B
+epoxiconazole,2,,1B,,,Likely To Be Carcinogenic To Humans.,,CLP reproductive toxicity 1B; US EPA carcinogenic or likely descriptor
+ethylene dichloride,1B,,,,2B,,,CLP carcinogenicity 1B
+flocoumafen,,,1B,,,,Ia,CLP reproductive toxicity 1B; WHO class Ia
+fluthiacet-methyl,,,,,,Likely To Be Carcinogenic To Humans.,,US EPA carcinogenic or likely descriptor
+glufosinate-ammonium,,,1B,,,Not Likely To Be Carcinogenic To Humans.,II,CLP reproductive toxicity 1B
+glyphosate,,,,,2A,Not Likely To Be Carcinogenic To Humans.,III,IARC Group 2A
+haloxyfop-p-methyl,,,,,,Group B--Probable Human Carcinogen.,,US EPA carcinogenic or likely descriptor
+hexythiazox,,,,,,Likely To Be Carcinogenic To Humans.,U,US EPA carcinogenic or likely descriptor
+ipconazole,,,1B,,,Not Likely To Be Carcinogenic To Humans.,,CLP reproductive toxicity 1B
+iprovalicarb,2,,,,,Likely To Be Carcinogenic To Humans.,U,US EPA carcinogenic or likely descriptor
+isopyrazam,2,,1B,,,Likely To Be Carcinogenic To Humans.,II,CLP reproductive toxicity 1B; US EPA carcinogenic or likely descriptor
+kresoxim-methyl,2,,,,,Likely To Be Carcinogenic To Humans.,III,US EPA carcinogenic or likely descriptor
+mancozeb,2,,1B,,,Group B--Probable Human Carcinogen.,U,CLP reproductive toxicity 1B; US EPA carcinogenic or likely descriptor
+metiram,,,,,,Group B--Probable Human Carcinogen.,U,US EPA carcinogenic or likely descriptor
+nitrobenzene,2,,1B,,2B,,,CLP reproductive toxicity 1B
+oxydemeton-methyl,,,,,,Not Likely To Be Carcinogenic To Humans.,Ib,WHO class Ib
+oxyfluorfen,,,,,,Likely To Be Carcinogenic To Humans.,U,US EPA carcinogenic or likely descriptor
+propargite,2,,,,,Group B--Probable Human Carcinogen.,III,US EPA carcinogenic or likely descriptor
+propiconazole,,,1B,yes,,Group C--Possible Human Carcinogen.,II,CLP reproductive toxicity 1B; EU endocrine disruptor
+propineb,,,,,,Likely to Be Carcinogenic to Humans.,U,US EPA carcinogenic or likely descriptor
+pymetrozine,2,,2,,,Likely To Be Carcinogenic To Humans.,III,US EPA carcinogenic or likely descriptor
+pyraflufen-ethyl,,,,,,Likely To Be Carcinogenic To Humans.,,US EPA carcinogenic or likely descriptor
+thiophanate-methyl,2,2,,,,Likely To Be Carcinogenic To Humans.,U,US EPA carcinogenic or likely descriptor
+triflumizole,,,1B,,,Group E--Evidence Of Non-Carcinogenicity For Humans.,II,CLP reproductive toxicity 1B
